@@ -3,9 +3,11 @@ import { X } from "lucide-react";
 import { api } from "./api";
 export default function DocumentPermissions({
   id,
+  workspaceRole,pageRole,canManage,
   onClose,
 }: {
   id: string;
+  workspaceRole?:string;pageRole?:string;canManage:boolean;
   onClose: () => void;
 }) {
   const [rows, setRows] = useState<
@@ -14,10 +16,13 @@ export default function DocumentPermissions({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    void api.documentPermissions!(id)
+    if(!canManage || !api.documentPermissions)return;
+    void api.documentPermissions(id)
       .then(setRows)
       .catch((e) => setError(String(e)));
-  }, [id]);
+  }, [id,canManage]);
+  const label=(role?:string)=>role==="owner"?"소유자":role==="editor"?"편집자":role==="reader"?"열람자":"확인 중";
+  const effective=workspaceRole==="reader"?"reader":pageRole || workspaceRole;
   return (
     <div className="overlay">
       <section className="dialog recovery-dialog" role="dialog" aria-label="문서 권한">
@@ -31,16 +36,18 @@ export default function DocumentPermissions({
             <X size={18} />
           </button>
         </header>
-        <p className="muted">
-          조직 구성원의 이 문서 편집을 제한합니다. 소유자는 관리 권한을
-          유지하고, 열람자는 편집 권한을 얻지 않습니다.
-        </p>
+        <dl className="permission-summary">
+          <div><dt>워크스페이스 역할</dt><dd>{label(workspaceRole)}</dd></div>
+          <div><dt>이 문서의 권한</dt><dd>{label(effective)}</dd></div>
+          <div><dt>적용 근거</dt><dd>{effective==="reader" && workspaceRole==="editor"?"문서 읽기 전용 설정":"워크스페이스 역할"}</dd></div>
+        </dl>
+        {canManage && <h3>구성원별 권한</h3>}
         {error && <p role="alert">{error}</p>}
         {rows.map((row) => (
           <label className="recovery-row" key={row.principal}>
             <span style={{ overflowWrap: "anywhere" }}>
               {row.principal}
-              <small> · {row.role}</small>
+              <small> · {label(row.role==="editor" && row.read_only ? "reader":row.role)}{row.role==="editor" && row.read_only?" · 문서 제한":""}</small>
             </span>
             <input
               type="checkbox"

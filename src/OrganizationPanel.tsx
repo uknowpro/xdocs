@@ -139,7 +139,7 @@ export default function OrganizationPanel({
           <>
             <h3>동기화 충돌</h3>
             <p className="small-text muted">
-              내 변경을 사본으로 남기거나 서버 버전을 선택하세요.
+              변경을 비교한 뒤 문서마다 처리할 작업을 선택하세요.
             </p>
             {conflicts.map((c) => (
               <div key={c.id} className="conflict-entry">
@@ -153,6 +153,19 @@ export default function OrganizationPanel({
                 </details>
                 <details><summary>줄 단위 변경 보기</summary><pre className="review-diff">{createTwoFilesPatch("서버 버전","내 변경",c.server.body || "",c.body)}</pre></details>
                 <div className="row conflict-actions">
+                  {api.organizationRetryConflict && !c.server.deleted && Number.isSafeInteger(c.server.version) &&
+                    <button className="button" disabled={busy} onClick={()=>{
+                      if(!confirm("이 문서의 내 변경을 검토한 서버 버전에 적용할까요?"))return;
+                      void run(async()=>{
+                        const updated=await api.organizationRetryConflict!(c.id,c.server.version!);
+                        const refreshed=await api.organizationConflicts!();
+                        setConflicts(refreshed);
+                        if(refreshed.some(item=>item.id===c.id)) {
+                          setError("서버에 새 변경이 있습니다. 이 문서의 최신 차이를 다시 확인하세요.");return;
+                        }
+                        onOpen(updated);
+                      });
+                    }}>이 문서만 재시도</button>}
                   <button
                     className="button"
                     disabled={busy}

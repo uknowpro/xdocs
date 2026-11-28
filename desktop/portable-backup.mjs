@@ -14,12 +14,12 @@ import {
   rm,
 } from "node:fs/promises";
 
-async function digest(file) {
+export async function backupDigest(file) {
   const hash = createHash("sha256");
   for await (const part of createReadStream(file)) hash.update(part);
   return hash.digest("hex");
 }
-async function contents(root, prefix = "") {
+export async function backupFiles(root, prefix = "") {
   const files = [];
   for (const e of await readdir(path.join(root, prefix), {
     withFileTypes: true,
@@ -33,7 +33,7 @@ async function contents(root, prefix = "") {
     )
       continue;
     if (prefix === ".claude" && e.name !== "skills") continue;
-    if (e.isDirectory()) files.push(...(await contents(root, name)));
+    if (e.isDirectory()) files.push(...(await backupFiles(root, name)));
     else if (
       e.isFile() &&
       (/\.md$/i.test(name) || /^(assets|\.xdocs|\.claude\/skills)\//.test(name))
@@ -53,7 +53,7 @@ export async function portableBackup(root, parent, restore = false) {
     throw Error("워크스페이스 바깥의 폴더를 선택하세요.");
   const temp = await mkdtemp(path.join(parent, ".xdocs-backup-"));
   try {
-    const files = await contents(root),
+    const files = await backupFiles(root),
       hashes = [];
     for (const name of files) {
       const source = path.join(root, name),
@@ -62,12 +62,12 @@ export async function portableBackup(root, parent, restore = false) {
         throw Error("백업 중 파일 경로가 변경되었습니다.");
       await mkdir(path.dirname(dest), { recursive: true });
       await copyFile(source, dest);
-      hashes.push(await digest(dest));
+      hashes.push(await backupDigest(dest));
     }
-    if (JSON.stringify(await contents(root)) !== JSON.stringify(files))
+    if (JSON.stringify(await backupFiles(root)) !== JSON.stringify(files))
       throw Error("백업 중 파일 목록이 변경되었습니다. 다시 시도하세요.");
     for (const [i, name] of files.entries())
-      if ((await digest(path.join(root, name))) !== hashes[i])
+      if ((await backupDigest(path.join(root, name))) !== hashes[i])
         throw Error("백업 중 파일이 변경되었습니다. 다시 시도하세요.");
     const manifest = {
       version: 1,

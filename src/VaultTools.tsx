@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X, RotateCcw, History, Trash2 } from "lucide-react";
+import { historySelection } from "./history-selection";
+import { pageKind } from "../shared/page-kind.mjs";
 import { api } from "./api";
 import type { Note, HistoryEntry, TrashEntry } from "./types";
 export default function VaultTools({
@@ -19,7 +21,16 @@ export default function VaultTools({
     [trash, setTrash] = useState<TrashEntry[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [preview, setPreview] = useState("");
+    [preview, setPreview] = useState(""),[compare,setCompare]=useState<HistoryEntry>(),[parts,setParts]=useState<number[]>([]);
+  const change=useMemo(()=>compare && note && pageKind(note)==="note" && pageKind({...note,body:compare.body,pageKind:undefined})==="note"
+    ? historySelection(compare.body,note.body) : undefined,[compare,note]);
+  async function restoreParts() {
+    if(!note || !change || !parts.length || readonly || busy)return;
+    setBusy(true);setError("");
+    try {onRestored(await api.save({id:note.id,revision:note.revision,body:change.restore(new Set(parts))}));}
+    catch(error){setError(String(error));}
+    finally {setBusy(false);}
+  }
   useEffect(() => {
     (mode === "history" && note
       ? api.history!(note.id).then(setHistory)
@@ -106,7 +117,10 @@ export default function VaultTools({
         {!rows.length && <p className="muted">아직 보관된 항목이 없습니다.</p>}
         {rows.map((n) => (
           <div className="recovery-row" key={n.key}>
-            <button onClick={() => setPreview(n.body)}>
+            <button onClick={() => {
+              setPreview(n.body);setParts([]);
+              setCompare(mode==="history"?history.find(entry=>entry.revision===n.key):undefined);
+            }}>
               <strong>{n.title}</strong>
               <small>{n.date ? new Date(n.date).toLocaleString() : ""}</small>
             </button>
@@ -132,7 +146,18 @@ export default function VaultTools({
             )}
           </div>
         ))}
-        {preview && <pre className="history-preview">{preview}</pre>}
+        {change && change.changes.length>0 ? <section aria-label="변경 구간 선택" className="history-sections">
+          {change.changes.map(part=><details key={part.id}>
+            <summary>현재 {part.line}행 부근 · 변경 구간 {part.id}</summary>
+            <div className="conflict-versions">
+              <div><small>현재</small><pre>{part.current || "(없음)"}</pre></div>
+              <div><small>이력</small><pre>{part.older || "(없음)"}</pre></div>
+            </div>
+            <label><input type="checkbox" checked={parts.includes(part.id)} disabled={readonly || busy}
+              onChange={event=>setParts(event.target.checked?[...parts,part.id]:parts.filter(id=>id!==part.id))}/> 구간 {part.id} 복원</label>
+          </details>)}
+          <button disabled={readonly || busy || !parts.length} onClick={()=>void restoreParts()}>선택 구간만 복원</button>
+        </section> : preview && <pre className="history-preview">{preview}</pre>}
         <p className="small-text muted">
           {mode === "history"
             ? "이력을 복원하면 현재 내용도 보관합니다."

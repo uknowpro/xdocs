@@ -1,4 +1,5 @@
 import { selectedTableTSV } from "./tableClipboard";
+import { blockMark } from "../shared/note-links.mjs";
 import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -20,10 +21,12 @@ import type { Note } from "./types";
 export default function BlockEditor({
   value,
   onChange,
+  page,
   notes,
   onComposition,
 }: {
   value: string;
+  page:{id:string;title:string};
   onChange: (value: string) => void;
   notes: Note[];
   onComposition: (value: boolean) => void;
@@ -34,7 +37,7 @@ export default function BlockEditor({
   composition.current = onComposition;
   const [picker, setPicker] = useState(false),
     [query, setQuery] = useState(""),
-    [outline, setOutline] = useState(false);
+    [outline, setOutline] = useState(false),[linkStatus,setLinkStatus]=useState("");
   const [, render] = useState(0);
   const drag = useRef<number | null>(null);
   const editor = useEditor({
@@ -94,6 +97,28 @@ export default function BlockEditor({
     editor.commands.setContent({ type: "doc", content: next });
     render((n) => n + 1);
   };
+  async function copyBlock(index:number) {
+    if(!editor || !Number.isSafeInteger(index) || index<0 || index>=editor.state.doc.childCount) return;
+    const block=editor.state.doc.child(index);
+    if(!["heading","paragraph"].includes(block.type.name)) {setLinkStatus("문단이나 제목을 선택하세요.");return;}
+    let anchor="";
+    block.descendants(node=>{
+      if(node.text===blockMark)
+        anchor=node.marks.find(mark=>mark.type.name==="link" && /^#xdocs-block-[a-f0-9]{32}$/.test(mark.attrs.href))?.attrs.href || anchor;
+    });
+    if(!anchor) {
+      anchor="#xdocs-block-"+crypto.randomUUID().replaceAll("-","");
+      let position=0;
+      for(let i=0;i<index;i++)position+=editor.state.doc.child(i).nodeSize;
+      editor.commands.insertContentAt(position+block.nodeSize-1,{type:"text",text:blockMark,
+        marks:[{type:"link",attrs:{href:anchor}}]});
+    }
+    const text=block.textContent.replaceAll(blockMark,"").replace(/[|\[\]\r\n]+/g," ").trim().slice(0,80) || page.title.replace(/[|\[\]\r\n]+/g," ");
+    try {
+      await navigator.clipboard.writeText("[["+page.id+anchor+"|"+text+"]]");
+      setLinkStatus("블록 링크를 복사했습니다.");
+    } catch {setLinkStatus("클립보드에 접근할 수 없습니다.");}
+  }
   return (
     <div
       className="block-editor"
@@ -136,11 +161,16 @@ export default function BlockEditor({
         <button aria-label="노트 링크 선택" onClick={() => setPicker(!picker)}>
           <Link2 size={17} />
         </button>
+        <button type="button" aria-label="현재 블록 링크 복사" title="현재 블록 링크 복사" onClick={()=>{
+          const selection=editor.state.selection.$from;
+          if(selection.depth)void copyBlock(selection.index(0));
+        }}><Link2 size={15}/></button>
         <button onClick={() => setOutline(!outline)}>
           <GripVertical size={16} />
           블록 정렬
         </button>
       </div>
+      {linkStatus && <small role="status">{linkStatus}</small>}
       {picker && (
         <div className="link-picker">
           <input

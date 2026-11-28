@@ -108,3 +108,28 @@ test("unsent organization data is isolated by account", async (t) => {
   assert.equal((await b.snapshot()).notes.length, 0);
   await b.close();
 });
+
+test("retrying one reviewed conflict leaves other conflicts and unsent edits untouched",async t=>{
+  const root=await mkdtemp(path.join(os.tmpdir(),"xdocs-conflict-retry-"));
+  const session=mockSession(),vault=await OrganizationVault.open(root,session,{id:randomUUID(),name:"팀",role:"editor"});
+  t.after(async()=>{await vault.close();await rm(root,{recursive:true,force:true});});
+  const first=await vault.create("첫 문서");
+  const second=await vault.create("다른 문서");
+  await vault.sync();
+  for(const {id} of [first,second]) {
+    const note=await vault.readNote(id);
+    await vault.save({...note,body:note.body+"\n검토한 변경"});
+    session.docs.set(id,{...session.docs.get(id),version:2,body:note.body+"\n서버 버전 2"});
+  }
+  await vault.sync();
+  const unaffected=await vault.create("보내지 않은 노트");
+  session.docs.set(first.id,{...session.docs.get(first.id),version:3,body:"# 서버 버전 3"});
+  await vault.retryConflict(first.id,2);
+  assert.equal((await vault.conflicts()).find(item=>item.id===first.id).server.version,3);
+  await assert.rejects(vault.retryConflict(first.id,2),/최신/);
+  await vault.retryConflict(first.id,3);
+  assert.equal(session.docs.get(first.id).version,4);
+  assert.match(session.docs.get(first.id).body,/검토한 변경/);
+  assert.deepEqual((await vault.conflicts()).map(item=>item.id),[second.id]);
+  assert.equal(session.docs.has(unaffected.id),false);
+});

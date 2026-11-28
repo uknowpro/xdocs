@@ -52,9 +52,10 @@ export interface OrganizationConflict {
   id: string;
   title: string;
   body: string;
-  server: { body?: string };
+  server: { body?:string;version?:number;deleted?:boolean };
 }
 export interface UpdateState {
+  recovery?:{outcome:"installed"|"previous"|"different";from:string;target:string;current:string;at:string};
   status: string;
   version: string;
   message: string;
@@ -88,7 +89,15 @@ type ModelProfileInput = {
 };
 
 export type LocalToolHistory={tools:{id:string;label:string;availability:string}[];records:{tool:string;at:string;status:string}[]};
+export type BackupScheduleState={interval:"off"|"daily"|"weekly";destination:string;error?:string;
+  last?:{id:string;folder:string;at:string;count:number;stored:number;reused:number}};
+export type BackupIndex={handle:string;snapshots:{id:string;at:string;count:number;pages:string[]}[]};
 export interface NoteAPI {
+  backupStatus?():Promise<BackupScheduleState>;
+  backupSchedule?(interval:BackupScheduleState["interval"],pick:boolean):Promise<BackupScheduleState|null>;
+  backupRun?():Promise<BackupScheduleState>;
+  backupList?():Promise<BackupIndex|null>;
+  backupPartial?(request:{handle:string;id:string;pages:string[]}):Promise<{folder:string;count:number}|null>;
   xcodeLocalTools?():Promise<LocalToolHistory>;
   setWindowTitleBar?(color: string, symbolColor: string): Promise<void>;
   analyzerSource?(source: {session:string; file:string}): Promise<string>;
@@ -183,11 +192,13 @@ export interface NoteAPI {
   updateStatus?(): Promise<UpdateState>;
   checkUpdate?(): Promise<UpdateState>;
   downloadUpdate?(): Promise<UpdateState>;
+  dismissUpdateRecovery?():Promise<UpdateState>;
   installUpdate?(): Promise<void>;
   onUpdate?(callback: (state: UpdateState) => void): () => void;
   organizationLogin?(server: string): Promise<OrganizationInfo[]>;
   organizationOpen?(id: string): Promise<Workspace>;
   organizationConflicts?(): Promise<OrganizationConflict[]>;
+  organizationRetryConflict?(id:string,version:number):Promise<Workspace>;
   organizationResolve?(
     id: string,
     choice: "server" | "copy",

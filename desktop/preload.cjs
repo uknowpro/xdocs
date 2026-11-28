@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("xdocs", {
   updateStatus: () => ipcRenderer.invoke("update:status"),
   checkUpdate: () => ipcRenderer.invoke("update:check"),
   downloadUpdate: () => ipcRenderer.invoke("update:download"),
+  dismissUpdateRecovery:()=>ipcRenderer.invoke("update:clear-recovery"),
   installUpdate: () => ipcRenderer.invoke("update:install"),
   onUpdate: (callback) => {
     const listener = (_event, state) => callback(state);
@@ -19,10 +20,16 @@ contextBridge.exposeInMainWorld("xdocs", {
     ipcRenderer.invoke("collab:sync", id, presence),
   collaborationCopy: (id) => ipcRenderer.invoke("collab:copy", id),
   restoreBackupCopy:()=>ipcRenderer.invoke("vault:restore-copy"),
+  backupStatus:()=>ipcRenderer.invoke("vault:backup-status"),
+  backupSchedule:(interval,pick)=>ipcRenderer.invoke("vault:backup-schedule",interval,pick),
+  backupRun:()=>ipcRenderer.invoke("vault:backup-run"),
+  backupList:()=>ipcRenderer.invoke("vault:backup-list"),
+  backupPartial:data=>ipcRenderer.invoke("vault:backup-partial",data),
   backupWorkspace:()=>ipcRenderer.invoke("vault:backup"),
   organizationLogin: (server) => ipcRenderer.invoke("org:login", server),
   organizationOpen: (id) => ipcRenderer.invoke("org:open", id),
   organizationConflicts: () => ipcRenderer.invoke("org:conflicts"),
+  organizationRetryConflict:(id,version)=>ipcRenderer.invoke("org:retry-conflict",id,version),
   organizationResolve: (id, choice) =>
     ipcRenderer.invoke("org:resolve", id, choice),
   organizationLogout: () => ipcRenderer.invoke("org:logout"),

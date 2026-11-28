@@ -1,3 +1,4 @@
+import {noteHeading} from "../shared/note-links.mjs";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 export const principalFor = (issuer, subject) =>
@@ -209,7 +210,7 @@ export class WorkspaceService {
           current: current || null,
         });
       const title =
-        input.body.match(/^#\s+(.+)$/m)?.[1]?.slice(0, 200) ||
+        noteHeading(input.body).slice(0,200) ||
         current?.title ||
         "새 노트";
       result = (

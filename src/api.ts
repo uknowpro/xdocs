@@ -1,3 +1,4 @@
+import {noteHeading} from "../shared/note-links.mjs";
 import type { Note, NoteAPI, Workspace, TrashEntry } from "./types";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
@@ -78,7 +79,7 @@ const preview: NoteAPI = {
     const note: Note = {
       ...old,
       body,
-      title: body.match(/^#\s+(.+)$/m)?.[1] || old.title,
+      title: noteHeading(body) || old.title,
       revision: crypto.randomUUID(),
     };
     w.notes = w.notes.map((n) => (n.id === id ? note : n));

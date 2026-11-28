@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Focus, Network } from "lucide-react";
 import type { Note } from "./types";
+import GraphEvidence,{type GraphJump} from "./GraphEvidence";
 import { edgesFor } from "./model";
 export default function Graph({
   notes,
   active,
   onOpen,
+  onJump,
   compact = false,
 }: {
   notes: Note[];
   active: string;
   onOpen: (id: string) => void;
+  onJump?: (id:string,jump:GraphJump)=>void;
   compact?: boolean;
 }) {
   const [filter, setFilter] = useState("");
@@ -155,6 +158,7 @@ export default function Graph({
           </p>
         )}
       </div>
+      {!compact && onJump && choice && <GraphEvidence active={choice.id} notes={notes} edges={allEdges} onJump={onJump}/>}
       {!compact && (
         <footer className="graph-footer">
           <div>

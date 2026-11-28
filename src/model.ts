@@ -1,14 +1,8 @@
 import type { Note } from "./types";
-export function linksIn(body: string): string[] {
-  return [
-    ...new Set(
-      [...body.replace(/```[\s\S]*?```/g, "").matchAll(/\[\[([^\]\n]+)\]\]/g)]
-        .map((m) => m[1].split("|")[0].trim())
-        .filter(Boolean),
-    ),
-  ];
-}
+import { linksIn,noteLinkTarget } from "../shared/note-links.mjs";
+export {linksIn};
 export function resolveLink(target: string, notes: Note[]): Note | undefined {
+  target=noteLinkTarget(target).note;
   return (
     notes.find((n) => n.id === target) ||
     notes.find(
@@ -27,7 +21,7 @@ export function edgesFor(notes: Note[]) {
   }
   return notes.flatMap((n) =>
     (n.links || linksIn(n.body)).flatMap((target) => {
-      const to = lookup.get(target);
+      const to = lookup.get(noteLinkTarget(target).note);
       return to && to.id !== n.id ? [{ source: n.id, target: to.id }] : [];
     }),
   );

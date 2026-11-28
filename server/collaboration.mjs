@@ -1,3 +1,4 @@
+import {noteHeading} from "../shared/note-links.mjs";
 import { seedBlocks, collaborationBody } from "../shared/collab-blocks.mjs";
 import * as Y from "yjs";
 import { randomUUID } from "node:crypto";
@@ -84,7 +85,7 @@ export class CollaborationService {
         if (body !== current.body) {
           changed = true;
           const title =
-            body.match(/^#\s+(.+)$/m)?.[1]?.slice(0, 200) || current.title;
+            noteHeading(body).slice(0,200) || current.title;
           await client.query(
             "UPDATE documents SET body=$3,title=$4,version=version+1,updated_at=now() WHERE workspace_id=$1 AND id=$2",
             [workspace, id, body, title],

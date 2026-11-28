@@ -111,7 +111,7 @@ try {
   } else {
     const expected = JSON.parse(await readFile(manifest, "utf8"));
     assert.equal(expected.notes.length, 8);
-    await expect(button("왼쪽 메뉴 펼치기")).toBeVisible();
+    if(mode==="verify")await expect(button("왼쪽 메뉴 펼치기")).toBeVisible();
     assert.equal(
       await readFile(path.join(vault, expected.attachment), "utf8"),
       "업그레이드 첨부\n",
@@ -124,6 +124,7 @@ try {
       for (const key of ["id", "path", "body", "revision"])
         assert.equal(actual[key], note[key]);
     }
+    if(mode==="verify"){
     await button("왼쪽 메뉴 펼치기").click();
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].setContentSize(780, 600),
@@ -171,6 +172,7 @@ try {
       "Preserved vault and canvas layout at device pixel ratio",
       await page.evaluate(() => devicePixelRatio),
     );
+    }
   }
 } finally {
   const closed = app.waitForEvent("close");

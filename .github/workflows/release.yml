@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag (v0.3.0)
+        description: Existing stable version tag (v0.5.38)
         required: true
         type: string
 permissions:
@@ -24,11 +24,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Verify release version
+      - run: npm ci
+      - name: Verify stable release source
         env:
           RELEASE_TAG: ${{ inputs.tag }}
-        run: node -e "const p=require('./package.json');if(process.env.RELEASE_TAG!=='v'+p.version)process.exit(1)"
-      - run: npm ci
+        run: node scripts/verify-release.mjs "$RELEASE_TAG"
+        shell: bash
       - run: npm test
       - run: npm run build
       - name: Require signing configuration
@@ -52,6 +53,16 @@ jobs:
       - name: Build Linux packages
         if: runner.os == 'Linux'
         run: npm run dist -- --publish never
+      - name: Verify updater metadata and installers
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node scripts/verify-release.mjs "$RELEASE_TAG" release
+        shell: bash
+      - name: Launch built Linux package
+        if: runner.os == 'Linux'
+        env:
+          XDOCS_EXECUTABLE: release/linux-unpacked/xdocs
+        run: xvfb-run -a node tests/electron-workspace-safety.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: signed-${{ matrix.os }}
@@ -70,6 +81,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           pattern: signed-*
@@ -82,6 +101,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
+          node scripts/verify-release.mjs "$RELEASE_TAG" release all
           cd release
           sha256sum * > SHA256SUMS
           gh release create "$RELEASE_TAG" --verify-tag --draft --title "xdocs $RELEASE_TAG" --generate-notes ./*

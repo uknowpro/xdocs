@@ -1,3 +1,5 @@
+import { linksIn,noteHeading } from "../shared/note-links.mjs";
+export {linksIn};
 import { pageKind } from "../shared/page-kind.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, createHash } from "node:crypto";
@@ -24,20 +26,11 @@ function checkNoteSize(raw) {
     throw Error("노트 파일은 UTF-8 기준 5 MiB 이하로 저장할 수 있습니다.");
 }
 const UUID = /^[a-f0-9-]{36}$/i;
-export function linksIn(body) {
-  return [
-    ...new Set(
-      [...body.replace(/```[\s\S]*?```/g, "").matchAll(/\[\[([^\]\n]+)\]\]/g)]
-        .map((m) => m[1].split("|")[0].trim())
-        .filter(Boolean),
-    ),
-  ];
-}
 export function decodeNote(raw, relative) {
   const header = raw.match(/^<!-- xdocs:id=([a-f0-9-]{36}) -->\r?\n/i);
   const body = header ? raw.slice(header[0].length) : raw;
   const title =
-    body.match(/^#\s+(.+)$/m)?.[1]?.trim() ||
+    noteHeading(body) ||
     path.basename(relative).replace(/\.md$/i, "");
   return {
     id: header?.[1] || digest(relative).slice(0, 32),
@@ -85,6 +78,7 @@ export class Vault {
     const vault = new Vault(root, db);
     vault.metadataOnly = metadataOnly;
     try {
+      vault.migrateLinkIndex();
       await vault.refresh();
     } catch (e) {
       db.close();
@@ -95,6 +89,22 @@ export class Vault {
   backup(parent) {return portableBackup(this.root,parent);}
   close() {
     this.db.close();
+  }
+  migrateLinkIndex() {
+    this.db.exec("CREATE TABLE IF NOT EXISTS xdocs_index_migrations(name TEXT PRIMARY KEY)");
+    const migration="wiki-evidence-1";
+    if(this.db.prepare("SELECT name FROM xdocs_index_migrations WHERE name=?").get(migration))return;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      if(!this.db.prepare("SELECT name FROM xdocs_index_migrations WHERE name=?").get(migration)) {
+        this.db.exec("DELETE FROM links");
+        const insert=this.db.prepare("INSERT OR IGNORE INTO links(source,target) VALUES(?,?)");
+        for(const note of this.db.prepare("SELECT id,body FROM notes").iterate())
+          for(const target of linksIn(note.body))insert.run(note.id,target);
+        this.db.prepare("INSERT INTO xdocs_index_migrations VALUES(?)").run(migration);
+      }
+      this.db.exec("COMMIT");
+    } catch(error) {this.db.exec("ROLLBACK");throw error;}
   }
   async safe(relative) {
     if (

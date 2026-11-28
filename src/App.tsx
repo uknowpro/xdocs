@@ -1,3 +1,5 @@
+import BackupSettings from "./BackupSettings";
+import type {GraphJump} from "./GraphEvidence";
 import { searchPageTargets, type SearchMatch } from "./workspace-search-targets";
 import {useOrganizer,WorkspacePointers,WorkspaceViews} from "./workspace-organizer";
 import { lastAnswer } from "./xcode-harness";
@@ -198,6 +200,7 @@ export default function App() {
   const [workspaceViews,setWorkspaceViews] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Note[]>([]);
+  const [blockJump,setBlockJump]=useState<{id:string;scope:string;jump:GraphJump}>();
   const [targets,setTargets]=useState<SearchMatch[]>([]);
   const [targetJump,setTargetJump]=useState<{scope:string;id:string;target:SearchMatch["target"]}>();
   const [status, setStatus] = useState<
@@ -709,7 +712,13 @@ export default function App() {
     setView("note");
     setSearchOpen(false);
     setTargetJump(target && workspace ? {scope:workspace.root,id,target} : undefined);
+    setBlockJump(undefined);
+    return true;
   };
+  async function navigateBlock(id:string,jump:GraphJump) {
+    if(!(await navigate(id)) || !workspace) return;
+    setEdit(false);setBlockJump({id,scope:workspace.root,jump});
+  }
   const searchTarget=targetJump && targetJump.scope===workspace?.root && targetJump.id===active ? targetJump.target : undefined;
   async function action(fn: () => Promise<void>) {
     setBusy(true);
@@ -1726,7 +1735,7 @@ export default function App() {
                       첨부
                     </button>
                   )}
-                  {shared && workspace?.role === "owner" && (
+                  {shared && (
                     <button
                       className="text-button"
                       onClick={() => setPermissions(true)}
@@ -1798,6 +1807,7 @@ export default function App() {
           </section>
         ) : view === "graph" ? (
           <Graph
+            onJump={(id,jump)=>void navigateBlock(id,jump)}
             notes={notes}
             active={active}
             onOpen={(id) => void navigate(id)}
@@ -2119,6 +2129,7 @@ export default function App() {
                 >
                   <BlockEditor
                     key={active}
+                    page={{id:active,title:activeNote.title}}
                     value={body}
                     onChange={changeBody}
                     notes={notes}
@@ -2193,7 +2204,8 @@ export default function App() {
                 <Markdown
                   body={body}
                   notes={notes}
-                  onOpen={(id) => void navigate(id)}
+                  jump={blockJump?.scope===workspace?.root && blockJump?.id===active?blockJump.jump:undefined}
+                  onOpen={(id,block) => block?void navigateBlock(id,{block}):void navigate(id)}
                 />
               )}
               <Attachments body={body} />
@@ -2375,6 +2387,9 @@ export default function App() {
       {permissions && activeNote && (
         <DocumentPermissions
           id={active}
+          workspaceRole={workspace?.role}
+          pageRole={activeNote.role}
+          canManage={workspace?.role==="owner"}
           onClose={() => setPermissions(false)}
         />
       )}
@@ -2608,6 +2623,8 @@ export default function App() {
                 </button>
               )}
             </div>
+            {workspace && api.backupStatus && <BackupSettings key={workspace.root} scope={workspace.root} flush={flush}/>}
+
             </>}
             <h3 className="settings-subheading" id="settings-import" tabIndex={-1}>가져오기</h3>
               <button
@@ -2638,7 +2655,14 @@ export default function App() {
             {updateState && (
               <>
                 <h3 id="settings-update" tabIndex={-1}>앱 업데이트 · {updateState.version}</h3>
-                <p>{updateState.message}</p>
+                <p role="status">{updateState.message}</p>
+                {updateState.recovery && <details className="update-recovery">
+                  <summary>마지막 업데이트 · {updateState.recovery.outcome==="installed"?"새 버전 실행":updateState.recovery.outcome==="previous"?"이전 버전 유지":"다른 버전 실행"}</summary>
+                  <p>현재 {updateState.recovery.current} · 설치 시도 {updateState.recovery.from} → {updateState.recovery.target}</p>
+                  <small>{new Date(updateState.recovery.at).toLocaleString()}</small>
+                  {api.dismissUpdateRecovery && <button type="button" disabled={updateState.status==="installing"}
+                    onClick={()=>void action(async()=>setUpdateState(await api.dismissUpdateRecovery!()))}>확인 완료</button>}
+                </details>}
                 <div
                   className="row"
                   style={{ marginTop: 10, marginBottom: 20 }}
@@ -2647,7 +2671,7 @@ export default function App() {
                     className="button"
                     disabled={
                       busy ||
-                      ["checking", "downloading"].includes(updateState.status)
+                      ["checking", "downloading","installing"].includes(updateState.status)
                     }
                     onClick={() =>
                       void action(async () =>

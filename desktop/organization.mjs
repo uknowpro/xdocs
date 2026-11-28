@@ -1,3 +1,4 @@
+import {noteHeading} from "../shared/note-links.mjs";
 import { pageKind } from "../shared/page-kind.mjs";
 import { collaborationBody } from "../shared/collab-blocks.mjs";
 import * as Y from "yjs";
@@ -344,7 +345,7 @@ export class OrganizationVault {
     const n = this.db.prepare("SELECT * FROM cached WHERE id=?").get(id);
     if (!n || n.revision !== revision)
       throw Error("문서가 변경되었습니다. 충돌 사본을 저장해 주세요.");
-    const title = body.match(/^#\s+(.+)$/m)?.[1] || n.title;
+    const title = noteHeading(body) || n.title;
     const next = randomUUID();
     this.db.exec("BEGIN");
     try {
@@ -516,10 +517,11 @@ export class OrganizationVault {
       this.inflight = null;
     }
   }
-  async performSync() {
+  async pushAssets(body) {
     for (const item of this.db
       .prepare("SELECT path FROM asset_cache WHERE pending=1")
       .all()) {
+      if(body!==undefined && !body.includes(item.path)) continue;
       const asset = this.db
         .prepare("SELECT * FROM asset_cache WHERE path=?")
         .get(item.path);
@@ -537,6 +539,9 @@ export class OrganizationVault {
         .prepare("UPDATE asset_cache SET pending=0 WHERE path=?")
         .run(asset.path);
     }
+  }
+  async performSync() {
+    await this.pushAssets();
     for (const pending of this.db
       .prepare("SELECT id FROM collab_cache WHERE pending=1 AND error IS NULL")
       .all()) {
@@ -553,45 +558,7 @@ export class OrganizationVault {
         .prepare("SELECT * FROM outbox WHERE id=?")
         .get(item.id);
       if (!op) continue;
-      try {
-        const result = await this.session.request(this.route(), {
-          method: "PUT",
-          body: JSON.stringify({
-            id: op.id,
-            operationId: op.operation_id,
-            baseVersion: op.base_version,
-            body: op.body,
-            deleted: Boolean(op.deleted),
-          }),
-        });
-        const latest = this.db
-          .prepare("SELECT * FROM outbox WHERE id=?")
-          .get(op.id);
-        this.db.exec("BEGIN");
-        try {
-          if (latest?.operation_id === op.operation_id) {
-            this.putRemote(result);
-            this.db.prepare("DELETE FROM outbox WHERE id=?").run(op.id);
-          } else if (latest) {
-            this.db
-              .prepare("UPDATE cached SET version=? WHERE id=?")
-              .run(result.version, op.id);
-            this.db
-              .prepare("UPDATE outbox SET base_version=? WHERE id=?")
-              .run(result.version, op.id);
-          }
-          this.db.exec("COMMIT");
-        } catch (e) {
-          this.db.exec("ROLLBACK");
-          throw e;
-        }
-      } catch (e) {
-        if (e.status === 409)
-          this.db
-            .prepare("UPDATE outbox SET conflict=? WHERE id=?")
-            .run(JSON.stringify(e.current || {}), op.id);
-        else throw e;
-      }
+      await this.pushOperation(op);
     }
     let after = null;
     do {
@@ -604,6 +571,65 @@ export class OrganizationVault {
       after = page.next;
     } while (after);
     return this.snapshot();
+  }
+  async pushOperation(op) {
+    try {
+      const result = await this.session.request(this.route(), {
+        method: "PUT",
+        body: JSON.stringify({
+          id: op.id,
+          operationId: op.operation_id,
+          baseVersion: op.base_version,
+          body: op.body,
+          deleted: Boolean(op.deleted),
+        }),
+      });
+      const latest = this.db
+        .prepare("SELECT * FROM outbox WHERE id=?")
+        .get(op.id);
+      this.db.exec("BEGIN");
+      try {
+        if (latest?.operation_id === op.operation_id) {
+          this.putRemote(result);
+          this.db.prepare("DELETE FROM outbox WHERE id=?").run(op.id);
+        } else if (latest) {
+          this.db
+            .prepare("UPDATE cached SET version=? WHERE id=?")
+            .run(result.version, op.id);
+          this.db
+            .prepare("UPDATE outbox SET base_version=? WHERE id=?")
+            .run(result.version, op.id);
+        }
+        this.db.exec("COMMIT");
+      } catch (e) {
+        this.db.exec("ROLLBACK");
+        throw e;
+      }
+    } catch (e) {
+      if (e.status === 409)
+        this.db
+          .prepare("UPDATE outbox SET conflict=? WHERE id=? AND operation_id=?")
+          .run(JSON.stringify(e.current || {}), op.id, op.operation_id);
+      else throw e;
+    }
+  }
+  async retryConflict(id, reviewedVersion) {
+    this.writable(id);
+    if(!Number.isSafeInteger(reviewedVersion) || reviewedVersion<1)throw Error("검토한 서버 버전을 확인해 주세요.");
+    while(this.inflight)await this.inflight.catch(()=>{});
+    const attempt=(async()=>{
+      const operation=this.db.prepare("SELECT * FROM outbox WHERE id=? AND conflict IS NOT NULL").get(id);
+      if(!operation)throw Error("충돌 항목이 변경되었습니다.");
+      const server=JSON.parse(operation.conflict);
+      if(server.id!==id || server.version!==reviewedVersion || server.deleted)throw Error("최신 서버 버전을 다시 검토해 주세요.");
+      if(operation.deleted)throw Error("삭제 충돌은 사본 보존 또는 서버 버전 사용으로 처리하세요.");
+      await this.pushAssets(operation.body);
+      await this.pushOperation({...operation,base_version:reviewedVersion});
+      return this.snapshot();
+    })();
+    this.inflight=attempt;
+    try {return await attempt;}
+    finally {if(this.inflight===attempt)this.inflight=null;}
   }
   async refresh() {
     return this.sync();
@@ -746,7 +772,7 @@ export class OrganizationVault {
         const body = collaborationBody(doc);
         this.putRemote({
           id,
-          title: body.match(/^#\s+(.+)$/m)?.[1] || "노트",
+          title: noteHeading(body) || "노트",
           body,
           version: packet.version,
           deleted: false,

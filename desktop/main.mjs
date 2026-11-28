@@ -1,3 +1,5 @@
+import { backupSchedule } from "./backup-schedule.mjs";
+import { listIncremental,restoreIncremental,atomicJson } from "./incremental-backup.mjs";
 import { localDocumentInput } from "./document-input-tools.mjs";
 import { localToolHistory } from "./local-tool-history.mjs";
 import {wordRenderer} from "./docxtpl.mjs";
@@ -33,6 +35,7 @@ import {
   replaceWorkbook,
   sheetMarkdown,
 } from "../shared/tabular.mjs";
+import { updateJournal } from "./update-journal.mjs";
 import { initializeUpdates } from "./updates.mjs";
 import { OrganizationSession, OrganizationVault } from "./organization.mjs";
 import {
@@ -55,7 +58,7 @@ import { watch } from "chokidar";
 import TurndownService from "turndown";
 import { marked } from "marked";
 import sanitizeHtml from "sanitize-html";
-let watcher, refreshTimer, organization, orgVault, syncTimer, toolHistory;
+let watcher, refreshTimer, organization, orgVault, syncTimer, toolHistory, schedule;
 const directory = path.dirname(fileURLToPath(import.meta.url));
 let window,
   vault,
@@ -107,7 +110,8 @@ async function chooseVault(root) {
     }, 400);
   });
   await mkdir(app.getPath("userData"), { recursive: true });
-  await writeFile(configPath(), JSON.stringify({ root }));
+  await atomicJson(configPath(),{root:next.root,schema:1});
+  if(schedule)void schedule.run(next.root,true).catch(()=>{});
   return vault.snapshot();
 }
 function exportHtml(note) {
@@ -213,14 +217,15 @@ app.whenReady().then(async () => {
       if (!window.isDestroyed())
         window.webContents.send("update:status", state);
     },
-    prepareInstall: () => {
-      closeAllowed = true;
-    },
+    prepareInstall: () => { closeAllowed = true; },
+    cancelInstall: () => { closeAllowed = false; },
+    journal:updateJournal(path.join(app.getPath("userData"),"update-attempt.json")),
   });
   register("update:status", () => updates.status());
   register("update:check", () => updates.check());
   register("update:download", () => updates.download());
   register("update:install", () => updates.install());
+  register("update:clear-recovery",()=>updates.dismissRecovery());
   organization = new OrganizationSession({
     directory: path.join(app.getPath("userData"), "accounts"),
     safeStorage,
@@ -279,6 +284,10 @@ app.whenReady().then(async () => {
     return orgVault.collaborationCopy(id);
   });
   register("org:conflicts", () => orgVault?.conflicts() || []);
+  register("org:retry-conflict",(id,version)=>{
+    if(!orgVault)throw Error("조직 보관함을 열어 주세요.");
+    return orgVault.retryConflict(id,version);
+  });
   register("org:resolve", async (id, choice) => {
     if (!orgVault) throw Error("조직 보관함을 열어 주세요.");
     return orgVault.resolveConflict(id, choice);
@@ -294,6 +303,8 @@ app.whenReady().then(async () => {
     if (vault) return vault.snapshot();
     try {
       const config = JSON.parse(await readFile(configPath(), "utf8"));
+      if(!config || typeof config.root!=="string" || !path.isAbsolute(config.root) || (config.schema!==undefined && config.schema!==1))
+        throw Error("워크스페이스 설정 형식을 확인하세요.");
       return await chooseVault(config.root);
     } catch (e) {
       if (e.code === "ENOENT") return null;
@@ -307,6 +318,52 @@ app.whenReady().then(async () => {
     });
     return result.canceled ? null : chooseVault(result.filePaths[0]);
   });
+  schedule=backupSchedule(app.getPath("userData"));
+  const ensureLocal=()=>{
+    if(!vault || orgVault)throw Error("개인 워크스페이스에서 사용할 수 있습니다.");
+    return vault.root;
+  };
+  const backupRestores=new Map();
+  register("vault:backup-status",()=>schedule.read(ensureLocal()));
+  register("vault:backup-schedule",async (interval,pickFolder)=>{
+    const root=ensureLocal();
+    let destination;
+    if(pickFolder) {
+      const choice=await dialog.showOpenDialog(window,{title:"증분 백업을 저장할 상위 폴더",properties:["openDirectory","createDirectory"]});
+      if(choice.canceled || !choice.filePaths.length)return null;
+      destination=choice.filePaths[0];
+    }
+    if(root!==ensureLocal())throw Error("워크스페이스가 변경되었습니다.");
+    return schedule.configure(root,interval,destination);
+  });
+  register("vault:backup-run",()=>schedule.run(ensureLocal()));
+  register("vault:backup-list",async()=>{
+    const root=ensureLocal();
+    const state=await schedule.read(root);
+    const choice=await dialog.showOpenDialog(window,{title:"증분 백업 저장소 선택",properties:["openDirectory"],defaultPath:state.last?.folder});
+    if(choice.canceled || !choice.filePaths.length)return null;
+    const repository=await realpath(choice.filePaths[0]);
+    const snapshots=await listIncremental(repository);
+    const handle=randomUUID();
+    backupRestores.clear();backupRestores.set(handle,{root,repository});
+    return {handle,snapshots};
+  });
+  register("vault:backup-partial",async ({handle,id,pages})=>{
+    const root=ensureLocal(),entry=backupRestores.get(handle);
+    if(!entry || entry.root!==root)throw Error("증분 백업 선택을 다시 열어 주세요.");
+    const choice=await dialog.showOpenDialog(window,{title:"복원한 페이지 사본을 저장할 상위 폴더",properties:["openDirectory","createDirectory"]});
+    if(choice.canceled || !choice.filePaths.length)return null;
+    if(root!==ensureLocal())throw Error("워크스페이스가 변경되었습니다.");
+    const destination=await realpath(choice.filePaths[0]),relative=path.relative(root,destination);
+    if(!relative || (relative!==".." && !relative.startsWith(".."+path.sep) && !path.isAbsolute(relative)))
+      throw Error("현재 워크스페이스 바깥을 선택하세요.");
+    return restoreIncremental(entry.repository,destination,id,pages);
+  });
+  const scheduledTimer=setInterval(()=>{
+    if(vault && !orgVault)void schedule.run(vault.root,true).catch(()=>{});
+  },15*60*1000);
+  scheduledTimer.unref();
+  app.once("will-quit",()=>clearInterval(scheduledTimer));
   register("vault:restore-copy",async()=>{
     if(!vault || orgVault) throw Error("개인 워크스페이스에서 사용할 수 있습니다.");
     const pick=async(title)=>{const choice=await dialog.showOpenDialog(window,{title,properties:["openDirectory","createDirectory"]});return !choice.canceled && choice.filePaths[0];};

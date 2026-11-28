@@ -23,6 +23,10 @@ jobs:
       - run: npm run dist -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Verify stable tag and update files
+        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+        run: node scripts/verify-release.mjs "$GITHUB_REF_NAME" release
+        shell: bash
       - name: Verify packaged desktop
         shell: bash
         env:
@@ -70,6 +74,12 @@ jobs:
             node tests/windows-upgrade.mjs verify $exe $fixture $version $scale
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
+          Install-Xdocs $old
+          node tests/windows-upgrade.mjs rollback $exe $fixture 0.5.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Install-Xdocs (Get-ChildItem 'release/*.exe').FullName
+          node tests/windows-upgrade.mjs verify $exe $fixture $version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: xdocs-${{ matrix.os }}
