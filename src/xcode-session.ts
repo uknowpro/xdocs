@@ -1,4 +1,4 @@
-import { validPolicies, type StagePolicy } from "./xcode-harness";
+import { validPolicies, type StagePolicy, type HarnessExample } from "./xcode-harness";
 import {workbookCellFormatter} from "./office-value";
 import type { Attachment } from "./types";
 import { unzipSync, strFromU8 } from "fflate";
@@ -185,15 +185,29 @@ export function roleInstruction(name?: JobRole) {
   const role = jobRoles.find((item) => item.name === name);
   return role ? `직무 역할: ${role.name}. 현재 요청에 관련된 기준을 각 단계에 적용하세요. ${role.instruction}` : "";
 }
+export type SkillSnapshot = {name:string;instruction:string;source?:{scope:string;path:string;sha256:string;version?:string}};
+export function harnessRoles(harness: Harness) {
+  return [...new Set([harness.jobRole,harness.supportRole])].map(roleInstruction).filter(Boolean);
+}
+export function parameterNames(stages: string[]) {
+  return [...new Set(stages.flatMap(stage=>Array.from(stage.matchAll(/\{\{([a-zA-Z][a-zA-Z0-9_]{0,31})\}\}/g), match=>match[1])))];
+}
+export function expandStages(stages:string[], values:Record<string,string>={}) {
+  return stages.map(stage=>stage.replace(/\{\{([a-zA-Z][a-zA-Z0-9_]{0,31})\}\}/g,(token,key:string)=>Object.hasOwn(values,key)&&values[key].trim()?values[key]:token));
+}
 export type Harness = {
   jobRole?: JobRole;
+  supportRole?:JobRole;
+  origin?:{page:string;revision:string};
+  parameters?:Record<string,string>;
+  examples?:HarnessExample[];
   name: string;
   stages: string[];
   effort?: string;
   stageEfforts?: string[];
   historyTurns?: number;
   policies?: StagePolicy[];
-  skills: { name: string; instruction: string }[];
+  skills: SkillSnapshot[];
 };
 export type InputFile = { name: string; text: string; workspace?:import("./workspace-input").WorkspaceOrigin; sources?:{place:string;start:number;length:number}[] } | Attachment;
 export type Turn = {
@@ -319,7 +333,13 @@ export function validHarness(h: Harness) {
   return (
     h &&
     typeof h.name === "string" &&
-    (h.jobRole === undefined || jobRoles.some((r) => r.name === h.jobRole)) &&
+    (h.origin===undefined || (h.origin && typeof h.origin.page==="string" && typeof h.origin.revision==="string")) &&
+    [h.jobRole,h.supportRole].every(role=>role===undefined || jobRoles.some(r=>r.name===role)) &&
+    (h.parameters===undefined || (h.parameters && typeof h.parameters==="object" && !Array.isArray(h.parameters) &&
+      Object.entries(h.parameters).length<=48 && Object.entries(h.parameters).every(([key,value])=>/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(key) && typeof value==="string" && value.length<=4000))) &&
+    (h.examples===undefined || (Array.isArray(h.examples) && h.examples.length<=12 && h.examples.every(e=>e && typeof e.name==="string" && e.name.length<=100 &&
+      Array.isArray(e.outputs) && e.outputs.length<=12 && e.outputs.every(v=>typeof v==="string" && v.length<=1000) &&
+      Array.isArray(e.expected) && e.expected.length<=12 && e.expected.every(v=>["run","skip","review","stop"].includes(v))))) &&
     (!h.effort ||
       ["low", "medium", "high", "xhigh", "max"].includes(h.effort)) &&
     (h.historyTurns === undefined ||
@@ -339,7 +359,10 @@ export function validHarness(h: Harness) {
         ))) &&
     Array.isArray(h.skills) &&
     h.skills.every(
-      (s) => typeof s?.name === "string" && typeof s.instruction === "string",
+      (s) => typeof s?.name === "string" && typeof s.instruction === "string" &&
+        (s.source===undefined || (s.source && ["사용자","워크스페이스"].includes(s.source.scope) &&
+          /^\.claude\/skills\/[^/\\]+\/SKILL\.md$/.test(s.source.path) &&
+          /^[a-f0-9]{64}$/.test(s.source.sha256) && (s.source.version===undefined || typeof s.source.version==="string"))),
     )
   );
 }

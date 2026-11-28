@@ -60,6 +60,7 @@ contextBridge.exposeInMainWorld("xdocs", {
   wordCapture:()=>ipcRenderer.invoke("word:capture"),
   wordPropose:(handle,text)=>ipcRenderer.invoke("word:propose",handle,text),
   xcodeAppend:data=>ipcRenderer.invoke("xcode:append",data),
+  xcodeLocalTools:()=>ipcRenderer.invoke("xcode:local-tools"),
   xcodeSkills:()=>ipcRenderer.invoke("xcode:skills"),
   xcodeAuthorize:endpoint=>ipcRenderer.invoke("xcode:authorize",endpoint),
   saveXcodeProfile:data=>ipcRenderer.invoke("xcode:profile-save",data),

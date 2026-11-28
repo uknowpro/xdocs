@@ -87,7 +87,9 @@ type ModelProfileInput = {
   remember: boolean;
 };
 
+export type LocalToolHistory={tools:{id:string;label:string;availability:string}[];records:{tool:string;at:string;status:string}[]};
 export interface NoteAPI {
+  xcodeLocalTools?():Promise<LocalToolHistory>;
   setWindowTitleBar?(color: string, symbolColor: string): Promise<void>;
   analyzerSource?(source: {session:string; file:string}): Promise<string>;
   analyzerIntegrity?():Promise<AnalyzerIntegrity>;
@@ -98,7 +100,7 @@ export interface NoteAPI {
   restoreBackupCopy?():Promise<{folder:string;count:number}|null>;
   backupWorkspace?():Promise<{folder:string;count:number}|null>;
   xcodeAppend?(data:{scope:string;page:string;turn:unknown}):Promise<Note>;
-  xcodeSkills?():Promise<{scope:string;name:string;instruction:string}[]>;
+  xcodeSkills?():Promise<(import("./xcode-session").SkillSnapshot & {scope:string})[]>;
   xcodeAuthorize?(endpoint:string):Promise<boolean>;
   saveXcodeProfile?(data: ModelProfileInput): Promise<ModelProfile[]>;
   xcodeChat?(request:{id:string;profile:string;endpoint:string;model:string;key:string;effort?:string;messages:unknown[]}):Promise<string>;

@@ -1,5 +1,6 @@
 import { chatCompletionsEndpoint } from "./builder-model.mjs";
-import { readFile, readdir, lstat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, readdir, lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 
@@ -10,6 +11,8 @@ export async function readSkills(roots) {
     const folder = path.join(config, "skills");
     if (!(await lstat(config).catch(() => null))?.isDirectory() ||
         !(await lstat(folder).catch(() => null))?.isDirectory()) continue;
+    const canonicalFolder=await realpath(folder).catch(()=>null);
+    if(!canonicalFolder) continue;
     const entries = await readdir(folder, { withFileTypes: true }).catch(
       (e) => {
         if (e.code === "ENOENT") return [];
@@ -18,17 +21,24 @@ export async function readSkills(roots) {
     );
     for (const entry of entries
       .filter((e) => e.isDirectory())
-      .sort((a, b) => a.name.localeCompare(b.name))) {
+      .sort((a, b) => a.name.localeCompare(b.name)).slice(0,200)) {
       const file = path.join(folder, entry.name, "SKILL.md");
       const info = await lstat(file).catch(() => null);
       if (!info?.isFile() || info.size > 100000) continue;
-      const content = await readFile(file, "utf8");
+      const canonical=await realpath(file).catch(()=>null);
+      if(!canonical || path.dirname(path.dirname(canonical))!==canonicalFolder) continue;
+      const content = await readFile(canonical, "utf8").catch(()=>null);
+      if(!content || Buffer.byteLength(content)>100000) continue;
       const match = /^---\r?\n([^]*?)\r?\n---\r?\n([^]*)$/.exec(content);
       if (!match) continue;
       try {
         const meta = parse(match[1]);
         if (typeof meta?.name === "string" && match[2].trim())
-          result.push({ scope, name: meta.name, instruction: match[2].trim() });
+          result.push({scope,name:meta.name,instruction:match[2].trim(),source:{
+            scope,path:".claude/skills/"+entry.name+"/SKILL.md",
+            sha256:createHash("sha256").update(content).digest("hex"),
+            ...(typeof meta.version==="string" && meta.version.length<=80 ? {version:meta.version} : {}),
+          }});
       } catch {
         /* Skip individual malformed skill files. */
       }

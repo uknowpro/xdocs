@@ -476,7 +476,7 @@ export function ArchitectureStart({
 export default function ArchitectureDocument({
   model,
   workspaceScope,
-  focusTemplate,focusResource,
+  focusTemplate,focusResource,focusSource,
   notes,saveFragment,saveReview,
   onChange,
   readonly = false,
@@ -484,6 +484,7 @@ export default function ArchitectureDocument({
   workspaceScope:string;
   focusTemplate?: string;
   focusResource?:string;
+  focusSource?:{file:string;line:number};
   saveReview:(text:string)=>Promise<void>;
   notes:Note[]; saveFragment:(name:string,body:string)=>Promise<void>;
   model: ArchitectureModel;
@@ -584,7 +585,11 @@ export default function ArchitectureDocument({
       };
     }
   }, [model, tab, format, selectedId,nativePreview]);
-  const terraformFiles = Object.keys(result.files).filter((name) =>
+  const liveFiles=useMemo(()=>({
+    ...Object.fromEntries(model.sources.map(source=>["terraform/"+source.name,source.content])),
+    ...result.files,
+  }),[model.sources,result.files]);
+  const terraformFiles = Object.keys(liveFiles).filter((name) =>
     /\.tf(?:\.json)?$/.test(name),
   );
   const [planRows,setPlanRows]=useState<PlanRows>([]);
@@ -608,6 +613,7 @@ export default function ArchitectureDocument({
   const livePath = terraformFiles.includes(liveFile)
     ? liveFile
     : terraformFiles[0];
+  const liveContent=liveFiles[livePath] || "";
   const [focusRelated, setFocusRelated] = useState(false);
   const neighbours = edges.filter(edge => edge.source === selected || edge.target === selected);
   const focused = pathFocus && entry && selected === entry.source && edges.some(e => e.source === entry.source && e.target === entry.target) ? entry : undefined;
@@ -658,8 +664,8 @@ export default function ArchitectureDocument({
   const initialFiles = useMemo(() => compareFile || impactOpen ? generateArchitecture(openingModel.current, "terraform").files : {}, [compareFile,impactOpen]);
   const fileChanges = useMemo(() => {
     if (!compareFile || !livePath) return [];
-    return diffLines(initialFiles[livePath] || "", result.files[livePath], { timeout: 150 });
-  }, [compareFile, livePath, initialFiles, result.files]);
+    return diffLines(initialFiles[livePath] || openingModel.current.sources.find(source=>"terraform/"+source.name===livePath)?.content || "", liveContent, { timeout: 150 });
+  }, [compareFile, livePath, initialFiles, liveContent]);
   const scopedNodes = useMemo(
     () =>
       model.nodes.filter((n) =>
@@ -698,9 +704,9 @@ export default function ArchitectureDocument({
               })),
       [result.files, livePath, scopedNodes, model.caseStudyId,generatedLines],
     );
-  const lineNodes = useMemo(()=>declarationLines(result.files[livePath]||"",livePath,scopedNodes),[result.files,livePath,scopedNodes]);
+  const lineNodes = useMemo(()=>declarationLines(liveContent,livePath,scopedNodes),[liveContent,livePath,scopedNodes]);
   const codeLines=useMemo(()=>{
-    const lines=(result.files[livePath]||"").split("\n");
+    const lines=liveContent.split("\n");
     const parts:({start:number;text:string}|{number:number;id:string;line:string})[]=[];
     let start=0;
     for(const [number,id] of [...lineNodes].sort((a,b)=>a[0]-b[0])){
@@ -713,11 +719,11 @@ export default function ArchitectureDocument({
     }
     parts.push({start:start+1,text:lines.slice(start).join("\n")});
     return parts;
-  },[result.files,livePath,lineNodes]);
+  },[liveContent,lineNodes]);
   const parameters = useMemo(() => {
     if (!livePath?.endsWith(".tf.json")) return [];
     try {
-      const doc = JSON.parse(result.files[livePath]);
+      const doc = JSON.parse(liveContent);
       return ["variable", "locals", "output"].flatMap((kind) =>
         Object.entries(doc[kind] || {}).map(([name, value]) => ({
           kind,
@@ -728,7 +734,7 @@ export default function ArchitectureDocument({
     } catch {
       return [];
     }
-  }, [result.files, livePath]);
+  }, [liveContent, livePath]);
   const viewer = useRef<HTMLDetailsElement>(null);
   const resourceCode = useRef<HTMLDetailsElement>(null);
   const revealSelection = useRef(false);
@@ -974,6 +980,14 @@ export default function ArchitectureDocument({
       openDetail(focusResource);focusNode(focusResource);
     }
   },[focusResource]);
+  useEffect(()=>{
+    if(!focusSource) return;
+    const file="terraform/"+focusSource.file;
+    if(!Object.hasOwn(liveFiles,file)) return;
+    setLiveFile(file);setRailOpen(true);setCompareFile(false);
+    if(viewer.current) viewer.current.open=true;
+    requestAnimationFrame(()=>section.current?.querySelector("[data-search-terraform]")?.scrollIntoView({block:"center"}));
+  },[focusSource?.file,focusSource?.line]);
   function openDetail(id: string, source = model, preservePanel = false) {
     if (caseView && !section.current?.querySelector(`.case-blueprint [data-resource="${CSS.escape(id)}"]`)) {
       setCaseView(false);
@@ -2166,7 +2180,7 @@ export default function ArchitectureDocument({
                 {!model.sources.length && <button type="button" aria-pressed={nativePreview} onClick={()=>{setNativePreview(!nativePreview);setCompareFile(false);}}>HCL 보기</button>}
                 <button type="button" aria-pressed={codeOnly} onClick={()=>setCodeOnly(!codeOnly)}>{codeOnly ? "속성 함께 보기" : "코드 크게 보기"}</button>
                 <button type="button" onClick={async () => {
-                  try { await navigator.clipboard.writeText(result.files[livePath]); setStatus("현재 파일을 복사했습니다."); }
+                  try { await navigator.clipboard.writeText(liveContent); setStatus("현재 파일을 복사했습니다."); }
                   catch { setStatus("클립보드에 접근할 수 없습니다."); }
                 }}>현재 파일 복사</button>
                 <button type="button" aria-pressed={compareFile} onClick={() => setCompareFile(!compareFile)}>변경 줄 보기</button>
@@ -2183,22 +2197,24 @@ export default function ArchitectureDocument({
                     : <p>페이지를 열었을 때와 같습니다.</p>}
               </div> : <pre aria-label="Terraform 코드">
                 <code>{codeLines.map((part,index)=>{
+                  const searched=focusSource && livePath==="terraform/"+focusSource.file ? focusSource.line : undefined;
                   const anchored = site && focused && sites.some(location=>location.file===site.file && location.line===site.line) && livePath === "terraform/" + site.file;
+                  const line=searched || (anchored ? site.line : undefined);
                   if ("text" in part) {
-                    if (!anchored || part.text==="\n") return part.text;
+                    if (!line || part.text==="\n") return part.text;
                     const lines = part.text.split("\n");
-                    const offset = site.line-part.start;
+                    const offset = line-part.start;
                     if (offset<0 || offset>=lines.length || !lines[offset]) return part.text;
-                    return <Fragment key={index}>{lines.slice(0,offset).join("\n")}{offset>0 && "\n"}<mark title={site.property}>{lines[offset]}</mark>{offset<lines.length-1 && "\n"}{lines.slice(offset+1).join("\n")}</Fragment>;
+                    return <Fragment key={index}>{lines.slice(0,offset).join("\n")}{offset>0 && "\n"}<mark data-search-terraform={searched ? true:undefined} title={anchored ? site.property:undefined}>{lines[offset]}</mark>{offset<lines.length-1 && "\n"}{lines.slice(offset+1).join("\n")}</Fragment>;
                   }
-                  return <button type="button" key={index} className="declaration-line" data-declaration={part.id} aria-current={part.id===selected ? "location" : undefined}
+                  return <button type="button" key={index} className="declaration-line" data-search-terraform={searched===part.number ? true:undefined} data-declaration={part.id} aria-current={part.id===selected ? "location" : undefined}
                     title="캔버스에서 선언 선택" onClick={()=>{ openDetail(part.id,model,true); focusNode(part.id,false); }}
                     onKeyDown={event=>{
                       if (!["ArrowUp","ArrowDown"].includes(event.key)) return;
                       const targets = [...(viewer.current?.querySelectorAll<HTMLElement>("[data-declaration]") || [])];
                       const next = targets[targets.indexOf(event.currentTarget)+(event.key==="ArrowUp" ? -1 : 1)];
                       if (next) { event.preventDefault(); next.focus(); }
-                    }}>{anchored && site.line === part.number ? <mark title={site.property}>{part.line}</mark> : part.line}</button>;
+                    }}>{anchored && site.line === part.number ? <mark data-search-terraform={searched ? true:undefined} title={anchored ? site.property:undefined}>{part.line}</mark> : part.line}</button>;
                 })}</code>
               </pre>}
             </>

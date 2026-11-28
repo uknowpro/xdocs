@@ -132,6 +132,7 @@ export default function PageTree({
   onTrash,
   onTag,
   onQuickCreate,
+  onQuickTemplate,
   runningPages,
   workspaceKey,
 }: {
@@ -141,6 +142,7 @@ export default function PageTree({
   workspaceKey: string;
   runningPages: SessionActivity[];
   onQuickCreate: (kind:"note"|"xcode",parent?: string, directory?: string) => void;
+  onQuickTemplate:(template:string,parent?:string,directory?:string)=>void;
   onTrash: (name: string, notes: Note[], folder: boolean) => void;
   onTag: (ids: string[], tag: string) => Promise<{ saved: number; failed: string[] }>;
   onRename: (note: Note) => void;
@@ -160,6 +162,20 @@ export default function PageTree({
       return new Set(Array.isArray(saved) ? saved.filter(k => typeof k === "string") : []);
     } catch { return new Set(); }
   });
+  const templateKey="xdocs.folderTemplates."+workspaceKey;
+  const [folderTemplates,setFolderTemplates]=useState<Record<string,string>>(()=>{
+    try {
+      const saved=JSON.parse(localStorage.getItem(templateKey) || "{}");
+      return saved && typeof saved==="object" && !Array.isArray(saved) ? saved : {};
+    } catch {return {};}
+  });
+  function storeTemplate(folder:string,template:string) {
+    const next={...folderTemplates};
+    if(template)next[folder]=template;
+    else delete next[folder];
+    try {localStorage.setItem(templateKey,JSON.stringify(next));setFolderTemplates(next);}
+    catch {setMessage("기본 페이지 템플릿을 저장할 수 없습니다.");}
+  }
   function configureFolder(key:string, sessions:boolean) {
     const next = new Set(sessionFolders);
     if (sessions) next.add(key); else next.delete(key);
@@ -391,7 +407,7 @@ export default function PageTree({
           const n = e.page,
             open = !closed.has(e.key),
             folder = !n || isFolderPage(n),
-            quickLabel = sessionFolders.has(e.key) ? "새 xcode 세션" : "새 노트",
+            quickLabel = notes.some(note=>note.id===folderTemplates[e.key] && !isFolderPage(note)) ? "기본 템플릿으로 추가" : sessionFolders.has(e.key) ? "새 xcode 세션" : "새 노트",
             kind = folder ? "folder" : pageKind(n!),
             Icon = icons[kind] || FileText;
           const activity = n && phases.get(n.id);
@@ -551,7 +567,9 @@ export default function PageTree({
                     }
                     onClick={() => {
                       setMoving("");
-                      if (folder)
+                      if (folder && notes.some(note=>note.id===folderTemplates[e.key] && !isFolderPage(note)))
+                        onQuickTemplate(folderTemplates[e.key],n?.id,n ? undefined : e.key.slice(3));
+                      else if (folder)
                         onQuickCreate(sessionFolders.has(e.key) ? "xcode" : "note", n?.id, n ? undefined : e.key.slice(3));
                       else if (n) setMenu(menu === n.id ? "" : n.id);
                     }}
@@ -609,6 +627,12 @@ export default function PageTree({
                   <select aria-label="+ 기본 동작" value={sessionFolders.has(e.key) ? "xcode" : "note"}
                     onChange={event => configureFolder(e.key,event.target.value === "xcode")}>
                     <option value="note">새 노트</option><option value="xcode">새 xcode 세션</option>
+                  </select>
+                </label>
+                <label>기본 페이지 템플릿
+                  <select aria-label="기본 페이지 템플릿" value={folderTemplates[e.key] || ""} onChange={event=>storeTemplate(e.key,event.target.value)}>
+                    <option value="">사용 안 함</option>
+                    {notes.filter(note=>!isFolderPage(note)).map(note=><option key={note.id} value={note.id}>{note.title}</option>)}
                   </select>
                 </label>
                 {n && <button onClick={() => {setMoving("");setMenu(n.id);}}>하위 페이지 추가</button>}

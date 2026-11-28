@@ -60,3 +60,30 @@ test("Builder hands off its execution semantics and previews DeepSeek work-speci
   await button("이 하네스로 xcode 세션 만들기").click();
   await expect(page.getByLabel("xcode 메시지")).toBeVisible();
 });
+
+test("harness parameter preview and local examples persist with two roles",async({page})=>{
+  const configuration={...fresh(),harness:{name:"복합 검토",stages:["검토 범위: {{system}}","승인"],skills:[],
+    policies:[{}, {condition:"previous-result" as const,requireReview:true}]}};
+  await page.addInitScript(note=>{
+    if(!localStorage.getItem("xdocs.preview.v1"))localStorage.setItem("xdocs.preview.v1",JSON.stringify({name:"워크스페이스",root:"미리보기",notes:[note]}));
+  },{id:"review",title:"복합 세션",path:"review.md",revision:"1",body:"# 복합 세션\n\n"+pack(configuration)});
+  await page.goto("/");
+  await page.getByRole("button",{name:"세션 설정 펼치기",exact:true}).click();
+  await page.getByRole("button",{name:"하네스·스킬",exact:true}).click();
+  await page.getByRole("combobox",{name:"직무 역할",exact:true}).selectOption({label:"솔루션 아키텍트"});
+  await page.getByRole("combobox",{name:"보조 직무 역할",exact:true}).selectOption({label:"데이터 엔지니어"});
+  await page.getByText("단계 매개변수 · 1개",{exact:true}).click();
+  await page.getByRole("textbox",{name:"system",exact:true}).fill("정산 시스템");
+  await expect(page.getByLabel("치환한 지침 미리보기")).toContainText("검토 범위: 정산 시스템");
+  await page.getByText("하네스 회귀 예제 · 0개",{exact:true}).click();
+  await page.getByRole("button",{name:"예제 추가",exact:true}).click();
+  await page.getByRole("textbox",{name:"단계 1 가상 응답",exact:true}).fill("근거 있음");
+  await page.getByRole("combobox",{name:"단계 2 기대 상태",exact:true}).selectOption("review");
+  await page.getByRole("button",{name:"로컬 회귀 검사",exact:true}).click();
+  await expect(page.getByText("통과 · 실행 → 승인 후 실행",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"설정 저장",exact:true}).click();
+  await page.reload();
+  await page.getByRole("button",{name:"세션 설정 펼치기",exact:true}).click();
+  await page.getByRole("button",{name:"하네스·스킬",exact:true}).click();
+  await expect(page.getByRole("combobox",{name:"보조 직무 역할",exact:true})).toHaveValue("데이터 엔지니어");
+});

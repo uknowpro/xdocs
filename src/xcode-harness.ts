@@ -49,6 +49,7 @@ export function stageAllowed(policy:StagePolicy|undefined, previous?:string) {
 
 export function builderHarness(name:string, config:{
   prompt:string;
+  origin?:{page:string;revision:string};
   outputFormat?:string;
   rules:{label:string;instruction:string;kind:string;column:number;threshold:number;keyword?:string;input?:string;stopOnEmpty?:boolean}[];
 }):Harness {
@@ -56,6 +57,7 @@ export function builderHarness(name:string, config:{
     ? "근거와 결론을 서로 다른 필드로 구분한 JSON을 반환하세요. 제공한 행 번호를 인용하세요."
     : "근거가 있는 판단을 정리하고 원문 행 번호를 표시하세요.";
   return {
+    origin:config.origin && {...config.origin},
     name:name.trim().slice(0,120) || "Builder 작업",
     stages:config.rules.map(rule=>[
       rule.label,rule.instruction,"검토 방식: "+rule.kind,"검토 열: "+(rule.column+1),
@@ -76,4 +78,24 @@ export function lastAnswer(turn?:Turn) {
     const answer=turn.answers[i];
     if (!answer.skipped && answer.text) return answer;
   }
+}
+
+export type StageExpectation = "run" | "skip" | "review" | "stop";
+export type HarnessExample = {name:string;outputs:string[];expected:StageExpectation[]};
+export function simulateHarness(harness:Harness, outputs:string[]):StageExpectation[] {
+  const result:StageExpectation[]=[];
+  let previous:string|undefined, stopped=false;
+  for(const group of stageGroups(harness)) {
+    const last=previous;
+    for(let i=group.start;i<group.end;i++) {
+      const policy=harness.policies?.[i];
+      const state=stopped?"stop":!stageAllowed(policy,last)?"skip":group.requireReview?"review":"run";
+      result.push(state);
+      previous=(state==="run" || state==="review") ? outputs[i] || "" : "";
+    }
+    if(result.slice(group.start,group.end).some((state,index)=>
+      (state==="run" || state==="review") && harness.policies?.[group.start+index]?.stopOnEmpty &&
+      !hasHarnessResult(outputs[group.start+index]))) stopped=true;
+  }
+  return result;
 }

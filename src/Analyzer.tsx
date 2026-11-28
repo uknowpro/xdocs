@@ -70,6 +70,7 @@ function NetworkPath({
 }
 export default function Analyzer({
   historyKey,
+  focusResult,
   notes,
   readonly,
   settings,
@@ -77,6 +78,7 @@ export default function Analyzer({
   onSave,
 }: {
   historyKey: string;
+  focusResult?:{run:string;finding?:number;path?:number};
   notes:Note[];
   settings: Record<string, any>;
   onSettings: (s: Record<string, any>) => void;
@@ -173,6 +175,18 @@ export default function Analyzer({
     setPathLimit(25);
     setFindingLimit(100);
   }
+  useEffect(()=>{
+    if(!focusResult || !runs.some(run=>run.id===focusResult.run)) return;
+    if(currentRun!==focusResult.run) openRun(focusResult.run);
+    if(focusResult.path!==undefined) visit(focusResult.path);
+    if(focusResult.finding!==undefined) {
+      setFindingLimit(limit=>Math.max(limit,focusResult.finding!+1));
+      requestAnimationFrame(()=>{
+        const row=document.getElementById("analyzer-finding-"+focusResult.finding);
+        row?.scrollIntoView({block:"center"});row?.focus({preventScroll:true});
+      });
+    }
+  },[focusResult,runs]);
   const pathsByEvidence = useMemo(() => {
     const index = new Map<string,number[]>();
     result?.paths.forEach((path,i)=>new Set<string>(path.evidence).forEach(key=>{
@@ -460,7 +474,7 @@ export default function Analyzer({
           </p>}
           <ul>
             {result.rows.slice(0, findingLimit).map((row, i) => (
-              <li key={i}>
+              <li key={i} id={"analyzer-finding-"+i} tabIndex={-1}>
                 {row.filter(Boolean).join(" · ")}
                 {row[0]==="업그레이드 조치" && <label className="analyzer-action-state">
                   상태 <select value={actionStates[actionKey(row)] || "미검토"} disabled={readonly} aria-label={"조치 상태 · "+row[1]+" "+row[3]}

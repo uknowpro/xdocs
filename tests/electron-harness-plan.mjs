@@ -20,7 +20,8 @@ try {
   await writeFile(path.join(profile,"workspace.json"),JSON.stringify({root:directory}));
   const endpoint="http://127.0.0.1:"+server.address().port+"/v1/chat/completions";
   const session={endpoint,model:"fixture-model",profile:"",harness:{name:"검토 병렬 실행",skills:[],
-    stages:["Read source","Parallel left","Parallel right","Skip without missing data","Finalize"],
+    jobRole:"데이터 엔지니어",supportRole:"테크니컬 라이터",parameters:{subject:"ledger"},
+    stages:["Read source for {{subject}}","Parallel left","Parallel right","Skip without missing data","Finalize"],
     policies:[{input:"request"},{parallel:"checks",input:"previous"},{parallel:"checks",input:"request"},
       {condition:"previous-empty"},{requireReview:true,input:"all"}]},
     turns:[],
@@ -41,6 +42,11 @@ try {
   await prompt.fill("Prepare a fixture");
   await btn("전송").click();
   await calls(1);
+  const sent=JSON.stringify(requests[0].request.messages);
+  assert.match(sent,/Read source for ledger/);
+  assert.match(sent,/데이터 엔지니어/);
+  assert.match(sent,/테크니컬 라이터/);
+  assert.doesNotMatch(sent,/{{subject}}/);
   send(0,"seed context");
   await calls(3);
   const branches=requests.slice(1,3).map(item=>JSON.stringify(item.request.messages));

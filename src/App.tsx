@@ -1,3 +1,5 @@
+import { searchPageTargets, type SearchMatch } from "./workspace-search-targets";
+import {useOrganizer,WorkspacePointers,WorkspaceViews} from "./workspace-organizer";
 import { lastAnswer } from "./xcode-harness";
 import XcodeDefaults, { readXcodeDefaults } from "./XcodeDefaults";
 import WorkspaceReviewSearch from "./WorkspaceReviewSearch";
@@ -106,6 +108,7 @@ import {
   Search,
   Settings2,
   Sun,
+  Star,
   Trash2,
   Upload,
   X,
@@ -192,8 +195,11 @@ export default function App() {
   const [collaborating, setCollaborating] = useState(false);
   const collaborationNote = useRef<Note | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [workspaceViews,setWorkspaceViews] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Note[]>([]);
+  const [targets,setTargets]=useState<SearchMatch[]>([]);
+  const [targetJump,setTargetJump]=useState<{scope:string;id:string;target:SearchMatch["target"]}>();
   const [status, setStatus] = useState<
     "saved" | "pending" | "saving" | "error"
   >("saved");
@@ -352,6 +358,7 @@ export default function App() {
   const activity=useSessionActivity(workspace?.root);
   const runningPages=activity.filter(item=>item.busy);
   const notes = useMemo(() => workspace?.notes || [], [workspace]);
+  const organizer=useOrganizer(workspace?.root || "",active);
   const listedSessions = activity.flatMap(item => {
     const note = notes.find(note => note.id === item.page);
     return note ? [{ ...item, title: note.title, status: sessionStatus(item) }] : [];
@@ -669,11 +676,13 @@ export default function App() {
   useEffect(() => {
     let ignore = false;
     const timer = setTimeout(() => {
-      if (workspace)
-        api
-          .search(query)
-          .then((r) => {
-            if (!ignore) setResults(r);
+      if (workspace && searchOpen)
+        api.search(query)
+          .then(async r => {
+            if (ignore) return;
+            setResults(r);
+            const anchored=await searchPageTargets(workspace.root,query,notes,r,async id=>api.readNote ? api.readNote(id) : notes.find(note=>note.id===id)!);
+            if (!ignore) setTargets(anchored);
           })
           .catch((e) => {
             if (!ignore) setError(String(e));
@@ -690,7 +699,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [notice]);
   const [sourceJump,setSourceJump]=useState<{origin:WorkspaceOrigin;session:string;scope:string}>();
-  const navigate = async (id: string) => {
+  const navigate = async (id: string, target?:SearchMatch["target"]) => {
     if (!(await flush())) return;
     select(
       current.current?.id === id
@@ -699,7 +708,9 @@ export default function App() {
     );
     setView("note");
     setSearchOpen(false);
+    setTargetJump(target && workspace ? {scope:workspace.root,id,target} : undefined);
   };
+  const searchTarget=targetJump && targetJump.scope===workspace?.root && targetJump.id===active ? targetJump.target : undefined;
   async function action(fn: () => Promise<void>) {
     setBusy(true);
     try {
@@ -1175,7 +1186,11 @@ export default function App() {
           <span>빠른 검색</span>
           <kbd>⌘ K</kbd>
         </button>
-        {workspace && <button className="nav-item" onClick={()=>setReviewSearch(true)}><FileText size={15}/><span>검토 이력</span></button>}
+        {workspace && <div className="workspace-quick">
+          <button className="nav-item" aria-label="검토 이력" title="검토 이력" onClick={()=>setReviewSearch(true)}><FileText size={15}/></button>
+          <WorkspacePointers value={organizer.value} notes={notes} open={id=>{setDrawer(false);void navigate(id);}}/>
+          <button type="button" className="nav-item" onClick={()=>{setDrawer(false);setWorkspaceViews(true);}}>페이지 보기</button>
+        </div>}
 
         <div className="create-shortcuts">
           <button
@@ -1416,6 +1431,18 @@ export default function App() {
           runningPages={activity}
           workspaceKey={workspace?.root || ""}
           onQuickCreate={(kind,id,dir) => void createPage(kind,id,undefined,dir)}
+          onQuickTemplate={(template,parent,directory)=>void action(async()=>{
+            if (!(await flush()) || workspace?.role==="reader") return;
+            const candidate=notes.find(note=>note.id===template);
+            const original=candidate?.unloaded && api.readNote ? await api.readNote(template) : candidate;
+            if(!original || isFolderPage(original))throw Error("폴더 기본 템플릿을 다시 선택하세요.");
+            const title=original.title+" 사본";
+            const session=decodeXcode(original.body);
+            const body=session ? "# "+title+"\n\n"+packXcode({...freshXcode(readXcodeDefaults()),harness:session.harness})+"\n"
+              : original.body.replace(parentHeader,"").replace(/^# [^\r\n]+$/m,()=>"# "+title);
+            const created=await api.create(title,withParent(parent,body),directory);
+            update(created);select(created);setView("note");setEdit(false);setDrawer(false);
+          })}
           onTrash={(name, items, folder) =>
             void trashPages(name, items, folder)
           }
@@ -1520,6 +1547,11 @@ export default function App() {
               )}
               <span>{saveLabel}</span>
             </span>
+            {activeNote && <button type="button" className="icon-button page-favorite" aria-pressed={organizer.value.favorites.includes(active)}
+              aria-label={organizer.value.favorites.includes(active) ? "즐겨찾기 제거" : "즐겨찾기에 추가"}
+              title={organizer.value.favorites.includes(active) ? "즐겨찾기 제거" : "즐겨찾기에 추가"} onClick={()=>organizer.toggle(active)}>
+              <Star size={14} fill={organizer.value.favorites.includes(active) ? "currentColor" : "none"}/>
+            </button>}
             <div className="export-wrap">
               <button
                 className="button small"
@@ -1810,7 +1842,7 @@ export default function App() {
                   local={!shared}
                   key={JSON.stringify([workspace?.root, active])}
                   page={active}
-                  focusTurn={answerJump?.scope===workspace?.root && answerJump?.session===active?answerJump.turn:undefined}
+                  focusTurn={searchTarget?.kind==="xcode"?searchTarget.turn:answerJump?.scope===workspace?.root && answerJump?.session===active?answerJump.turn:undefined}
                   scope={workspace!.root}
                   prepare={flush}
                   finish={async (turn) => {
@@ -1924,6 +1956,7 @@ export default function App() {
                   notes={notes}
                   key={recoveryKey(workspace?.root || "", active)}
                   historyKey={recoveryKey(workspace?.root || "", active)}
+                  focusResult={searchTarget?.kind==="analyzer"?searchTarget:undefined}
                   readonly={readonly}
                   settings={readAnalyzerSettings(body)}
                   onSettings={(settings) =>
@@ -2001,7 +2034,8 @@ export default function App() {
               ) : architectureData ? (
                 <ArchitectureDocument
                   workspaceScope={workspace?.root || ""}
-                  focusResource={sourceJump?.origin.page===active && sourceJump.origin.selection.kind==="architecture"?sourceJump.origin.selection.resource:undefined}
+                  focusSource={searchTarget?.kind==="terraform" && searchTarget.file && searchTarget.line ? {file:searchTarget.file,line:searchTarget.line} : undefined}
+                  focusResource={searchTarget?.kind==="terraform" && searchTarget.resource ? searchTarget.resource : sourceJump?.origin.page===active && sourceJump.origin.selection.kind==="architecture"?sourceJump.origin.selection.resource:undefined}
                   focusTemplate={catalogFocus?.id === active ? catalogFocus?.template : undefined}
                   key={JSON.stringify([workspace?.root, active])}
                   notes={notes}
@@ -2061,7 +2095,7 @@ export default function App() {
               ) : sheetData ? (
                 <SheetTable
                   key={active}
-                  focusRange={sourceJump?.origin.page===active && sourceJump.origin.selection.kind==="sheets"?sourceJump.origin.selection:undefined}
+                  focusRange={searchTarget?.kind==="sheet" ? searchTarget : sourceJump?.origin.page===active && sourceJump.origin.selection.kind==="sheets"?sourceJump.origin.selection:undefined}
                   workbook={sheetData}
                   readonly={readonly}
                   onChange={(book) =>
@@ -2359,6 +2393,8 @@ export default function App() {
           }}
         />
       )}
+      {workspaceViews && workspace && <WorkspaceViews organizer={organizer} notes={notes} active={active}
+        close={()=>setWorkspaceViews(false)} open={id=>void navigate(id)}/>}
       {searchOpen && (
         <div className="overlay" onClick={() => setSearchOpen(false)}>
           <section
@@ -2383,6 +2419,7 @@ export default function App() {
                 value={query}
                 onChange={(e) => {
                   setResults([]);
+                  setTargets([]);
                   setQuery(e.target.value);
                 }}
                 placeholder="어떤 생각을 찾고 있나요?"
@@ -2408,7 +2445,10 @@ export default function App() {
                   <ArrowUpRight size={15} />
                 </button>
               ))}
-              {!results.length && <p>일치하는 노트가 없습니다.</p>}
+              {targets.map((match,index)=><button key={match.note.id+":"+index} onClick={()=>void navigate(match.note.id,match.target)}>
+                <Search size={15}/><span><strong>{match.note.title} · {match.label}</strong><small>{match.excerpt}</small></span><ArrowUpRight size={15}/>
+              </button>)}
+              {!results.length && !targets.length && <p>일치하는 노트가 없습니다.</p>}
             </div>
             <footer>
               제목과 본문에서 검색 <kbd>ESC 닫기</kbd>

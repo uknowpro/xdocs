@@ -21,7 +21,7 @@ function portableTurn(turn:Turn, includeAttachments:boolean):Turn {
 function portableHarness(harness:Harness):Harness {
   return {
     name:harness.name, stages:[...harness.stages], skills:harness.skills.map(skill=>({name:skill.name,instruction:skill.instruction})),
-    jobRole:harness.jobRole, effort:harness.effort, stageEfforts:harness.stageEfforts?.slice(),historyTurns:harness.historyTurns,
+    jobRole:harness.jobRole, supportRole:harness.supportRole, parameters:harness.parameters, examples:harness.examples, effort:harness.effort, stageEfforts:harness.stageEfforts?.slice(),historyTurns:harness.historyTurns,
     policies:harness.policies?.map(policy=>({input:policy.input,condition:policy.condition,parallel:policy.parallel,
       requireReview:policy.requireReview,stopOnEmpty:policy.stopOnEmpty})),
   };

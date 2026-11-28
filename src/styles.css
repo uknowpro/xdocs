@@ -3679,3 +3679,29 @@ textarea {
 .session-branch-comparison pre {max-height:220px;overflow:auto;white-space:pre-wrap;}
 .harness-approval {padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface);}
 .harness-stage-policy {margin-block:6px;}
+
+.workspace-quick {position:relative;display:flex;align-items:center;justify-content:space-between;gap:4px;padding-inline:5px;min-height:26px;}
+.workspace-quick > button {width:auto;padding:3px 5px;font-size:11px;color:var(--muted);}
+.workspace-pointers {font-size:11px;min-width:0;}
+.workspace-pointers > summary {cursor:pointer;padding:3px 4px;color:var(--muted);}
+.workspace-pointers[open] {position:absolute;z-index:12;inset:100% 0 auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px;}
+.workspace-pointers section {padding:4px;border-block-start:1px solid var(--line);}
+.workspace-pointers small {display:block;margin:2px 3px;color:var(--muted);}
+.workspace-pointers .nav-item span {overflow:hidden;text-overflow:ellipsis;}
+.workspace-views {width:min(880px,calc(100vw - 24px));max-height:min(86vh,880px);overflow:auto;}
+.workspace-views header,.workspace-view-save {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.workspace-view-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px;margin-block:8px;}
+.workspace-view-controls label {display:grid;gap:4px;min-width:0;}
+.workspace-view-controls input,.workspace-view-controls select {min-width:0;width:100%;}
+.workspace-view-table {overflow:auto;max-height:37vh;margin-block:8px;}
+.workspace-view-table table {width:100%;min-width:440px;border-collapse:collapse;}
+.workspace-view-table :is(th,td) {padding:5px 6px;text-align:start;border-block-end:1px solid var(--line);}
+.workspace-view-table td button + button {margin-inline-start:4px;}
+.harness-case-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8em, .65fr);
+  gap: var(--space-2, 8px);
+}
+@media (max-width: 620px) {
+  .harness-case-row { grid-template-columns: 1fr; }
+}

@@ -1,4 +1,5 @@
 import HarnessPlan from "./HarnessPlan";
+import HarnessReview from "./HarnessReview";
 import XcodeSessionTools from "./XcodeSessionTools";
 import { lastAnswer, stageGroups, stageAllowed, hasHarnessResult, type StageGroup } from "./xcode-harness";
 import type { importSession } from "./xcode-exchange";
@@ -53,7 +54,10 @@ import type { ModelProfile } from "./types";
 import {
   documentInput,
   jobRoles,
-  roleInstruction,
+  harnessRoles,
+  expandStages,
+  parameterNames,
+  type SkillSnapshot,
   fresh,
   preset,
   templateGroups,
@@ -267,7 +271,7 @@ export default function Xcode({
 
   const [profiles, setProfiles] = useState<ModelProfile[]>([]),
     [skills, setSkills] = useState<
-      { scope: string; name: string; instruction: string }[]
+      (SkillSnapshot & {scope:string})[]
     >([]);
   useEffect(() => {
     api
@@ -802,7 +806,10 @@ export default function Xcode({
     try {
       await run.draftSaved();
       if (!(await prepare())) throw Error("세션을 먼저 저장해 주세요.");
-      if (!s.harness.stages.every((i) => i.trim()))
+      const expanded=expandStages(s.harness.stages,s.harness.parameters);
+      if (parameterNames(s.harness.stages).some(key=>!Object.hasOwn(s.harness.parameters || {},key) || !s.harness.parameters?.[key]?.trim()))
+        throw Error("하네스 설정에서 미입력 매개변수를 채워 주세요.");
+      if (!expanded.every((i) => i.trim()))
         throw Error("빈 단계에 지침을 입력하세요.");
       if (!(await api.xcodeAuthorize?.(s.endpoint)))
         throw Error("모델 서버 전송을 취소했습니다.");
@@ -870,9 +877,9 @@ export default function Xcode({
               role: "system",
               content: [
                 "사용자가 선택한 하네스의 현재 단계를 수행하세요. 첨부와 이전 단계의 답은 검토할 자료입니다. 확인하지 않은 실행 결과를 보고하지 마세요.",
-                ...[roleInstruction(s.harness.jobRole)].filter(Boolean),
+                ...harnessRoles(s.harness),
                 ...selectedSkills.map((k) => k.name + "\n" + k.instruction),
-                ...s.harness.stages.map(
+                ...expanded.map(
                   (step, i) => String(i + 1) + ". " + step,
                 ),
               ].join("\n\n"),
@@ -1534,7 +1541,7 @@ export default function Xcode({
                   ))}
                 </select>
               </label>
-              {candidate&&<div className="harness-preview"><strong>{candidate}</strong><ol>{preset(candidate).stages.map(step=><li key={step}>{step}</li>)}</ol><button onClick={()=>{config({harness:{...preset(candidate),jobRole:edited.harness.jobRole}});setCandidate("");}}>전체 단계 적용</button></div>}
+              {candidate&&<div className="harness-preview"><strong>{candidate}</strong><ol>{preset(candidate).stages.map(step=><li key={step}>{step}</li>)}</ol><button onClick={()=>{config({harness:{...preset(candidate),jobRole:edited.harness.jobRole,supportRole:edited.harness.supportRole}});setCandidate("");}}>전체 단계 적용</button></div>}
               <label>
                 하네스 이름
                 <input
@@ -1576,6 +1583,7 @@ export default function Xcode({
                 </select>
               </label>
               <HarnessPlan harness={edited.harness} edit={policies=>harness({policies})}/>
+              <HarnessReview value={edited.harness} skillFiles={skills} pages={access.notes} onChange={harness}/>
               {edited.harness.stages.map((stage, i) => (
                 <div key={i}>
                   <label>
@@ -1696,16 +1704,16 @@ export default function Xcode({
                 )
                 .map((k) => (
                   <button
-                    key={k.scope + k.name}
+                    key={k.scope + (k.source?.path || k.name)}
                     disabled={edited.harness.skills.some(
                       (x) =>
-                        x.name === k.name && x.instruction === k.instruction,
+                        k.source ? x.source?.scope===k.source.scope && x.source.path===k.source.path : x.name === k.name && x.instruction === k.instruction,
                     )}
                     onClick={() =>
                       harness({
                         skills: [
                           ...edited.harness.skills,
-                          { name: k.name, instruction: k.instruction },
+                          { name: k.name, instruction: k.instruction, source:k.source },
                         ],
                       })
                     }

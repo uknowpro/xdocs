@@ -1,3 +1,4 @@
+import { localToolHistory } from "./local-tool-history.mjs";
 import {wordRenderer} from "./docxtpl.mjs";
 import {wordSelections} from "./word-selection.mjs";
 import {portableBackup} from "./portable-backup.mjs";
@@ -53,7 +54,7 @@ import { watch } from "chokidar";
 import TurndownService from "turndown";
 import { marked } from "marked";
 import sanitizeHtml from "sanitize-html";
-let watcher, refreshTimer, organization, orgVault, syncTimer;
+let watcher, refreshTimer, organization, orgVault, syncTimer, toolHistory;
 const directory = path.dirname(fileURLToPath(import.meta.url));
 let window,
   vault,
@@ -73,7 +74,7 @@ const register = (channel, fn) =>
       event.senderFrame.url !== pageURL
     )
       throw new Error("허용되지 않은 요청입니다.");
-    return fn(...args);
+    return toolHistory ? toolHistory.invoke(channel,fn,args) : fn(...args);
   });
 async function chooseVault(root) {
   const next = await VaultClient.open(root);
@@ -577,6 +578,8 @@ app.whenReady().then(async () => {
     const body=note.body.replace(pattern,()=>"```xdocs-xcode\n"+JSON.stringify(session).replaceAll("`","\\u0060")+"\n```");
     return store.save({id:page,revision:note.revision,body});
   });
+  toolHistory=localToolHistory(app.getPath("userData"));
+  register("xcode:local-tools",()=>toolHistory.report());
   register("xcode:skills",()=>readSkills([["사용자",homedir()],...(vault?.root ? [["워크스페이스",vault.root]] : [])]));
   register("xcode:cancel",id=>chats.get(id)?.abort());
   register("xcode:chat",async ({id,profile,...request})=>{
