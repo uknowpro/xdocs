@@ -1,3 +1,4 @@
+import { analyzerManifest } from "../desktop/analyzer-integrity.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -94,6 +95,8 @@ export async function prepare(platform, arch, destination) {
     name, /\/download\/v([^/]+)\//.exec(asset.url)?.[1] ?? /helm-v([\d.]+)-/.exec(asset.url)?.[1] ?? "",
   ]));
   await writeFile(path.join(destination, "versions.json"), JSON.stringify(versions));
+  const manifest=await analyzerManifest(destination,platform,arch,tools,versions);
+  await writeFile(path.join(destination,"manifest.json"),JSON.stringify(manifest,null,2)+"\n");
 }
 
 if (

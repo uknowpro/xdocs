@@ -30,3 +30,21 @@
 소스에서 실행하는 개발자는 처음 `npm start` 하거나 패키징할 때 공식 배포 파일을 내려받는다. 빌드는 플랫폼별 SHA-256을 검사하고 `.cache/analyzers`에 보관한다. 대상은 Linux x64, Windows x64, macOS arm64·x64이며 netspector의 macOS 실행 파일은 macOS 15 이상을 대상으로 한다. 라이선스는 앱 리소스의 `analyzer-tools/licenses`에 있다.
 
 분석 결과를 보존하려면 **보고서를 하위 노트로 저장**한다. Builder의 **Analyzer 업그레이드 조치**, **Analyzer 인바운드·아웃바운드 검토**에서 이 노트를 입력으로 선택하면 해당 근거 줄을 다시 검토할 수 있다. 경로는 정적 분석 결과이며 실제 연결 성공 여부는 별도 측정 대상이다.
+
+### 프로젝트 범위와 실행 비교
+
+네트워크, Manifest, 업그레이드 분석에서 프로젝트 기준의 포함 경로와 제외 패턴을 지정할 수 있다. 쉼표로 여러 항목을 적는다. 원본 경로와 해시로 추가·변경·제거를 확인하고, 같은 입력과 엔진 버전이면 이 앱 실행에서 이전 결과를 재사용한다. 입력이 달라지면 파일 사이의 연결도 반영할 수 있도록 선택 범위 전체를 다시 분석한다. 실행 이력에서 범위, 렌더링 옵션, 엔진, Helm values 이름과 해시의 차이를 확인한다.
+
+업그레이드 조치에는 미검토, 진행 중, 완료, 보류를 표시한다. 상태는 이 기기의 Analyzer 페이지에 저장되며 하위 노트로 보고서를 저장하면 당시 상태가 포함된다.
+
+### 설계·관측 경로 대조
+
+xinfra의 **의도한 네트워크 경로**에서 출발지와 목적지, 필요한 경우 프로토콜과 포트를 정한다. Analyzer의 **네트워크·배포 보조 분석 → 설계 경로 대조**에서 캔버스를 열면 정적 분석 경로와 비교한다. 기존 관측 기록은 CSV, TSV, AWS VPC 기본 로그와 GCP 흐름 로그 JSON으로 읽어 출발지·목적지·포트·프로토콜 기준으로 집계한다. 확인한 경로에서 원본 근거를 열 수 있다.
+
+### 배포 선언과 인벤토리
+
+- **Kustomize 오버레이 비교**는 한 로컬 프로젝트의 두 경로에서 리소스, base, component 및 단일 리소스 패치와 일반 변환을 비교한다. 해석하지 못한 변환을 표시하고 Secret의 값은 보고서에 넣지 않는다. [Kustomize 리소스와 오버레이](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/)
+- **Argo CD 애플리케이션**은 Application과 ApplicationSet의 소스·대상·동기화 설정과 생성기 종류를 정리한다. list 생성기의 항목 수를 표시한다. [Argo CD ApplicationSet 생성기](https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Generators/)
+- **Ansible · Kubespray 인벤토리**에서 로컬 정적 YAML·INI의 호스트, 그룹, 하위 그룹과 변수 이름을 본다. [Ansible 인벤토리](https://docs.ansible.com/projects/ansible/latest/getting_started/get_started_inventory.html)
+
+**내장 분석 엔진과 라이선스**에서 엔진 버전, 배포판 아카이브와 패키징 당시 실행 파일의 SHA-256, 라이선스 파일 확인 결과를 볼 수 있다. 운영체제 서명으로 실행 파일이 변경되는 패키지에서는 패키징 당시 해시와 다르게 표시될 수 있다.

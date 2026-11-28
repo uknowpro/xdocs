@@ -1912,6 +1912,7 @@ export default function App() {
                 />
               ) : analyzer ? (
                 <Analyzer
+                  notes={notes}
                   key={recoveryKey(workspace?.root || "", active)}
                   historyKey={recoveryKey(workspace?.root || "", active)}
                   readonly={readonly}

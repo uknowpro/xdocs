@@ -1,3 +1,10 @@
+type AnalyzerDigest = {file:string;bytes:number;sha256:string};
+export type AnalyzerIntegrity = {format:number;platform:string;arch:string;tools:{
+  name:string;version:string;source:string;archiveSha256:string;executable:AnalyzerDigest;notices:AnalyzerDigest[];
+  executableMatches:boolean;noticesMatch:boolean;
+}[]};
+export type AnalyzerOverlayReport = {title:string;before:string;after:string;beforeCount:number;afterCount:number;
+  notes:string[];changes:{id:string;name:string;state:string;fields:string[]}[]};
 export interface Note {
   pageKind?: string;
   sheet?: boolean | 0 | 1;
@@ -83,8 +90,10 @@ type ModelProfileInput = {
 export interface NoteAPI {
   setWindowTitleBar?(color: string, symbolColor: string): Promise<void>;
   analyzerSource?(source: {session:string; file:string}): Promise<string>;
+  analyzerIntegrity?():Promise<AnalyzerIntegrity>;
   analyzerNotices?(): Promise<{ name: string; text: string }[]>;
-  analyzeDirectory?(request: { mode:string;from:string;to:string;namespace:string;release:string;customValues:boolean }):Promise<unknown>;
+  analyzeDirectory?(request: { mode:string;from:string;to:string;namespace:string;release:string;customValues:boolean;include?:string;exclude?:string }):Promise<unknown>;
+  analyzeOverlay?(before:string,after:string):Promise<AnalyzerOverlayReport|null>;
   xcodeAttachment?(data:{name:string;bytes:Uint8Array}):Promise<Attachment>;
   restoreBackupCopy?():Promise<{folder:string;count:number}|null>;
   backupWorkspace?():Promise<{folder:string;count:number}|null>;

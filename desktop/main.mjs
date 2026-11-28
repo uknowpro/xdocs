@@ -461,6 +461,11 @@ app.whenReady().then(async () => {
     return importInfrastructure(result.filePaths[0]);
   });
   register("analyzer:source", readAnalyzerSource);
+  register("analyzer:integrity", async () => {
+    const root = app.isPackaged ? path.join(process.resourcesPath,"analyzer-tools")
+      : path.join(directory,"../.cache/analyzers",process.platform+"-"+process.arch);
+    return (await import("./analyzer-integrity.mjs")).checkAnalyzerManifest(root);
+  });
   register("analyzer:notices", async () => {
     const root = app.isPackaged
       ? path.join(process.resourcesPath, "analyzer-tools", "licenses")
@@ -476,6 +481,12 @@ app.whenReady().then(async () => {
       return result;
     }
     return (await collect(root)).sort((a, b) => a.name.localeCompare(b.name));
+  });
+  register("analyzer:overlay", async (before,after) => {
+    mustVault();
+    const choice=await dialog.showOpenDialog(window,{title:"Kustomize 프로젝트 폴더 선택",properties:["openDirectory"]});
+    if(choice.canceled || !choice.filePaths[0]) return null;
+    return (await import("./kustomize-review.mjs")).reviewKustomize(choice.filePaths[0],before,after);
   });
   register("analyzer:directory", async request => {
     mustVault();

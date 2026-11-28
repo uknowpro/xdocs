@@ -42,7 +42,7 @@ test("catalog creates an Azure AVM canvas and exposes the selected module", asyn
   await page.getByLabel("템플릿 검색").fill("no-matching-template");
   await expect(page.getByRole("button", { name: "템플릿으로 시작" })).toBeDisabled();
   await page.getByRole("button", { name: "검색 조건 초기화" }).click();
-  await expect(page.getByRole("group", {name:"설계 템플릿"}).locator(".template-card")).toHaveCount(19);
+  await expect(page.getByRole("group", {name:"설계 템플릿"}).locator(".template-card")).toHaveCount(20);
   await page.getByRole("button",{name:"AVM · 사업부별 사설 데이터 구역",exact:true}).click();
   await page.getByRole("button", { name: "템플릿으로 시작" }).click();
   await page.getByRole("button", { name: "Terraform 선언 보기" }).click();
@@ -247,7 +247,7 @@ test("every catalog preview loads offline, exposes its reviewed path and fits th
   const btn=(name:string)=>page.getByRole("button",{name,exact:true});
   await btn("새로 만들기").click();
   await btn("xinfra 캔버스").click();
-  for(const [provider,count] of [["AWS",4],["Azure",19],["GCP",10],["멀티클라우드",2]] as const){
+  for(const [provider,count] of [["AWS",5],["Azure",20],["GCP",11],["멀티클라우드",2]] as const){
     await page.getByLabel("공급자",{exact:true}).selectOption(provider);
     const cards=page.getByRole("group",{name:"설계 템플릿"}).locator(".template-card");
     await expect(cards).toHaveCount(count);

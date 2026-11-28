@@ -1,3 +1,4 @@
+import NetworkIntentEditor, {type NetworkIntent} from "./NetworkIntentEditor";
 import {serviceGlyph} from "../shared/service-glyph.mjs";
 import schemaChanges from "../shared/schema-changes.mjs";
 import {declarationLines, nativeDeclarationLines} from "../shared/declaration-lines.mjs";
@@ -175,6 +176,7 @@ export type ArchitectureModel = {
   drawing?: Drawing;
   presentation?: ArchitecturePresentation;
   diagramViews?: DiagramView[];
+  networkIntents?: NetworkIntent[];
   review?: Record<string, string>;
 };
 function ServiceIcon({kind,size}:{kind:string;size:number}) {
@@ -2038,6 +2040,7 @@ export default function ArchitectureDocument({
               </p>
             </details>
           </aside>
+          <NetworkIntentEditor model={model} readonly={readonly} change={networkIntents=>change({...model,networkIntents})}/>
           <OfflineSchemaPack scope={workspaceScope} pack={offlinePack} digest={packDigest} readonly={readonly}
             onPack={(pack,digest)=>{setOfflinePack(pack);setPackDigest(digest);}}/>
           <PlanReview readonly={readonly} saveReview={saveReview} selected={selected} model={model} rows={planRows} setRows={setPlanRows} display={planDisplay} onDisplay={setPlanDisplay} onNode={openDetail} onSource={(id,file,address) => {

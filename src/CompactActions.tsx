@@ -13,12 +13,17 @@ export default function CompactActions({ label, children }: { label: string; chi
     return () => viewport.removeEventListener("change", measure);
   }, []);
   function close() {
+    const trigger=summary.current;
+    trigger?.focus({preventScroll:true});
+    const menu=trigger?.closest("details");
+    if(menu) menu.open=false;
     setExpanded(false);
-    requestAnimationFrame(() => summary.current?.focus({ preventScroll: true }));
   }
   return <details className="compact-actions" data-narrow={narrow} open={!narrow || expanded}
     onToggle={event => { if (narrow) setExpanded(event.currentTarget.open); }}
-    onKeyDown={event => { if (narrow && expanded && event.key === "Escape") { event.stopPropagation(); close(); } }}>
+    onKeyDown={event => { if (narrow && event.currentTarget.open && event.key === "Escape") {
+      event.preventDefault(); event.stopPropagation(); close();
+    } }}>
     <summary ref={summary} hidden={!narrow}>{label}</summary>
     <div className="compact-actions-content" onClick={event => {
       if (narrow && (event.target as Element).closest("button")) close();

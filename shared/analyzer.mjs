@@ -7,6 +7,8 @@ export const analyzerDefaults = {
   release: "app",
   namespace: "default",
   customValues: false,
+  include: "",
+  exclude: "",
 };
 export function readAnalyzerSettings(body) {
   let saved = {};
@@ -76,6 +78,8 @@ export function analyzerReport(raw) {
     files: list(c.evidence).map(e=>str(e.file)),
     sources: list(c.evidence).map(e => e.source),
     status: str(c.status),
+    ports:[...new Set([...list(c.nodes).map(node=>Number(node.port)),Number(c.port)].filter(port=>Number.isInteger(port) && port>0))],
+    protocols:[...new Set([c.protocol,...list(c.nodes).map(node=>node.protocol)].filter(value=>typeof value==="string"))],
     nodes: list(c.nodes).map((n) =>
       [n.namespace, n.kind, n.name, n.port]
         .map(str)
@@ -99,6 +103,8 @@ export function analyzerReport(raw) {
       paths.push({
         status: [str(f.direction), str(f.status)].filter(Boolean).join(" · "),
         nodes: f.direction === "inbound" ? [target, origin] : [origin, target],
+        ports:Number(f.port)>0 ? [Number(f.port)] : [],
+        protocols:typeof f.protocol==="string" ? [f.protocol] : [],
         edgeEvidence: [[0]],
         files: [origin],
         sources: [f.source],

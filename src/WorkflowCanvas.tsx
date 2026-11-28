@@ -255,13 +255,30 @@ export function WorkflowCanvas({
               onClick={() => showBlock(n.id)}
             >
               <span>
-                <small>{n.type}</small>
+                <small>{n.type}{n.features?.uses ? " · 재사용" : ""}{n.features?.matrix ? " · 매트릭스" : ""}
+                  {n.features?.parallel ? " · 병렬" : ""}{n.features?.branch ? " · 병렬 분기" : ""}
+                  {n.features?.conditions?.length ? " · 조건" : ""}</small>
                 <strong>{n.label}</strong>
               </span>
             </button>
           ))}
         </div>
       </div>
+      {active?.features && <details className="workflow-features" open>
+        <summary>{active.label} · 실행 구조</summary>
+        {active.features.uses && <p>재사용 워크플로 · <code>{active.features.uses}</code></p>}
+        {active.features.matrix && <div>
+          {active.features.matrix.unresolved ? <p>실행 시 결정되는 매트릭스</p> :
+            active.features.matrix.overflow ? <p>매트릭스가 256개 조합을 넘습니다.</p> : <>
+              <p>매트릭스 · {active.features.matrix.rows.length}개 조합</p>
+              <pre>{active.features.matrix.rows.slice(0,20).map((row:Record<string,unknown>)=>JSON.stringify(row)).join("\n")}</pre>
+              {active.features.matrix.rows.length>20 && <p>앞의 20개 조합을 미리 표시합니다.</p>}
+            </>}
+        </div>}
+        {active.features.parallel && <p>하위 Stage를 병렬로 실행하는 블록</p>}
+        {active.features.branch && <p>병렬 블록 안의 Stage</p>}
+        {active.features.conditions?.map((range:{start:number;end:number},index:number)=><pre key={index}>{source.slice(range.start,range.end)}</pre>)}
+      </details>}
       {(full || active || !nodes.length) && (
         <div>
           <label className="workflow-source">

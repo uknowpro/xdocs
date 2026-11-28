@@ -1,3 +1,4 @@
+import { matrixCombinations } from "./workflow-matrix.mjs";
 import { parseDocument, isMap, isSeq, isScalar } from "yaml";
 
 export const templates = {
@@ -53,57 +54,43 @@ export function decodeWorkflow(body) {
 export const replaceWorkflow = (body, m) =>
   body.replace(fence, () => encodeWorkflow(m));
 function jenkinsNodes(source) {
-  // Skip quotes and comments before matching balanced stage blocks. Unsupported Groovy stays editable as source.
-  const tokens = [
-    ...source.matchAll(
-      /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'''[\s\S]*?'''|"""[\s\S]*?"""|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[A-Za-z_$][\w$]*|[^\s]/g,
-    ),
-  ].filter((t) => !t[0].startsWith("//") && !t[0].startsWith("/*"));
-  const nodes = [],
-    stack = [];
-  let stage = null;
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (
-      t[0] === "stage" &&
-      tokens[i + 1]?.[0] === "(" &&
-      /^['"]/.test(tokens[i + 2]?.[0]) &&
-      tokens[i + 3]?.[0] === ")" &&
-      tokens[i + 4]?.[0] === "{"
-    ) {
-      stage = {
-        id: "stage-" + nodes.length,
-        label: tokens[i + 2][0].slice(1, -1),
-        type: "Stage",
-        start: t.index,
-        end: 0,
-        refs: [],
-      };
-      nodes.push(stage);
-      i += 3;
+  // Keep exact source spans and skip comments and quoted Groovy strings.
+  const tokens=[...source.matchAll(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'''[\s\S]*?'''|"""[\s\S]*?"""|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[A-Za-z_$][\w$]*|[^\s]/g)]
+    .filter(token=>!token[0].startsWith("//") && !token[0].startsWith("/*"));
+  const nodes=[], stack=[];
+  let pending=null;
+  for (let index=0; index<tokens.length; index++) {
+    const t=tokens[index], token=t[0];
+    if (token==="stage" && tokens[index+1]?.[0]==="(" && /^['"]/.test(tokens[index+2]?.[0]) &&
+        tokens[index+3]?.[0]===")" && tokens[index+4]?.[0]==="{") {
+      const parent=stack.findLastIndex(frame=>frame.stage);
+      const branch=stack.slice(parent+1).some(frame=>frame.kind==="parallel");
+      const node={id:"stage-"+nodes.length,label:tokens[index+2][0].slice(1,-1),type:"Stage",start:t.index,end:0,refs:[],
+        features:{parallel:false,branch,conditions:[]}};
+      if(parent>=0) node.refs.push(stack[parent].stage.id);
+      nodes.push(node);
+      pending=node;
+      index+=3;
       continue;
     }
-    if (t[0] === "{") {
-      stack.push(stage);
-      stage = null;
+    if (token==="{") {
+      const kind=/^[a-zA-Z_][\w]*$/.test(tokens[index-1]?.[0] || "") ? tokens[index-1][0] : "";
+      const owner=stack.findLast(frame=>frame.stage)?.stage;
+      if (owner && kind==="parallel") owner.features.parallel=true;
+      if (owner && kind==="when") owner.features.conditions.push({start:t.index,end:0});
+      stack.push({stage:pending,kind,when:kind==="when" ? owner?.features.conditions.at(-1) : undefined});
+      pending=null;
     }
-    if (t[0] === "}") {
-      if (!stack.length) throw Error("중괄호를 확인하세요.");
-      const closed = stack.pop();
-      if (closed) {
-        closed.end = t.index + 1;
-        const parent = stack.findLast(Boolean);
-        if (parent) closed.refs.push(parent.id);
-      }
+    if (token==="}") {
+      const frame=stack.pop();
+      if(!frame) throw Error("중괄호를 확인하세요.");
+      if (frame.stage) frame.stage.end=t.index+1;
+      if (frame.when) frame.when.end=t.index+1;
     }
   }
-  if (
-    stack.length ||
-    nodes.some((n) => !n.end) ||
-    !tokens.some((t) => t[0] === "pipeline")
-  )
+  if(stack.length || nodes.some(node=>!node.end) || !tokens.some(token=>token[0]==="pipeline"))
     throw Error("Declarative pipeline 블록을 확인하세요.");
-  if (nodes.length > 300) throw Error("최대 300개 카드를 지원합니다.");
+  if(nodes.length>300) throw Error("최대 300개 카드를 지원합니다.");
   return nodes;
 }
 export function workflowNodes(kind, source) {
@@ -116,7 +103,7 @@ export function workflowNodes(kind, source) {
       "YAML/JSON 구문을 확인하세요. " + doc.errors[0].message.split("\n")[0],
     );
   const nodes = [];
-  function add(id, label, type, node, refs = []) {
+  function add(id, label, type, node, refs = [], features) {
     if (node?.range)
       nodes.push({
         id,
@@ -125,6 +112,7 @@ export function workflowNodes(kind, source) {
         start: node.range[0],
         end: node.range[1],
         refs,
+        ...(features ? {features} : {}),
       });
   }
   const val = (n) => (isScalar(n) ? String(n.value) : "");
@@ -175,12 +163,20 @@ export function workflowNodes(kind, source) {
       if (!isMap(body)) continue;
       if (kind === "actions") {
         const needs = body.get("needs", true);
+        const uses = val(body.get("uses",true));
+        const strategy=body.get("strategy",true);
+        const matrix=isMap(strategy) ? strategy.get("matrix",true) : undefined;
+        const features = uses || matrix ? {
+          ...(uses ? { uses } : {}),
+          ...(matrix ? { matrix:matrixCombinations(isMap(matrix) ? matrix.toJSON() : null) } : {}),
+        } : undefined;
         add(
           id,
           id,
           "Job",
           body,
           isSeq(needs) ? needs.items.map(val) : needs ? [val(needs)] : [],
+          features,
         );
         const steps = body.get("steps", true);
         if (isSeq(steps))

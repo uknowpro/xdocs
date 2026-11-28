@@ -1,3 +1,4 @@
+import { validateNetworkIntents } from "./network-intents.mjs";
 import { nativeTerraform } from "./terraform-hcl.mjs";
 import schemaChanges from "./schema-changes.mjs";
 import { resourceSchema, argumentReferences } from "./resource-form.mjs";
@@ -502,6 +503,8 @@ export function validateArchitecture(m) {
         )))
   )
     throw Error("지원하지 않는 아키텍처 문서입니다.");
+  if (m.networkIntents !== undefined && !validateNetworkIntents(m.networkIntents))
+    throw Error("의도한 네트워크 경로의 엔드포인트와 포트를 확인하세요.");
   if (!validPresentation(m.presentation)) throw Error("도면 표시 설정을 확인하세요.");
   if (m.diagramViews !== undefined) {
     if (!Array.isArray(m.diagramViews) || m.diagramViews.length > 20)

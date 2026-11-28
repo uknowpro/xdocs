@@ -1,6 +1,7 @@
 import { _electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
+import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 
 const root = await mkdtemp(path.join(tmpdir(), "xdocs-analyzer-"));
@@ -120,6 +121,35 @@ try {
     }
     console.log("PASS bundled engine:", mode);
   }
+  await mkdir(dir("project/src"));
+  await writeFile(dir("project/src/Scoped.java"),'import org.springframework.web.bind.annotation.GetMapping;\nclass Scoped { @GetMapping("/scoped") String get() { return "ok"; } }');
+  await app.evaluate(({dialog},folder)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});},dir("project"));
+  const request={mode:"network",from:"1.24",to:"1.25",release:"app",namespace:"default",customValues:false,include:"src",exclude:""};
+  const scoped=()=>page.evaluate(options=>window.xdocs.analyzeDirectory(options),request);
+  const first=await scoped();
+  assert.equal(first.xdocsInput.scope.files,1);
+  assert.equal(first.xdocsInput.scope.reused,false);
+  const same=await scoped();
+  assert.equal(same.xdocsInput.scope.reused,true);
+  await writeFile(dir("project/src/Scoped.java"),'class Scoped { }');
+  const changed=await scoped();
+  assert.equal(changed.xdocsInput.scope.changed,1);
+  assert.equal(changed.xdocsInput.scope.reused,false);
+
+  await Promise.all(["kustomize/base","kustomize/a","kustomize/b"].map(name=>mkdir(dir(name),{recursive:true})));
+  await writeFile(dir("kustomize/base/kustomization.yaml"),"resources: [config.yaml]\n");
+  await writeFile(dir("kustomize/base/config.yaml"),"apiVersion: v1\nkind: ConfigMap\nmetadata: {name: orders}\ndata: {key: old}\n");
+  await writeFile(dir("kustomize/a/kustomization.yaml"),"resources: [../base]\n");
+  await writeFile(dir("kustomize/b/kustomization.yaml"),"resources: [../base]\ncommonAnnotations: {review: done}\n");
+  await app.evaluate(({dialog},folder)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});},dir("kustomize"));
+  const overlay=await page.evaluate(()=>window.xdocs.analyzeOverlay("a","b"));
+  assert.equal(overlay.changes[0].state,"변경");
+
+  const integrity=await page.evaluate(()=>window.xdocs.analyzerIntegrity());
+  assert.ok(integrity.tools.every(tool=>tool.noticesMatch));
+  if(!exe) assert.ok(integrity.tools.every(tool=>tool.executableMatches));
+  console.log("PASS Analyzer: local scope, cache invalidation, overlay comparison, installed notices");
+
 } finally {
   if (app) await app.evaluate(({ app }) => app.exit(0));
   await rm(root, {

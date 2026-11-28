@@ -1,10 +1,25 @@
+import AnalyzerExtras from "./AnalyzerExtras";
+import { analyzerSettingsDiff } from "../shared/analyzer-extensions.mjs";
+import type { AnalyzerIntegrity, Note } from "./types";
 import { AnalyzerEvidence } from "./AnalyzerEvidence";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { analyzerReport, analyzerMarkdown } from "../shared/analyzer.mjs";
 import { readPageRecovery, writePageRecovery } from "./page-recovery";
 type Report = ReturnType<typeof analyzerReport>;
-type RunInput = { target: string; helm?: string; renderVersion?: string; values?: string; engines?: string[]; mode: string };
+type Scope = {files:number;added:number;changed:number;removed:number;reused:boolean};
+type SettingValues = Record<string,string|number|boolean|string[]>;
+type RunInput = { target: string; helm?: string; renderVersion?: string; values?: string; engines?: string[]; mode: string;
+  settings?:SettingValues; scope?:Scope; valuesDigest?:string };
+const settingLabels:Record<string,string>={mode:"분석 종류",from:"시작 Kubernetes 버전",to:"목표 Kubernetes 버전",namespace:"네임스페이스",
+  release:"Helm 릴리스",include:"포함 경로",exclude:"제외 패턴",skipLarge:"크기 제한으로 건너뛴 파일",values:"values 파일",valuesDigest:"values SHA-256",engines:"분석 엔진",target:"분석 대상"};
+const stateLabels = ["미검토","진행 중","완료","보류"] as const;
+type ActionStatus=typeof stateLabels[number];
+const actionKey=(row:string[])=>JSON.stringify(row.slice(1));
+const runSettings=(input?:RunInput):SettingValues=> input ? {
+  target:input.target, mode:input.mode, values:input.values || "", valuesDigest:input.valuesDigest?.slice(0,16) || "",
+  engines:input.engines || [], ...input.settings,
+} : {};
 type AnalysisRun = { id: string; at: string; report: Report; input: RunInput };
 function NetworkPath({
   path,
@@ -55,18 +70,20 @@ function NetworkPath({
 }
 export default function Analyzer({
   historyKey,
+  notes,
   readonly,
   settings,
   onSettings,
   onSave,
 }: {
   historyKey: string;
+  notes:Note[];
   settings: Record<string, any>;
   onSettings: (s: Record<string, any>) => void;
   readonly: boolean;
   onSave: (title: string, body: string) => Promise<void>;
 }) {
-  const { mode, from, to, release, namespace, customValues } = settings;
+  const { mode, from, to, release, namespace, customValues, include, exclude } = settings;
   const category = mode === "helm-network" ? "network" : mode === "helm-upgrade" ? "upgrade" : mode;
   const helm = mode.startsWith("helm");
   const analysisTarget = helm ? "Helm 차트" : mode === "network" ? "프로젝트 폴더" : "Manifest";
@@ -86,6 +103,27 @@ export default function Analyzer({
   const [comparison, setComparison] = useState("");
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [engineInfo,setEngineInfo] = useState<AnalyzerIntegrity>();
+  const [engineError,setEngineError] = useState("");
+  const checkingEngines=useRef(false);
+  const [actionStates,setActionStates] = useState<Record<string,ActionStatus>>({});
+  const actionKeyspace=JSON.stringify([historyKey,"actions"]);
+  const actionWrite=useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(()=>{
+    let active=true;
+    void readPageRecovery<Record<string,ActionStatus>>("analysis",actionKeyspace).then(saved=>{
+      if(active && saved) setActionStates(saved);
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[actionKeyspace]);
+  function markAction(key:string,status:ActionStatus) {
+    const next={...actionStates,[key]:status};
+    setActionStates(next);
+    actionWrite.current=actionWrite.current.catch(()=>{}).then(()=>writePageRecovery("analysis",actionKeyspace,next))
+      .catch(()=>setHistoryError("업그레이드 조치 상태를 저장하지 못했습니다."));
+  }
+  const compareInput = runs.find(run=>run.id===comparison)?.input;
+  const settingDiffs=analyzerSettingsDiff(runSettings(compareInput),runSettings(resultInput));
   const reportHeading = useRef<HTMLHeadingElement>(null);
   function visit(index:number) {
     setPathLimit(limit=>Math.max(limit,index+1));
@@ -162,11 +200,14 @@ export default function Analyzer({
         setPrevious(result?.title===next.title ? result : null);
         setComparison(result?.title === next.title ? currentRun : "");
         setResult(next);
-        const meta = local ? (raw as { xdocsInput?: { project?: string; values?: string; engines?: Record<string, string> } }).xdocsInput : undefined;
+        const meta = local ? (raw as { xdocsInput?: { project?: string; values?: string; engines?: Record<string, string>; settings?:SettingValues; valuesDigest?:string; scope?:Scope } }).xdocsInput : undefined;
         const input: RunInput = {
           target: local ? [analysisTarget, meta?.project].filter(Boolean).join(" · ") : filename || "분석 JSON",
           mode: local ? mode : "json",
           ...(meta?.values ? { values: meta.values } : {}),
+          ...(meta?.settings ? {settings:meta.settings} : {}),
+          ...(meta?.valuesDigest ? {valuesDigest:meta.valuesDigest} : {}),
+          ...(meta?.scope ? {scope:meta.scope} : {}),
           ...(meta?.engines ? { engines: Object.entries(meta.engines).map(([name, version]) => [name, version].filter(Boolean).join(" ")) } : {}),
           ...(local && helm ? { helm: [release, namespace].filter(Boolean).join(" / ") } : {}),
           ...(local && mode === "helm-network" ? { renderVersion: to } : {}),
@@ -283,6 +324,13 @@ export default function Analyzer({
             </div>
           </details>
         )}
+        {!helm && api.analyzeDirectory && <details className="analyzer-helm-settings">
+          <summary>프로젝트 분석 범위</summary>
+          <div className="analyzer-analysis-fields">
+            <label>포함 경로<input placeholder="예: src, deploy" value={include || ""} onChange={event=>edit("include",event.target.value)} maxLength={600}/></label>
+            <label>제외 경로·패턴<input placeholder="예: fixtures, **/*.generated.yaml" value={exclude || ""} onChange={event=>edit("exclude",event.target.value)} maxLength={600}/></label>
+          </div>
+        </details>}
         {api.analyzeDirectory ? (
           <button
             onClick={() =>
@@ -294,7 +342,7 @@ export default function Analyzer({
                     to,
                     release,
                     namespace,
-                    customValues,
+                    customValues, include, exclude,
                   }),
                 true,
               )
@@ -323,6 +371,23 @@ export default function Analyzer({
           />
         </label>
       </fieldset>
+      {api.analyzerIntegrity && <details className="analyzer-engines" onToggle={event=>{
+        if (!event.currentTarget.open || engineInfo || checkingEngines.current) return;
+        checkingEngines.current=true;
+        setEngineError("");
+        void api.analyzerIntegrity!().then(setEngineInfo).catch(error=>setEngineError(String(error)))
+          .finally(()=>{checkingEngines.current=false;});
+      }}><summary>내장 분석 엔진과 라이선스</summary>
+        {engineError && <p role="alert">{engineError}</p>}
+        {engineInfo?.tools.map(tool=><details key={tool.name}>
+          <summary>{tool.name} {tool.version} · {tool.noticesMatch ? "고지 확인" : "고지 확인 필요"}</summary>
+          <p>{tool.executableMatches ? "패키징 당시 실행 파일과 일치" : "패키징 당시와 실행 파일 해시가 다름"}</p>
+          <dl><dt>패키징 시 실행 파일 SHA-256</dt><dd><code>{tool.executable.sha256}</code></dd>
+            <dt>원본 아카이브 SHA-256</dt><dd><code>{tool.archiveSha256}</code></dd>
+            <dt>고지 파일</dt><dd>{tool.notices.map(file=>file.file.split("/").slice(2).join("/")).join(", ")}</dd></dl>
+        </details>)}
+      </details>}
+      <AnalyzerExtras notes={notes} paths={result?.paths || []} visit={visit} readonly={readonly} save={onSave}/>
       {error && <p role="alert">{error}</p>}
       {historyError && <p role="status">{historyError}</p>}
       {runs.length > 0 && <details className="analyzer-history"><summary>이 기기의 분석 이력 · {runs.length}건</summary>
@@ -348,8 +413,18 @@ export default function Analyzer({
             {resultInput.helm && <div><dt>Helm 릴리스 / 네임스페이스</dt><dd>{resultInput.helm}</dd></div>}
             {resultInput.values && <div><dt>Helm values</dt><dd>{resultInput.values}</dd></div>}
             {!!resultInput.engines?.length && <div><dt>엔진</dt><dd>{resultInput.engines.join(" · ")}</dd></div>}
+            {resultInput.scope && <div><dt>분석 범위</dt>
+              <dd>{resultInput.scope.files}개 파일 · 추가 {resultInput.scope.added} · 변경 {resultInput.scope.changed} · 제거 {resultInput.scope.removed}
+                {resultInput.scope.reused && " · 동일 입력 결과 재사용"}</dd></div>}
+            {!!resultInput.settings?.skipLarge && <div><dt>크기 제한</dt><dd>{resultInput.settings.skipLarge}개 파일 건너뜀</dd></div>}
           </dl>}
           {previous && <details><summary>직전 분석과 변경 비교</summary>
+            {compareInput && <section aria-label="분석 설정 차이">
+              <strong>{settingDiffs.length ? "실행 설정 차이" : "실행 설정 동일"}</strong>
+              {settingDiffs.length>0 && <ul>{settingDiffs.map(item=><li key={item.key}>
+                {settingLabels[item.key] || item.key} · {item.before || "없음"} → {item.after || "없음"}
+              </li>)}</ul>}
+            </section>}
             {(["추가","해소"] as const).map(label=>{
               const [left,right]=label==="추가"?[result,previous]:[previous,result];
               const entries=(r:Report)=>[...r.rows.map(row=>JSON.stringify(row)),...r.paths.map(p=>JSON.stringify([p.status,...p.nodes,...p.evidence]))];
@@ -379,10 +454,20 @@ export default function Analyzer({
             </button>
           )}
           <h3>발견 및 조치 · {result.rows.length}건</h3>
+          {result.rows.some(row=>row[0]==="업그레이드 조치") && <p>
+            조치 완료 {result.rows.filter(row=>row[0]==="업그레이드 조치" && actionStates[actionKey(row)]==="완료").length}
+            / {result.rows.filter(row=>row[0]==="업그레이드 조치").length}건
+          </p>}
           <ul>
             {result.rows.slice(0, findingLimit).map((row, i) => (
               <li key={i}>
                 {row.filter(Boolean).join(" · ")}
+                {row[0]==="업그레이드 조치" && <label className="analyzer-action-state">
+                  상태 <select value={actionStates[actionKey(row)] || "미검토"} disabled={readonly} aria-label={"조치 상태 · "+row[1]+" "+row[3]}
+                    onChange={event=>markAction(actionKey(row),event.target.value as ActionStatus)}>
+                    {stateLabels.map(state=><option key={state}>{state}</option>)}
+                  </select>
+                </label>}
                 {pathsByEvidence.get(row[3])?.map(index => <button key={index} type="button" onClick={()=>visit(index)}>경로 {index+1} 보기</button>)}
                 {localScan && result.rowSources[i] && (
                   <AnalyzerEvidence
@@ -412,7 +497,10 @@ export default function Analyzer({
             onClick={async () => {
               setBusy(true);
               try {
-                await onSave(result.title, analyzerMarkdown(result));
+                const actions=result.rows.filter(row=>row[0]==="업그레이드 조치");
+                const tracking=actions.length ? "\n\n## 업그레이드 조치 상태\n" + actions.map(row=>
+                  "- " + (actionStates[actionKey(row)] || "미검토") + " · " + [row[1],row[3]].join(" / ").replace(/[\r\n]+/g," ").replaceAll("<","&lt;").replaceAll("[","&#91;")).join("\n") : "";
+                await onSave(result.title, analyzerMarkdown(result)+tracking);
               } catch (e) {
                 setError(String(e));
               } finally {
