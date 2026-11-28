@@ -1,5 +1,5 @@
 import { architectureEdges } from "../shared/architecture.mjs";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
   boundarySVG,
   boundaryLayout,
@@ -19,6 +19,7 @@ type Props = {
   focusRelated: boolean;
   fit: boolean;
   magnify: boolean;
+  overview: boolean;
   model: ArchitectureModel;
   selected: string;
   readonly: boolean;
@@ -31,7 +32,7 @@ export default function NetworkLayout({
   focused, onReference,
   planLabels,
   focusRelated,
-  fit, magnify,
+  fit, magnify, overview,
   selected,
   readonly,
   onSelect,
@@ -54,9 +55,50 @@ export default function NetworkLayout({
     y: number;
     bend?: string;
   } | null>(null);
-  const view = model.presentation || {},
+  const sheet = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const [drilled, setDrilled] = useState<string[]>([]);
+  const baseView = model.presentation || {};
+  const whole = useMemo(() => boundaryLayout(model),[model]);
+  useLayoutEffect(() => {
+    const pane = sheet.current;
+    if (!overview || !pane) { setCompact(false); return; }
+    const check = () => setCompact(pane.clientWidth < whole.width * 0.66 || pane.clientHeight < whole.height * 0.48);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [overview,whole.width,whole.height]);
+  const summary = useMemo(() => {
+    if (!overview || !compact || whole.boxes.length < 24 || focused || focusRelated || magnify) return [];
+    const roots = new Map<string,number>();
+    const counts = new Map<string,number>();
+    for (const node of model.nodes) {
+      const parent = whole.parents.get(node.id);
+      if (parent) counts.set(parent,(counts.get(parent) || 0) + 1);
+    }
+    let active = selected;
+    while (active) {
+      roots.set(active,1);
+      active = whole.parents.get(active) || "";
+    }
+    return whole.boxes.filter(box => box.container && box.depth < 3 && (counts.get(box.id) || 0) >= 2
+      && !roots.has(box.id) && !drilled.includes(box.id)).map(box => box.id);
+  }, [overview,compact,focused,focusRelated,magnify,model,whole,selected,drilled]);
+  const view = summary.length ? { ...baseView, folded:[...new Set([...(baseView.folded || []),...summary])] } : baseView,
     node = model.nodes.find((n) => n.id === selected);
-  const updateView = onView;
+  const updateView = (next: View) => onView(next.folded === view.folded ? { ...next, folded:baseView.folded } : next);
+  const overviewSummary = new Set(summary);
+  function activation(n: ArchitectureNode) {
+    if (overviewSummary.has(n.id)) setDrilled(ids => [...ids,n.id]);
+    onSelect(n);
+  }
+  function arrange(id: string) {
+    const arrangements = { ...baseView.arrangements };
+    if (arrangements[id]) delete arrangements[id];
+    else arrangements[id] = "columns";
+    onView({ ...baseView, arrangements });
+  }
   const foldedSelected = view.folded?.includes(selected) ?? false;
   const refs = Boolean(focused) || focusRelated || foldedSelected || (view.refs ?? false),
     all = refs ? architectureEdges(model) : [];
@@ -79,9 +121,9 @@ export default function NetworkLayout({
     );
   };
   function toggle(key: "folded" | "locked") {
-    const ids = view[key] || [];
-    updateView({
-      ...view,
+    const ids = baseView[key] || [];
+    onView({
+      ...baseView,
       [key]: ids.includes(selected)
         ? ids.filter((id) => id !== selected)
         : [...ids, selected],
@@ -136,12 +178,17 @@ export default function NetworkLayout({
             {label}
           </label>
         ))}
+        {!readonly && <button aria-pressed={!!baseView.arrangements?.["@all"]} onClick={() => arrange("@all")}>자동 배치</button>}
+        {!readonly && node && containerKinds.has(node.kind) && <button aria-pressed={!!baseView.arrangements?.[node.id]}
+          onClick={() => arrange(node.id)}>선택 경계 자동 배치</button>}
+        {summary.length > 0 && <span className="diagram-overview-label">경계 요약 · 선택해 확대</span>}
+        {drilled.length > 0 && overview && compact && <button onClick={() => setDrilled([])}>요약 보기</button>}
         <button aria-pressed={mapOpen} onClick={()=>setMapOpen(!mapOpen)}>미니맵</button>
         {node && (
           <>
             {containerKinds.has(node.kind) && (
               <button onClick={() => toggle("folded")}>
-                {view.folded?.includes(selected) ? "경계 펼치기" : "경계 접기"}
+                {baseView.folded?.includes(selected) ? "경계 펼치기" : "경계 접기"}
               </button>
             )}
             <button
@@ -156,6 +203,7 @@ export default function NetworkLayout({
       </div>
       {mapOpen && <svg className="infra-minimap" aria-label="리소스 미니맵" viewBox={`0 0 ${width} ${height}`}>{boxes.map(b=><rect key={b.id} x={b.x} y={b.y} width={b.w} height={b.h} role="button" tabIndex={0} aria-label={b.label+" 위치"} onClick={()=>onSelect(model.nodes.find(n=>n.id===b.id)!)} onKeyDown={e=>{if(e.key==="Enter")onSelect(model.nodes.find(n=>n.id===b.id)!);}} fill={b.id===selected?"#3c91b7":"#c8cdd1"} stroke="#666"><title>{b.label}</title></rect>)}</svg>}
       <div
+        ref={sheet}
         className={focused ? "network-sheet reference-focused" : "network-sheet"}
         style={{"--drawing-width":width+"px"} as React.CSSProperties}
         aria-label="클라우드 경계 도면"
@@ -168,7 +216,7 @@ export default function NetworkLayout({
             const n = find(e.target as Element);
             if (n) {
               e.preventDefault();
-              onSelect(n);
+              activation(n);
             }
           }
         }}
@@ -231,7 +279,7 @@ export default function NetworkLayout({
           const child = model.nodes.find((n) => n.id === s.id);
           if (!child) return;
           if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < 6) {
-            onSelect(child);
+            activation(child);
             setNotice("");
             return;
           }

@@ -173,3 +173,20 @@ test("network case drawings resolve every node, arrow and gallery reference agai
     assert.ok(spec.links.some(([a,b]) => a === source && b === target), id);
   }
 });
+
+test("new enterprise case layouts have nested boundaries and real dependency edges", async () => {
+  const { expandedCases } = await import("../shared/expanded-case-layouts.mjs");
+  for (const [id,layout] of Object.entries(expandedCases)) {
+    const model = JSON.parse(await read("snapshots/" + id + ".json"));
+    const resources = new Map(model.nodes.map(node => [node.address,node]));
+    const inside = ([,,x,y,w,h], [,,childX,childY,childW,childH]) =>
+      childX > x && childY > y && childX+childW <= x+w && childY+childH <= y+h;
+    assert.ok(layout.boxes.some(box => resources.has(box[0]) && box[5] > 75 &&
+      layout.boxes.some(child => resources.has(child[0]) && inside(box,child))),id);
+    for (const [source,target,,manual] of layout.links) {
+      assert.ok(layout.boxes.some(box => box[0] === source),source);
+      assert.ok(layout.boxes.some(box => box[0] === target),target);
+      if (!manual) assert.ok(resources.get(source)?.references.includes(target),source + " → " + target);
+    }
+  }
+});

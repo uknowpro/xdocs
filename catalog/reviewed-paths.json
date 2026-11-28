@@ -380,5 +380,71 @@
       "intake-network",
       "intake-rg"
     ]
+  ],
+  "seoul-transit-egress": [
+    [
+      "aws_route.transit_a",
+      "aws_nat_gateway.zone_a"
+    ],
+    [
+      "aws_route.transit_a",
+      "aws_nat_gateway.zone_c"
+    ],
+    [
+      "aws_ec2_transit_gateway_route.outbound",
+      "aws_ec2_transit_gateway_vpc_attachment.egress"
+    ],
+    [
+      "aws_ec2_transit_gateway_route.return",
+      "aws_ec2_transit_gateway_vpc_attachment.workload"
+    ],
+    [
+      "aws_route.return",
+      "aws_ec2_transit_gateway.seoul"
+    ]
+  ],
+  "azure-avm-dns-recovery": [
+    [
+      "azurerm_route.recovery",
+      "azurerm_firewall.recovery"
+    ],
+    [
+      "azurerm_private_dns_zone_virtual_network_link.recovery",
+      "module.spoke_recovery"
+    ],
+    [
+      "azurerm_private_dns_zone_virtual_network_link.primary",
+      "azurerm_private_dns_zone.services"
+    ],
+    [
+      "azurerm_virtual_network_peering.hub_primary",
+      "module.spoke_primary"
+    ],
+    [
+      "azurerm_firewall.primary",
+      "azurerm_firewall_policy.primary"
+    ]
+  ],
+  "gcp-private-platform": [
+    [
+      "google_container_cluster.platform",
+      "google_compute_subnetwork.workload"
+    ],
+    [
+      "google_container_cluster.platform",
+      "google_project_iam_member.host_agent"
+    ],
+    [
+      "google_compute_forwarding_rule.consumer",
+      "google_compute_address.consumer"
+    ],
+    [
+      "google_dns_record_set.consumer",
+      "google_compute_forwarding_rule.consumer"
+    ],
+    [
+      "google_compute_shared_vpc_service_project.platform",
+      "google_compute_shared_vpc_host_project.platform"
+    ]
   ]
 }

@@ -1,0 +1,653 @@
+{
+  "version": 1,
+  "title": "Azure · 구독 분리 · AVM 허브·스포크와 사설 DNS 복구",
+  "settings": {
+    "provider_aws": "6.73.0",
+    "provider_azurerm": "4.81.0",
+    "provider_google": "7.46.2",
+    "provider_awscc": "1.110.0",
+    "provider_azuread": "3.10.0",
+    "provider_azapi": "2.14.0",
+    "provider_google-beta": "7.46.2",
+    "aws_region": "ap-northeast-2",
+    "azure_subscription": "",
+    "gcp_project": "",
+    "gcp_region": "asia-northeast3"
+  },
+  "nodes": [
+    {
+      "id": "n_import_0",
+      "kind": "azurerm_firewall",
+      "label": "azurerm_firewall.primary",
+      "x": 60,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 141,
+      "address": "azurerm_firewall.primary",
+      "references": [
+        "azurerm_firewall_policy.primary",
+        "azurerm_public_ip.primary",
+        "module.hub_primary",
+        "azurerm_resource_group.hub_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_1",
+      "kind": "azurerm_firewall",
+      "label": "azurerm_firewall.recovery",
+      "x": 300,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 283,
+      "address": "azurerm_firewall.recovery",
+      "references": [
+        "azurerm_firewall_policy.recovery",
+        "azurerm_public_ip.recovery",
+        "module.hub_recovery",
+        "azurerm_resource_group.hub_recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_2",
+      "kind": "azurerm_firewall_policy",
+      "label": "azurerm_firewall_policy.primary",
+      "x": 540,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 112,
+      "address": "azurerm_firewall_policy.primary",
+      "references": [
+        "azurerm_resource_group.hub_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_3",
+      "kind": "azurerm_firewall_policy",
+      "label": "azurerm_firewall_policy.recovery",
+      "x": 780,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 254,
+      "address": "azurerm_firewall_policy.recovery",
+      "references": [
+        "azurerm_resource_group.hub_recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_4",
+      "kind": "azurerm_firewall_policy_rule_collection_group",
+      "label": "azurerm_firewall_policy_rule_collection_group.primary",
+      "x": 60,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 120,
+      "address": "azurerm_firewall_policy_rule_collection_group.primary",
+      "references": [
+        "module.spoke_primary",
+        "azurerm_firewall_policy.primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_5",
+      "kind": "azurerm_firewall_policy_rule_collection_group",
+      "label": "azurerm_firewall_policy_rule_collection_group.recovery",
+      "x": 300,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 262,
+      "address": "azurerm_firewall_policy_rule_collection_group.recovery",
+      "references": [
+        "module.spoke_recovery",
+        "azurerm_firewall_policy.recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_6",
+      "kind": "azurerm_private_dns_a_record",
+      "label": "azurerm_private_dns_a_record.service",
+      "x": 540,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 374,
+      "address": "azurerm_private_dns_a_record.service",
+      "references": [
+        "azurerm_resource_group.hub_primary",
+        "azurerm_private_dns_zone.services"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_7",
+      "kind": "azurerm_private_dns_zone",
+      "label": "azurerm_private_dns_zone.services",
+      "x": 780,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 339,
+      "address": "azurerm_private_dns_zone.services",
+      "references": [
+        "azurerm_resource_group.hub_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_8",
+      "kind": "azurerm_private_dns_zone_virtual_network_link",
+      "label": "azurerm_private_dns_zone_virtual_network_link.primary",
+      "x": 60,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 345,
+      "address": "azurerm_private_dns_zone_virtual_network_link.primary",
+      "references": [
+        "azurerm_private_dns_zone.services",
+        "azurerm_resource_group.hub_primary",
+        "module.spoke_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_9",
+      "kind": "azurerm_private_dns_zone_virtual_network_link",
+      "label": "azurerm_private_dns_zone_virtual_network_link.recovery",
+      "x": 300,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 354,
+      "address": "azurerm_private_dns_zone_virtual_network_link.recovery",
+      "references": [
+        "azurerm_private_dns_zone.services",
+        "azurerm_resource_group.hub_primary",
+        "module.spoke_recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_10",
+      "kind": "azurerm_public_ip",
+      "label": "azurerm_public_ip.primary",
+      "x": 540,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 103,
+      "address": "azurerm_public_ip.primary",
+      "references": [
+        "azurerm_resource_group.hub_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_11",
+      "kind": "azurerm_public_ip",
+      "label": "azurerm_public_ip.recovery",
+      "x": 780,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 245,
+      "address": "azurerm_public_ip.recovery",
+      "references": [
+        "azurerm_resource_group.hub_recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_12",
+      "kind": "azurerm_resource_group",
+      "label": "azurerm_resource_group.hub_primary",
+      "x": 60,
+      "y": 480,
+      "props": {
+        "location": "koreacentral"
+      },
+      "original": {
+        "location": "koreacentral"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 55,
+      "address": "azurerm_resource_group.hub_primary",
+      "references": [],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_13",
+      "kind": "azurerm_resource_group",
+      "label": "azurerm_resource_group.hub_recovery",
+      "x": 300,
+      "y": 480,
+      "props": {
+        "location": "japaneast"
+      },
+      "original": {
+        "location": "japaneast"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 197,
+      "address": "azurerm_resource_group.hub_recovery",
+      "references": [],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_14",
+      "kind": "azurerm_resource_group",
+      "label": "azurerm_resource_group.spoke_primary",
+      "x": 540,
+      "y": 480,
+      "props": {
+        "location": "koreacentral"
+      },
+      "original": {
+        "location": "koreacentral"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 79,
+      "address": "azurerm_resource_group.spoke_primary",
+      "references": [],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_15",
+      "kind": "azurerm_resource_group",
+      "label": "azurerm_resource_group.spoke_recovery",
+      "x": 780,
+      "y": 480,
+      "props": {
+        "location": "japaneast"
+      },
+      "original": {
+        "location": "japaneast"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 221,
+      "address": "azurerm_resource_group.spoke_recovery",
+      "references": [],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_16",
+      "kind": "azurerm_route",
+      "label": "azurerm_route.primary",
+      "x": 60,
+      "y": 620,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 163,
+      "address": "azurerm_route.primary",
+      "references": [
+        "azurerm_firewall.primary",
+        "azurerm_resource_group.spoke_primary",
+        "azurerm_route_table.primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_17",
+      "kind": "azurerm_route",
+      "label": "azurerm_route.recovery",
+      "x": 300,
+      "y": 620,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 305,
+      "address": "azurerm_route.recovery",
+      "references": [
+        "azurerm_firewall.recovery",
+        "azurerm_resource_group.spoke_recovery",
+        "azurerm_route_table.recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_18",
+      "kind": "azurerm_route_table",
+      "label": "azurerm_route_table.primary",
+      "x": 540,
+      "y": 620,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 156,
+      "address": "azurerm_route_table.primary",
+      "references": [
+        "azurerm_resource_group.spoke_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_19",
+      "kind": "azurerm_route_table",
+      "label": "azurerm_route_table.recovery",
+      "x": 780,
+      "y": 620,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 298,
+      "address": "azurerm_route_table.recovery",
+      "references": [
+        "azurerm_resource_group.spoke_recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_20",
+      "kind": "azurerm_subnet_route_table_association",
+      "label": "azurerm_subnet_route_table_association.primary",
+      "x": 60,
+      "y": 760,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 173,
+      "address": "azurerm_subnet_route_table_association.primary",
+      "references": [
+        "azurerm_route_table.primary",
+        "module.spoke_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_21",
+      "kind": "azurerm_subnet_route_table_association",
+      "label": "azurerm_subnet_route_table_association.recovery",
+      "x": 300,
+      "y": 760,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 315,
+      "address": "azurerm_subnet_route_table_association.recovery",
+      "references": [
+        "azurerm_route_table.recovery",
+        "module.spoke_recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_22",
+      "kind": "azurerm_virtual_network_peering",
+      "label": "azurerm_virtual_network_peering.hub_primary",
+      "x": 540,
+      "y": 760,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 179,
+      "address": "azurerm_virtual_network_peering.hub_primary",
+      "references": [
+        "module.spoke_primary",
+        "azurerm_resource_group.hub_primary",
+        "module.hub_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_23",
+      "kind": "azurerm_virtual_network_peering",
+      "label": "azurerm_virtual_network_peering.hub_recovery",
+      "x": 780,
+      "y": 760,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 321,
+      "address": "azurerm_virtual_network_peering.hub_recovery",
+      "references": [
+        "module.spoke_recovery",
+        "azurerm_resource_group.hub_recovery",
+        "module.hub_recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.network"
+      ]
+    },
+    {
+      "id": "n_import_24",
+      "kind": "azurerm_virtual_network_peering",
+      "label": "azurerm_virtual_network_peering.spoke_primary",
+      "x": 60,
+      "y": 900,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 188,
+      "address": "azurerm_virtual_network_peering.spoke_primary",
+      "references": [
+        "module.hub_primary",
+        "azurerm_resource_group.spoke_primary",
+        "module.spoke_primary"
+      ],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_25",
+      "kind": "azurerm_virtual_network_peering",
+      "label": "azurerm_virtual_network_peering.spoke_recovery",
+      "x": 300,
+      "y": 900,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 330,
+      "address": "azurerm_virtual_network_peering.spoke_recovery",
+      "references": [
+        "module.hub_recovery",
+        "azurerm_resource_group.spoke_recovery",
+        "module.spoke_recovery"
+      ],
+      "unresolvedReferences": [
+        "azurerm.apps"
+      ]
+    },
+    {
+      "id": "n_import_26",
+      "kind": "module",
+      "label": "module.hub_primary",
+      "x": 540,
+      "y": 900,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 61,
+      "address": "module.hub_primary",
+      "references": [
+        "azurerm_resource_group.hub_primary"
+      ],
+      "unresolvedReferences": [
+        "azapi.network"
+      ]
+    },
+    {
+      "id": "n_import_27",
+      "kind": "module",
+      "label": "module.hub_recovery",
+      "x": 780,
+      "y": 900,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 203,
+      "address": "module.hub_recovery",
+      "references": [
+        "azurerm_resource_group.hub_recovery"
+      ],
+      "unresolvedReferences": [
+        "azapi.network"
+      ]
+    },
+    {
+      "id": "n_import_28",
+      "kind": "module",
+      "label": "module.spoke_primary",
+      "x": 60,
+      "y": 1040,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 85,
+      "address": "module.spoke_primary",
+      "references": [
+        "azurerm_resource_group.spoke_primary"
+      ],
+      "unresolvedReferences": [
+        "azapi.apps"
+      ]
+    },
+    {
+      "id": "n_import_29",
+      "kind": "module",
+      "label": "module.spoke_recovery",
+      "x": 300,
+      "y": 1040,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 227,
+      "address": "module.spoke_recovery",
+      "references": [
+        "azurerm_resource_group.spoke_recovery"
+      ],
+      "unresolvedReferences": [
+        "azapi.apps"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "name": "main.tf",
+      "content": "terraform {\n  required_version = \">= 1.9, < 2.0\"\n  required_providers {\n    azurerm = {\n      source  = \"hashicorp/azurerm\"\n      version = \"~> 4.0\"\n    }\n    azapi = {\n      source  = \"Azure/azapi\"\n      version = \"~> 2.12\"\n    }\n  }\n}\n\nvariable \"network_subscription_id\" {\n  type = string\n}\n\nprovider \"azurerm\" {\n  alias           = \"network\"\n  subscription_id = var.network_subscription_id\n  features {}\n}\n\nprovider \"azapi\" {\n  alias           = \"network\"\n  subscription_id = var.network_subscription_id\n}\n\nvariable \"apps_subscription_id\" {\n  type = string\n}\n\nprovider \"azurerm\" {\n  alias           = \"apps\"\n  subscription_id = var.apps_subscription_id\n  features {}\n}\n\nprovider \"azapi\" {\n  alias           = \"apps\"\n  subscription_id = var.apps_subscription_id\n}\n\nvariable \"name_prefix\" {\n  type    = string\n  default = \"xdocs-recovery\"\n}\n\nvariable \"service_domains\" {\n  type        = list(string)\n  description = \"Approved HTTPS FQDNs for application egress.\"\n}\n\nresource \"azurerm_resource_group\" \"hub_primary\" {\n  provider = azurerm.network\n  name     = \"${var.name_prefix}-hub-primary\"\n  location = \"koreacentral\"\n}\n\nmodule \"hub_primary\" {\n  source           = \"Azure/avm-res-network-virtualnetwork/azurerm\"\n  version          = \"0.23.0\"\n  providers        = { azapi = azapi.network }\n  name             = azurerm_resource_group.hub_primary.name\n  location         = azurerm_resource_group.hub_primary.location\n  parent_id        = azurerm_resource_group.hub_primary.id\n  address_space    = [\"10.70.0.0/16\"]\n  enable_telemetry = false\n  subnets = {\n    workload = {\n      name                           = \"AzureFirewallSubnet\"\n      address_prefixes               = [\"10.70.1.0/24\"]\n      default_outbound_access_enabled = false\n    }\n  }\n}\n\nresource \"azurerm_resource_group\" \"spoke_primary\" {\n  provider = azurerm.apps\n  name     = \"${var.name_prefix}-spoke-primary\"\n  location = \"koreacentral\"\n}\n\nmodule \"spoke_primary\" {\n  source           = \"Azure/avm-res-network-virtualnetwork/azurerm\"\n  version          = \"0.23.0\"\n  providers        = { azapi = azapi.apps }\n  name             = azurerm_resource_group.spoke_primary.name\n  location         = azurerm_resource_group.spoke_primary.location\n  parent_id        = azurerm_resource_group.spoke_primary.id\n  address_space    = [\"10.71.0.0/16\"]\n  enable_telemetry = false\n  subnets = {\n    workload = {\n      name                           = \"private-workload\"\n      address_prefixes               = [\"10.71.1.0/24\"]\n      default_outbound_access_enabled = false\n    }\n  }\n}\n\nresource \"azurerm_public_ip\" \"primary\" {\n  provider            = azurerm.network\n  name                = \"${var.name_prefix}-primary-fw\"\n  location            = azurerm_resource_group.hub_primary.location\n  resource_group_name = azurerm_resource_group.hub_primary.name\n  allocation_method   = \"Static\"\n  sku                 = \"Standard\"\n}\n\nresource \"azurerm_firewall_policy\" \"primary\" {\n  provider            = azurerm.network\n  name                = \"${var.name_prefix}-primary\"\n  location            = azurerm_resource_group.hub_primary.location\n  resource_group_name = azurerm_resource_group.hub_primary.name\n  sku                 = \"Standard\"\n}\n\nresource \"azurerm_firewall_policy_rule_collection_group\" \"primary\" {\n  provider           = azurerm.network\n  name               = \"private-workload-https\"\n  firewall_policy_id = azurerm_firewall_policy.primary.id\n  priority           = 200\n  application_rule_collection {\n    name     = \"approved-https\"\n    priority = 200\n    action   = \"Allow\"\n    rule {\n      name              = \"approved-fqdns\"\n      source_addresses  = module.spoke_primary.address_spaces\n      destination_fqdns = var.service_domains\n      protocols {\n        type = \"Https\"\n        port = 443\n      }\n    }\n  }\n}\n\nresource \"azurerm_firewall\" \"primary\" {\n  provider            = azurerm.network\n  name                = \"${var.name_prefix}-primary\"\n  location            = azurerm_resource_group.hub_primary.location\n  resource_group_name = azurerm_resource_group.hub_primary.name\n  sku_name            = \"AZFW_VNet\"\n  sku_tier            = \"Standard\"\n  firewall_policy_id  = azurerm_firewall_policy.primary.id\n  ip_configuration {\n    name                 = \"firewall\"\n    subnet_id            = module.hub_primary.subnets[\"workload\"].resource_id\n    public_ip_address_id = azurerm_public_ip.primary.id\n  }\n}\n\nresource \"azurerm_route_table\" \"primary\" {\n  provider            = azurerm.apps\n  name                = \"${var.name_prefix}-primary-egress\"\n  location            = azurerm_resource_group.spoke_primary.location\n  resource_group_name = azurerm_resource_group.spoke_primary.name\n}\n\nresource \"azurerm_route\" \"primary\" {\n  provider               = azurerm.apps\n  name                   = \"egress\"\n  resource_group_name    = azurerm_resource_group.spoke_primary.name\n  route_table_name       = azurerm_route_table.primary.name\n  address_prefix         = \"0.0.0.0/0\"\n  next_hop_type          = \"VirtualAppliance\"\n  next_hop_in_ip_address = azurerm_firewall.primary.ip_configuration[0].private_ip_address\n}\n\nresource \"azurerm_subnet_route_table_association\" \"primary\" {\n  provider       = azurerm.apps\n  subnet_id      = module.spoke_primary.subnets[\"workload\"].resource_id\n  route_table_id = azurerm_route_table.primary.id\n}\n\nresource \"azurerm_virtual_network_peering\" \"hub_primary\" {\n  provider                  = azurerm.network\n  name                      = \"hub-to-spoke\"\n  resource_group_name       = azurerm_resource_group.hub_primary.name\n  virtual_network_name      = module.hub_primary.name\n  remote_virtual_network_id = module.spoke_primary.resource_id\n  allow_forwarded_traffic   = true\n}\n\nresource \"azurerm_virtual_network_peering\" \"spoke_primary\" {\n  provider                  = azurerm.apps\n  name                      = \"spoke-to-hub\"\n  resource_group_name       = azurerm_resource_group.spoke_primary.name\n  virtual_network_name      = module.spoke_primary.name\n  remote_virtual_network_id = module.hub_primary.resource_id\n  allow_forwarded_traffic   = true\n}\n\nresource \"azurerm_resource_group\" \"hub_recovery\" {\n  provider = azurerm.network\n  name     = \"${var.name_prefix}-hub-recovery\"\n  location = \"japaneast\"\n}\n\nmodule \"hub_recovery\" {\n  source           = \"Azure/avm-res-network-virtualnetwork/azurerm\"\n  version          = \"0.23.0\"\n  providers        = { azapi = azapi.network }\n  name             = azurerm_resource_group.hub_recovery.name\n  location         = azurerm_resource_group.hub_recovery.location\n  parent_id        = azurerm_resource_group.hub_recovery.id\n  address_space    = [\"10.80.0.0/16\"]\n  enable_telemetry = false\n  subnets = {\n    workload = {\n      name                           = \"AzureFirewallSubnet\"\n      address_prefixes               = [\"10.80.1.0/24\"]\n      default_outbound_access_enabled = false\n    }\n  }\n}\n\nresource \"azurerm_resource_group\" \"spoke_recovery\" {\n  provider = azurerm.apps\n  name     = \"${var.name_prefix}-spoke-recovery\"\n  location = \"japaneast\"\n}\n\nmodule \"spoke_recovery\" {\n  source           = \"Azure/avm-res-network-virtualnetwork/azurerm\"\n  version          = \"0.23.0\"\n  providers        = { azapi = azapi.apps }\n  name             = azurerm_resource_group.spoke_recovery.name\n  location         = azurerm_resource_group.spoke_recovery.location\n  parent_id        = azurerm_resource_group.spoke_recovery.id\n  address_space    = [\"10.81.0.0/16\"]\n  enable_telemetry = false\n  subnets = {\n    workload = {\n      name                           = \"private-workload\"\n      address_prefixes               = [\"10.81.1.0/24\"]\n      default_outbound_access_enabled = false\n    }\n  }\n}\n\nresource \"azurerm_public_ip\" \"recovery\" {\n  provider            = azurerm.network\n  name                = \"${var.name_prefix}-recovery-fw\"\n  location            = azurerm_resource_group.hub_recovery.location\n  resource_group_name = azurerm_resource_group.hub_recovery.name\n  allocation_method   = \"Static\"\n  sku                 = \"Standard\"\n}\n\nresource \"azurerm_firewall_policy\" \"recovery\" {\n  provider            = azurerm.network\n  name                = \"${var.name_prefix}-recovery\"\n  location            = azurerm_resource_group.hub_recovery.location\n  resource_group_name = azurerm_resource_group.hub_recovery.name\n  sku                 = \"Standard\"\n}\n\nresource \"azurerm_firewall_policy_rule_collection_group\" \"recovery\" {\n  provider           = azurerm.network\n  name               = \"private-workload-https\"\n  firewall_policy_id = azurerm_firewall_policy.recovery.id\n  priority           = 200\n  application_rule_collection {\n    name     = \"approved-https\"\n    priority = 200\n    action   = \"Allow\"\n    rule {\n      name              = \"approved-fqdns\"\n      source_addresses  = module.spoke_recovery.address_spaces\n      destination_fqdns = var.service_domains\n      protocols {\n        type = \"Https\"\n        port = 443\n      }\n    }\n  }\n}\n\nresource \"azurerm_firewall\" \"recovery\" {\n  provider            = azurerm.network\n  name                = \"${var.name_prefix}-recovery\"\n  location            = azurerm_resource_group.hub_recovery.location\n  resource_group_name = azurerm_resource_group.hub_recovery.name\n  sku_name            = \"AZFW_VNet\"\n  sku_tier            = \"Standard\"\n  firewall_policy_id  = azurerm_firewall_policy.recovery.id\n  ip_configuration {\n    name                 = \"firewall\"\n    subnet_id            = module.hub_recovery.subnets[\"workload\"].resource_id\n    public_ip_address_id = azurerm_public_ip.recovery.id\n  }\n}\n\nresource \"azurerm_route_table\" \"recovery\" {\n  provider            = azurerm.apps\n  name                = \"${var.name_prefix}-recovery-egress\"\n  location            = azurerm_resource_group.spoke_recovery.location\n  resource_group_name = azurerm_resource_group.spoke_recovery.name\n}\n\nresource \"azurerm_route\" \"recovery\" {\n  provider               = azurerm.apps\n  name                   = \"egress\"\n  resource_group_name    = azurerm_resource_group.spoke_recovery.name\n  route_table_name       = azurerm_route_table.recovery.name\n  address_prefix         = \"0.0.0.0/0\"\n  next_hop_type          = \"VirtualAppliance\"\n  next_hop_in_ip_address = azurerm_firewall.recovery.ip_configuration[0].private_ip_address\n}\n\nresource \"azurerm_subnet_route_table_association\" \"recovery\" {\n  provider       = azurerm.apps\n  subnet_id      = module.spoke_recovery.subnets[\"workload\"].resource_id\n  route_table_id = azurerm_route_table.recovery.id\n}\n\nresource \"azurerm_virtual_network_peering\" \"hub_recovery\" {\n  provider                  = azurerm.network\n  name                      = \"hub-to-spoke\"\n  resource_group_name       = azurerm_resource_group.hub_recovery.name\n  virtual_network_name      = module.hub_recovery.name\n  remote_virtual_network_id = module.spoke_recovery.resource_id\n  allow_forwarded_traffic   = true\n}\n\nresource \"azurerm_virtual_network_peering\" \"spoke_recovery\" {\n  provider                  = azurerm.apps\n  name                      = \"spoke-to-hub\"\n  resource_group_name       = azurerm_resource_group.spoke_recovery.name\n  virtual_network_name      = module.spoke_recovery.name\n  remote_virtual_network_id = module.hub_recovery.resource_id\n  allow_forwarded_traffic   = true\n}\n\nresource \"azurerm_private_dns_zone\" \"services\" {\n  provider            = azurerm.network\n  name                = \"internal.example.com\"\n  resource_group_name = azurerm_resource_group.hub_primary.name\n}\n\nresource \"azurerm_private_dns_zone_virtual_network_link\" \"primary\" {\n  provider              = azurerm.network\n  name                  = \"primary\"\n  resource_group_name   = azurerm_resource_group.hub_primary.name\n  private_dns_zone_name = azurerm_private_dns_zone.services.name\n  virtual_network_id    = module.spoke_primary.resource_id\n  registration_enabled  = false\n}\n\nresource \"azurerm_private_dns_zone_virtual_network_link\" \"recovery\" {\n  provider              = azurerm.network\n  name                  = \"recovery\"\n  resource_group_name   = azurerm_resource_group.hub_primary.name\n  private_dns_zone_name = azurerm_private_dns_zone.services.name\n  virtual_network_id    = module.spoke_recovery.resource_id\n  registration_enabled  = false\n}\n\nvariable \"service_private_ips\" {\n  type        = object({ primary = string, recovery = string })\n  description = \"Private IPs of deployed application entry points.\"\n}\n\nvariable \"use_recovery_region\" {\n  type        = bool\n  default     = false\n  description = \"Switch internal DNS after checking the recovery application and data.\"\n}\n\nresource \"azurerm_private_dns_a_record\" \"service\" {\n  provider            = azurerm.network\n  name                = \"orders\"\n  zone_name           = azurerm_private_dns_zone.services.name\n  resource_group_name = azurerm_resource_group.hub_primary.name\n  ttl                 = 60\n  records             = [var.use_recovery_region ? var.service_private_ips.recovery : var.service_private_ips.primary]\n}\n",
+      "preservedDeclarations": [
+        "provider.azapi",
+        "provider.azurerm",
+        "terraform",
+        "variable.apps_subscription_id",
+        "variable.name_prefix",
+        "variable.network_subscription_id",
+        "variable.service_domains",
+        "variable.service_private_ips",
+        "variable.use_recovery_region"
+      ]
+    }
+  ],
+  "warnings": [
+    "원본 Terraform 설정을 그대로 보관합니다. 변수 기본값·문자열·주석에 비밀정보가 포함되어 있다면 가져오기 전에 제거하세요.",
+    "count/for_each는 리소스 선언 하나로 표시합니다. 로컬·원격 모듈은 내부를 실행하거나 펼치지 않습니다."
+  ],
+  "caseStudyId": "azure-avm-dns-recovery",
+  "review": {
+    "reliability": "서비스와 데이터 복제는 별도 워크로드 구성이다. 복구 지역의 전용 진입점과 데이터 일관성을 확인한 후 use_recovery_region을 변경하고 TTL이 지난 뒤 양쪽 VNet에서 재시험한다.",
+    "security": "구독별 공급자 별칭과 AVM 0.23.0을 지정한다. 원격 VNet의 피어링 권한을 확인하고 승인된 HTTPS FQDN만 방화벽 정책에 넣는다.",
+    "cost": "두 지역의 방화벽 고정비와 처리량, 사설 DNS 요청 비용을 검토한다.",
+    "operations": "실서비스 IP와 자체 사설 DNS 이름을 준비한다. 전환 전후 DNS 응답과 Spoke의 유효 경로, 방화벽 로그를 대조한다.",
+    "performance": "복구 시 TTL과 실제 클라이언트 캐시 시간을 함께 측정한다. 스포크마다 HTTPS 지연을 측정한다."
+  }
+}

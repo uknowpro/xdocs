@@ -1,3 +1,4 @@
+import { expandedCases } from "./expanded-case-layouts.mjs";
 // Each lane is an ownership or failure boundary. Only resource boxes select declarations.
 function lanes(title, sections, links) {
   const rows = Math.max(...sections.map((section) => section.items.length));
@@ -29,6 +30,7 @@ function lanes(title, sections, links) {
   return { boxes, links };
 }
 export const enterpriseCases = {
+  ...expandedCases,
   "efs-backup-copy": lanes("AWS Backup · EFS cross-account recovery", [
     {label:"Workload account · daily backup",items:[
       ["aws_efs_file_system.orders","Orders EFS"],["aws_backup_selection.orders","Protected resource selection"],

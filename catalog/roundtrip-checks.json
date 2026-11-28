@@ -50,5 +50,20 @@
       "warnings": [],
       "count": 0
     }
+  },
+  "seoul-transit-egress": {
+    "files": 1,
+    "resources": 37,
+    "sha256": "75c4bfb4740eaf8b10bebd2feeb6a5740f41336e3b4ba45fad303bcc8a969406"
+  },
+  "azure-avm-dns-recovery": {
+    "files": 1,
+    "resources": 30,
+    "sha256": "03c8bd071bdfecb5488b32ab2213f4665a4e0120c028da0ea663cd3768fc78e4"
+  },
+  "gcp-private-platform": {
+    "files": 1,
+    "resources": 16,
+    "sha256": "4dc90d19f94e790063816f5016eb395de768f8d94bd2c5c60b3434b513a37e76"
   }
 }

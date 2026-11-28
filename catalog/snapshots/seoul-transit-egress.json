@@ -1,0 +1,762 @@
+{
+  "version": 1,
+  "title": "AWS · 서울 · Transit Gateway 중앙 이그레스와 장애 전환",
+  "settings": {
+    "provider_aws": "6.73.0",
+    "provider_azurerm": "4.81.0",
+    "provider_google": "7.46.2",
+    "provider_awscc": "1.110.0",
+    "provider_azuread": "3.10.0",
+    "provider_azapi": "2.14.0",
+    "provider_google-beta": "7.46.2",
+    "aws_region": "ap-northeast-2",
+    "azure_subscription": "",
+    "gcp_project": "",
+    "gcp_region": "asia-northeast3"
+  },
+  "nodes": [
+    {
+      "id": "n_import_0",
+      "kind": "aws_ec2_transit_gateway",
+      "label": "aws_ec2_transit_gateway.seoul",
+      "x": 60,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 75,
+      "address": "aws_ec2_transit_gateway.seoul",
+      "references": []
+    },
+    {
+      "id": "n_import_1",
+      "kind": "aws_ec2_transit_gateway_route",
+      "label": "aws_ec2_transit_gateway_route.outbound",
+      "x": 300,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 106,
+      "address": "aws_ec2_transit_gateway_route.outbound",
+      "references": [
+        "aws_ec2_transit_gateway_vpc_attachment.egress",
+        "aws_ec2_transit_gateway_route_table.outbound"
+      ]
+    },
+    {
+      "id": "n_import_2",
+      "kind": "aws_ec2_transit_gateway_route",
+      "label": "aws_ec2_transit_gateway_route.return",
+      "x": 540,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 121,
+      "address": "aws_ec2_transit_gateway_route.return",
+      "references": [
+        "aws_vpc.workload",
+        "aws_ec2_transit_gateway_vpc_attachment.workload",
+        "aws_ec2_transit_gateway_route_table.return"
+      ]
+    },
+    {
+      "id": "n_import_3",
+      "kind": "aws_ec2_transit_gateway_route_table",
+      "label": "aws_ec2_transit_gateway_route_table.outbound",
+      "x": 780,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 97,
+      "address": "aws_ec2_transit_gateway_route_table.outbound",
+      "references": [
+        "aws_ec2_transit_gateway.seoul"
+      ]
+    },
+    {
+      "id": "n_import_4",
+      "kind": "aws_ec2_transit_gateway_route_table",
+      "label": "aws_ec2_transit_gateway_route_table.return",
+      "x": 60,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 112,
+      "address": "aws_ec2_transit_gateway_route_table.return",
+      "references": [
+        "aws_ec2_transit_gateway.seoul"
+      ]
+    },
+    {
+      "id": "n_import_5",
+      "kind": "aws_ec2_transit_gateway_route_table_association",
+      "label": "aws_ec2_transit_gateway_route_table_association.outbound",
+      "x": 300,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 101,
+      "address": "aws_ec2_transit_gateway_route_table_association.outbound",
+      "references": [
+        "aws_ec2_transit_gateway_vpc_attachment.workload",
+        "aws_ec2_transit_gateway_route_table.outbound"
+      ]
+    },
+    {
+      "id": "n_import_6",
+      "kind": "aws_ec2_transit_gateway_route_table_association",
+      "label": "aws_ec2_transit_gateway_route_table_association.return",
+      "x": 540,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 116,
+      "address": "aws_ec2_transit_gateway_route_table_association.return",
+      "references": [
+        "aws_ec2_transit_gateway_vpc_attachment.egress",
+        "aws_ec2_transit_gateway_route_table.return"
+      ]
+    },
+    {
+      "id": "n_import_7",
+      "kind": "aws_ec2_transit_gateway_vpc_attachment",
+      "label": "aws_ec2_transit_gateway_vpc_attachment.egress",
+      "x": 780,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 89,
+      "address": "aws_ec2_transit_gateway_vpc_attachment.egress",
+      "references": [
+        "aws_subnet.transit_a",
+        "aws_subnet.transit_c",
+        "aws_ec2_transit_gateway.seoul",
+        "aws_vpc.egress"
+      ]
+    },
+    {
+      "id": "n_import_8",
+      "kind": "aws_ec2_transit_gateway_vpc_attachment",
+      "label": "aws_ec2_transit_gateway_vpc_attachment.workload",
+      "x": 60,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 81,
+      "address": "aws_ec2_transit_gateway_vpc_attachment.workload",
+      "references": [
+        "aws_subnet.workload_a",
+        "aws_subnet.workload_c",
+        "aws_ec2_transit_gateway.seoul",
+        "aws_vpc.workload"
+      ]
+    },
+    {
+      "id": "n_import_9",
+      "kind": "aws_eip",
+      "label": "aws_eip.nat_a",
+      "x": 300,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 159,
+      "address": "aws_eip.nat_a",
+      "references": []
+    },
+    {
+      "id": "n_import_10",
+      "kind": "aws_eip",
+      "label": "aws_eip.nat_c",
+      "x": 540,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 194,
+      "address": "aws_eip.nat_c",
+      "references": []
+    },
+    {
+      "id": "n_import_11",
+      "kind": "aws_internet_gateway",
+      "label": "aws_internet_gateway.egress",
+      "x": 780,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 127,
+      "address": "aws_internet_gateway.egress",
+      "references": [
+        "aws_vpc.egress"
+      ]
+    },
+    {
+      "id": "n_import_12",
+      "kind": "aws_nat_gateway",
+      "label": "aws_nat_gateway.zone_a",
+      "x": 60,
+      "y": 480,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 163,
+      "address": "aws_nat_gateway.zone_a",
+      "references": [
+        "aws_eip.nat_a",
+        "aws_internet_gateway.egress",
+        "aws_subnet.public_a"
+      ]
+    },
+    {
+      "id": "n_import_13",
+      "kind": "aws_nat_gateway",
+      "label": "aws_nat_gateway.zone_c",
+      "x": 300,
+      "y": 480,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 198,
+      "address": "aws_nat_gateway.zone_c",
+      "references": [
+        "aws_eip.nat_c",
+        "aws_internet_gateway.egress",
+        "aws_subnet.public_c"
+      ]
+    },
+    {
+      "id": "n_import_14",
+      "kind": "aws_route",
+      "label": "aws_route.internet",
+      "x": 540,
+      "y": 480,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 146,
+      "address": "aws_route.internet",
+      "references": [
+        "aws_internet_gateway.egress",
+        "aws_route_table.public"
+      ]
+    },
+    {
+      "id": "n_import_15",
+      "kind": "aws_route",
+      "label": "aws_route.return",
+      "x": 780,
+      "y": 480,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 152,
+      "address": "aws_route.return",
+      "references": [
+        "aws_ec2_transit_gateway_vpc_attachment.egress",
+        "aws_vpc.workload",
+        "aws_route_table.public",
+        "aws_ec2_transit_gateway.seoul"
+      ]
+    },
+    {
+      "id": "n_import_16",
+      "kind": "aws_route",
+      "label": "aws_route.transit_a",
+      "x": 60,
+      "y": 620,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 173,
+      "address": "aws_route.transit_a",
+      "references": [
+        "aws_nat_gateway.zone_c",
+        "aws_nat_gateway.zone_a",
+        "aws_route_table.transit_a"
+      ]
+    },
+    {
+      "id": "n_import_17",
+      "kind": "aws_route",
+      "label": "aws_route.transit_c",
+      "x": 300,
+      "y": 620,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 208,
+      "address": "aws_route.transit_c",
+      "references": [
+        "aws_nat_gateway.zone_c",
+        "aws_route_table.transit_c"
+      ]
+    },
+    {
+      "id": "n_import_18",
+      "kind": "aws_route",
+      "label": "aws_route.workload",
+      "x": 540,
+      "y": 620,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 135,
+      "address": "aws_route.workload",
+      "references": [
+        "aws_ec2_transit_gateway_vpc_attachment.workload",
+        "aws_route_table.workload",
+        "aws_ec2_transit_gateway.seoul"
+      ]
+    },
+    {
+      "id": "n_import_19",
+      "kind": "aws_route_table",
+      "label": "aws_route_table.public",
+      "x": 780,
+      "y": 620,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 142,
+      "address": "aws_route_table.public",
+      "references": [
+        "aws_vpc.egress"
+      ],
+      "scopeAddress": "aws_vpc.egress",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 4756,
+        "address": "aws_vpc.egress",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_20",
+      "kind": "aws_route_table",
+      "label": "aws_route_table.transit_a",
+      "x": 60,
+      "y": 760,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 169,
+      "address": "aws_route_table.transit_a",
+      "references": [
+        "aws_vpc.egress"
+      ],
+      "scopeAddress": "aws_vpc.egress",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 5508,
+        "address": "aws_vpc.egress",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_21",
+      "kind": "aws_route_table",
+      "label": "aws_route_table.transit_c",
+      "x": 300,
+      "y": 760,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 204,
+      "address": "aws_route_table.transit_c",
+      "references": [
+        "aws_vpc.egress"
+      ],
+      "scopeAddress": "aws_vpc.egress",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 6466,
+        "address": "aws_vpc.egress",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_22",
+      "kind": "aws_route_table",
+      "label": "aws_route_table.workload",
+      "x": 540,
+      "y": 760,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 131,
+      "address": "aws_route_table.workload",
+      "references": [
+        "aws_vpc.workload"
+      ],
+      "scopeAddress": "aws_vpc.workload",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 4416,
+        "address": "aws_vpc.workload",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_23",
+      "kind": "aws_route_table_association",
+      "label": "aws_route_table_association.public_a",
+      "x": 780,
+      "y": 760,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 189,
+      "address": "aws_route_table_association.public_a",
+      "references": [
+        "aws_route_table.public",
+        "aws_subnet.public_a"
+      ]
+    },
+    {
+      "id": "n_import_24",
+      "kind": "aws_route_table_association",
+      "label": "aws_route_table_association.public_c",
+      "x": 60,
+      "y": 900,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 224,
+      "address": "aws_route_table_association.public_c",
+      "references": [
+        "aws_route_table.public",
+        "aws_subnet.public_c"
+      ]
+    },
+    {
+      "id": "n_import_25",
+      "kind": "aws_route_table_association",
+      "label": "aws_route_table_association.transit_a",
+      "x": 300,
+      "y": 900,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 184,
+      "address": "aws_route_table_association.transit_a",
+      "references": [
+        "aws_route_table.transit_a",
+        "aws_subnet.transit_a"
+      ]
+    },
+    {
+      "id": "n_import_26",
+      "kind": "aws_route_table_association",
+      "label": "aws_route_table_association.transit_c",
+      "x": 540,
+      "y": 900,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 219,
+      "address": "aws_route_table_association.transit_c",
+      "references": [
+        "aws_route_table.transit_c",
+        "aws_subnet.transit_c"
+      ]
+    },
+    {
+      "id": "n_import_27",
+      "kind": "aws_route_table_association",
+      "label": "aws_route_table_association.workload_a",
+      "x": 780,
+      "y": 900,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 179,
+      "address": "aws_route_table_association.workload_a",
+      "references": [
+        "aws_route_table.workload",
+        "aws_subnet.workload_a"
+      ]
+    },
+    {
+      "id": "n_import_28",
+      "kind": "aws_route_table_association",
+      "label": "aws_route_table_association.workload_c",
+      "x": 60,
+      "y": 1040,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 214,
+      "address": "aws_route_table_association.workload_c",
+      "references": [
+        "aws_route_table.workload",
+        "aws_subnet.workload_c"
+      ]
+    },
+    {
+      "id": "n_import_29",
+      "kind": "aws_subnet",
+      "label": "aws_subnet.public_a",
+      "x": 300,
+      "y": 1040,
+      "props": {
+        "cidr": "10.43.11.0/24"
+      },
+      "original": {
+        "cidr": "10.43.11.0/24"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "locationScope": "ap-northeast-2a",
+      "sourceLine": 47,
+      "address": "aws_subnet.public_a",
+      "references": [
+        "aws_vpc.egress"
+      ],
+      "scopeAddress": "aws_vpc.egress",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 1185,
+        "address": "aws_vpc.egress",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_30",
+      "kind": "aws_subnet",
+      "label": "aws_subnet.public_c",
+      "x": 540,
+      "y": 1040,
+      "props": {
+        "cidr": "10.43.12.0/24"
+      },
+      "original": {
+        "cidr": "10.43.12.0/24"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "locationScope": "ap-northeast-2c",
+      "sourceLine": 68,
+      "address": "aws_subnet.public_c",
+      "references": [
+        "aws_vpc.egress"
+      ],
+      "scopeAddress": "aws_vpc.egress",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 1791,
+        "address": "aws_vpc.egress",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_31",
+      "kind": "aws_subnet",
+      "label": "aws_subnet.transit_a",
+      "x": 780,
+      "y": 1040,
+      "props": {
+        "cidr": "10.43.1.0/24"
+      },
+      "original": {
+        "cidr": "10.43.1.0/24"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "locationScope": "ap-northeast-2a",
+      "sourceLine": 40,
+      "address": "aws_subnet.transit_a",
+      "references": [
+        "aws_vpc.egress"
+      ],
+      "scopeAddress": "aws_vpc.egress",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 985,
+        "address": "aws_vpc.egress",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_32",
+      "kind": "aws_subnet",
+      "label": "aws_subnet.transit_c",
+      "x": 60,
+      "y": 1180,
+      "props": {
+        "cidr": "10.43.2.0/24"
+      },
+      "original": {
+        "cidr": "10.43.2.0/24"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "locationScope": "ap-northeast-2c",
+      "sourceLine": 61,
+      "address": "aws_subnet.transit_c",
+      "references": [
+        "aws_vpc.egress"
+      ],
+      "scopeAddress": "aws_vpc.egress",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 1591,
+        "address": "aws_vpc.egress",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_33",
+      "kind": "aws_subnet",
+      "label": "aws_subnet.workload_a",
+      "x": 300,
+      "y": 1180,
+      "props": {
+        "cidr": "10.42.1.0/24"
+      },
+      "original": {
+        "cidr": "10.42.1.0/24"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "locationScope": "ap-northeast-2a",
+      "sourceLine": 33,
+      "address": "aws_subnet.workload_a",
+      "references": [
+        "aws_vpc.workload"
+      ],
+      "scopeAddress": "aws_vpc.workload",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 781,
+        "address": "aws_vpc.workload",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_34",
+      "kind": "aws_subnet",
+      "label": "aws_subnet.workload_c",
+      "x": 540,
+      "y": 1180,
+      "props": {
+        "cidr": "10.42.2.0/24"
+      },
+      "original": {
+        "cidr": "10.42.2.0/24"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "locationScope": "ap-northeast-2c",
+      "sourceLine": 54,
+      "address": "aws_subnet.workload_c",
+      "references": [
+        "aws_vpc.workload"
+      ],
+      "scopeAddress": "aws_vpc.workload",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 1387,
+        "address": "aws_vpc.workload",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_35",
+      "kind": "aws_vpc",
+      "label": "aws_vpc.egress",
+      "x": 780,
+      "y": 1180,
+      "props": {
+        "cidr": "10.43.0.0/16"
+      },
+      "original": {
+        "cidr": "10.43.0.0/16"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 27,
+      "address": "aws_vpc.egress",
+      "references": []
+    },
+    {
+      "id": "n_import_36",
+      "kind": "aws_vpc",
+      "label": "aws_vpc.workload",
+      "x": 60,
+      "y": 1320,
+      "props": {
+        "cidr": "10.42.0.0/16"
+      },
+      "original": {
+        "cidr": "10.42.0.0/16"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 21,
+      "address": "aws_vpc.workload",
+      "references": []
+    }
+  ],
+  "sources": [
+    {
+      "name": "main.tf",
+      "content": "terraform {\n  required_version = \">= 1.5, < 2.0\"\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~> 6.0\"\n    }\n  }\n}\n\nprovider \"aws\" {\n  region = \"ap-northeast-2\"\n}\n\nvariable \"isolate_nat_a\" {\n  type        = bool\n  description = \"During an AZ-a NAT incident, send new AZ-a connections through the AZ-c NAT. Existing connections are re-established by clients.\"\n  default     = false\n}\n\nresource \"aws_vpc\" \"workload\" {\n  cidr_block         = \"10.42.0.0/16\"\n  enable_dns_support = true\n  tags               = { Name = \"xdocs-workload\" }\n}\n\nresource \"aws_vpc\" \"egress\" {\n  cidr_block         = \"10.43.0.0/16\"\n  enable_dns_support = true\n  tags               = { Name = \"xdocs-egress\" }\n}\n\nresource \"aws_subnet\" \"workload_a\" {\n  vpc_id            = aws_vpc.workload.id\n  availability_zone = \"ap-northeast-2a\"\n  cidr_block        = \"10.42.1.0/24\"\n  tags              = { Name = \"workload-a\" }\n}\n\nresource \"aws_subnet\" \"transit_a\" {\n  vpc_id            = aws_vpc.egress.id\n  availability_zone = \"ap-northeast-2a\"\n  cidr_block        = \"10.43.1.0/24\"\n  tags              = { Name = \"transit-a\" }\n}\n\nresource \"aws_subnet\" \"public_a\" {\n  vpc_id            = aws_vpc.egress.id\n  availability_zone = \"ap-northeast-2a\"\n  cidr_block        = \"10.43.11.0/24\"\n  tags              = { Name = \"public-a\" }\n}\n\nresource \"aws_subnet\" \"workload_c\" {\n  vpc_id            = aws_vpc.workload.id\n  availability_zone = \"ap-northeast-2c\"\n  cidr_block        = \"10.42.2.0/24\"\n  tags              = { Name = \"workload-c\" }\n}\n\nresource \"aws_subnet\" \"transit_c\" {\n  vpc_id            = aws_vpc.egress.id\n  availability_zone = \"ap-northeast-2c\"\n  cidr_block        = \"10.43.2.0/24\"\n  tags              = { Name = \"transit-c\" }\n}\n\nresource \"aws_subnet\" \"public_c\" {\n  vpc_id            = aws_vpc.egress.id\n  availability_zone = \"ap-northeast-2c\"\n  cidr_block        = \"10.43.12.0/24\"\n  tags              = { Name = \"public-c\" }\n}\n\nresource \"aws_ec2_transit_gateway\" \"seoul\" {\n  description                     = \"Seoul isolated egress\"\n  default_route_table_association = \"disable\"\n  default_route_table_propagation = \"disable\"\n}\n\nresource \"aws_ec2_transit_gateway_vpc_attachment\" \"workload\" {\n  transit_gateway_id                              = aws_ec2_transit_gateway.seoul.id\n  vpc_id                                          = aws_vpc.workload.id\n  subnet_ids                                      = [aws_subnet.workload_a.id, aws_subnet.workload_c.id]\n  transit_gateway_default_route_table_association = false\n  transit_gateway_default_route_table_propagation = false\n}\n\nresource \"aws_ec2_transit_gateway_vpc_attachment\" \"egress\" {\n  transit_gateway_id                              = aws_ec2_transit_gateway.seoul.id\n  vpc_id                                          = aws_vpc.egress.id\n  subnet_ids                                      = [aws_subnet.transit_a.id, aws_subnet.transit_c.id]\n  transit_gateway_default_route_table_association = false\n  transit_gateway_default_route_table_propagation = false\n}\n\nresource \"aws_ec2_transit_gateway_route_table\" \"outbound\" {\n  transit_gateway_id = aws_ec2_transit_gateway.seoul.id\n}\n\nresource \"aws_ec2_transit_gateway_route_table_association\" \"outbound\" {\n  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.workload.id\n  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.outbound.id\n}\n\nresource \"aws_ec2_transit_gateway_route\" \"outbound\" {\n  destination_cidr_block         = \"0.0.0.0/0\"\n  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.egress.id\n  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.outbound.id\n}\n\nresource \"aws_ec2_transit_gateway_route_table\" \"return\" {\n  transit_gateway_id = aws_ec2_transit_gateway.seoul.id\n}\n\nresource \"aws_ec2_transit_gateway_route_table_association\" \"return\" {\n  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.egress.id\n  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.return.id\n}\n\nresource \"aws_ec2_transit_gateway_route\" \"return\" {\n  destination_cidr_block         = aws_vpc.workload.cidr_block\n  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.workload.id\n  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.return.id\n}\n\nresource \"aws_internet_gateway\" \"egress\" {\n  vpc_id = aws_vpc.egress.id\n}\n\nresource \"aws_route_table\" \"workload\" {\n  vpc_id = aws_vpc.workload.id\n}\n\nresource \"aws_route\" \"workload\" {\n  route_table_id         = aws_route_table.workload.id\n  destination_cidr_block = \"0.0.0.0/0\"\n  transit_gateway_id     = aws_ec2_transit_gateway.seoul.id\n  depends_on             = [aws_ec2_transit_gateway_vpc_attachment.workload]\n}\n\nresource \"aws_route_table\" \"public\" {\n  vpc_id = aws_vpc.egress.id\n}\n\nresource \"aws_route\" \"internet\" {\n  route_table_id         = aws_route_table.public.id\n  destination_cidr_block = \"0.0.0.0/0\"\n  gateway_id             = aws_internet_gateway.egress.id\n}\n\nresource \"aws_route\" \"return\" {\n  route_table_id         = aws_route_table.public.id\n  destination_cidr_block = aws_vpc.workload.cidr_block\n  transit_gateway_id     = aws_ec2_transit_gateway.seoul.id\n  depends_on             = [aws_ec2_transit_gateway_vpc_attachment.egress]\n}\n\nresource \"aws_eip\" \"nat_a\" {\n  domain = \"vpc\"\n}\n\nresource \"aws_nat_gateway\" \"zone_a\" {\n  allocation_id = aws_eip.nat_a.id\n  subnet_id     = aws_subnet.public_a.id\n  depends_on    = [aws_internet_gateway.egress]\n}\n\nresource \"aws_route_table\" \"transit_a\" {\n  vpc_id = aws_vpc.egress.id\n}\n\nresource \"aws_route\" \"transit_a\" {\n  route_table_id         = aws_route_table.transit_a.id\n  destination_cidr_block = \"0.0.0.0/0\"\n  nat_gateway_id         = var.isolate_nat_a ? aws_nat_gateway.zone_c.id : aws_nat_gateway.zone_a.id\n}\n\nresource \"aws_route_table_association\" \"workload_a\" {\n  subnet_id      = aws_subnet.workload_a.id\n  route_table_id = aws_route_table.workload.id\n}\n\nresource \"aws_route_table_association\" \"transit_a\" {\n  subnet_id      = aws_subnet.transit_a.id\n  route_table_id = aws_route_table.transit_a.id\n}\n\nresource \"aws_route_table_association\" \"public_a\" {\n  subnet_id      = aws_subnet.public_a.id\n  route_table_id = aws_route_table.public.id\n}\n\nresource \"aws_eip\" \"nat_c\" {\n  domain = \"vpc\"\n}\n\nresource \"aws_nat_gateway\" \"zone_c\" {\n  allocation_id = aws_eip.nat_c.id\n  subnet_id     = aws_subnet.public_c.id\n  depends_on    = [aws_internet_gateway.egress]\n}\n\nresource \"aws_route_table\" \"transit_c\" {\n  vpc_id = aws_vpc.egress.id\n}\n\nresource \"aws_route\" \"transit_c\" {\n  route_table_id         = aws_route_table.transit_c.id\n  destination_cidr_block = \"0.0.0.0/0\"\n  nat_gateway_id         = aws_nat_gateway.zone_c.id\n}\n\nresource \"aws_route_table_association\" \"workload_c\" {\n  subnet_id      = aws_subnet.workload_c.id\n  route_table_id = aws_route_table.workload.id\n}\n\nresource \"aws_route_table_association\" \"transit_c\" {\n  subnet_id      = aws_subnet.transit_c.id\n  route_table_id = aws_route_table.transit_c.id\n}\n\nresource \"aws_route_table_association\" \"public_c\" {\n  subnet_id      = aws_subnet.public_c.id\n  route_table_id = aws_route_table.public.id\n}\n",
+      "preservedDeclarations": [
+        "provider.aws",
+        "terraform",
+        "variable.isolate_nat_a"
+      ]
+    }
+  ],
+  "warnings": [
+    "원본 Terraform 설정을 그대로 보관합니다. 변수 기본값·문자열·주석에 비밀정보가 포함되어 있다면 가져오기 전에 제거하세요.",
+    "count/for_each는 리소스 선언 하나로 표시합니다. 로컬·원격 모듈은 내부를 실행하거나 펼치지 않습니다."
+  ],
+  "caseStudyId": "seoul-transit-egress",
+  "review": {
+    "reliability": "2a NAT 장애 시 isolate_nat_a를 변경해 2c NAT를 사용한다. 기존 연결은 재수립한다. AZ 자체가 중단되면 정상 AZ의 워크로드에서 복구를 확인한다.",
+    "security": "워크로드 VPC에는 IGW를 두지 않는다. IGW와 NAT는 중앙 송신 VPC에 두고 별도 TGW 반환 테이블을 확인한다.",
+    "cost": "AZ별 NAT 시간당 요금·처리량 및 TGW 처리 비용을 합산한다. 장애 전환 중 발생하는 AZ 간 전송을 따로 점검한다.",
+    "operations": "전환 전에 2c NAT의 정상 상태와 가용 포트를 확인하고 운영 승인 후 적용한다. 연결 재수립과 관측 송신 IP를 확인한 뒤 원래 경로로 돌린다.",
+    "performance": "정상 상태의 두 AZ 송신 지연, NAT 포트 할당 오류, 장애 전환 후 새 연결 성공률을 따로 측정한다."
+  }
+}

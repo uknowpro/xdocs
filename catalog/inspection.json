@@ -689,5 +689,55 @@
         "property": "private_endpoints.blob.subnet_resource_id"
       }
     ]
+  },
+  "seoul-transit-egress": {
+    "inputs": [],
+    "sites": [
+      {
+        "file": "main.tf",
+        "line": 176,
+        "property": "nat_gateway_id"
+      }
+    ]
+  },
+  "azure-avm-dns-recovery": {
+    "inputs": [
+      "apps_subscription_id",
+      "network_subscription_id",
+      "service_domains",
+      "service_private_ips"
+    ],
+    "sites": [
+      {
+        "file": "main.tf",
+        "line": 312,
+        "property": "next_hop_in_ip_address"
+      }
+    ]
+  },
+  "gcp-private-platform": {
+    "inputs": [
+      "host_project",
+      "private_dns_domain",
+      "producer_attachment",
+      "service_project"
+    ],
+    "sites": [
+      {
+        "file": "main.tf",
+        "line": 127,
+        "property": "ip_allocation_policy.cluster_secondary_range_name"
+      },
+      {
+        "file": "main.tf",
+        "line": 128,
+        "property": "ip_allocation_policy.services_secondary_range_name"
+      },
+      {
+        "file": "main.tf",
+        "line": 121,
+        "property": "subnetwork"
+      }
+    ]
   }
 }

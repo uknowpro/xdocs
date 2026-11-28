@@ -1,8 +1,9 @@
+import { copyFragment } from "../shared/architecture-fragment.mjs";
 import { useMemo, useState } from "react";
 import {
   allComponents as COMPONENTS,
   fragmentIssues,
-  newComponent,
+  architectureIssues,
   validateArchitecture,
   newArchitecture,
 } from "../shared/architecture.mjs";
@@ -83,7 +84,15 @@ export default function DesignFragments({
         props[ref.key.slice(n.id.length + 1)] = bindings[ref.key] || "";
     return { ...n, props };
   });
-  const issues = fragmentIssues(model.nodes, preview);
+  const issues = preview.length ? [...new Set([
+    ...fragmentIssues(model.nodes, preview),
+    ...architectureIssues({ ...model, nodes:[...model.nodes,...preview] }).flatMap(issue =>
+      preview.some(node => node.id === issue.id && COMPONENTS[node.kind].generic)
+        ? [preview.find(node=>node.id===issue.id)?.label + " · " + issue.message] : []),
+  ])] : [];
+  const networkRanges = preview.filter(n => /^(?:aws_vpc|avm_virtual_network|azurerm_virtual_network)$/.test(n.kind))
+    .flatMap(n => model.nodes.some(existing => existing.props.cidr && existing.props.cidr === n.props.cidr)
+      ? [n.label + " · " + n.props.cidr] : []);
   const duplicateLabels = preview
     .filter((n) => model.nodes.some((existing) => existing.label === n.label))
     .map((n) => n.label);
@@ -134,27 +143,7 @@ export default function DesignFragments({
       const source = readFragment(
         (note.unloaded && api.readNote ? await api.readNote(id) : note).body,
       );
-      const mapped = new Map(
-        source.nodes.map((n) => [n.id, newComponent(n.kind).id]),
-      );
-      setFragment({
-        nodes: source.nodes.map((n) => {
-          const props = { ...n.props };
-          if(props.arguments) props.arguments=props.arguments.replace(/(?<!\$)\$\{([\w-]+)\.(n_[\w]+)\./g,(match,type,id)=>mapped.has(id)?"${"+type+"."+mapped.get(id)+".":match);
-          for (const [key, spec] of Object.entries(
-            COMPONENTS[n.kind].fields,
-          ) as [string, { ref?: string }][])
-            if (spec.ref && props[key])
-              props[key] = mapped.get(props[key]) || props[key];
-          return {
-            ...n,
-            id: mapped.get(n.id)!,
-            props,
-            x: Math.min(n.x + 40, 10000),
-            y: Math.min(n.y + 40, 10000),
-          };
-        }),
-      });
+      setFragment({ nodes: copyFragment(source.nodes,model.nodes) });
     } catch (e) {
       setMessage(String(e));
     } finally {
@@ -207,6 +196,16 @@ export default function DesignFragments({
         >
           선택 영역 저장 ({group.length})
         </button>
+        <button disabled={!selected || !group.length || group.some(n=>n.imported)} onClick={()=>{
+          setChoice("");
+          const nodes: ArchitectureNode[] = copyFragment(group,model.nodes,true);
+          const copied = new Set(nodes.map(node=>node.id));
+          setBindings(Object.fromEntries(nodes.flatMap(node => Object.entries(COMPONENTS[node.kind].fields)
+            .flatMap(([field, spec]:[string,any]) => spec.ref && node.props[field] && !copied.has(node.props[field])
+              ? [[node.id + "." + field,node.props[field]]] : []))));
+          setFragment({nodes});
+          setMessage("복제할 경계의 이름, CIDR과 외부 참조를 검토하세요.");
+        }}>선택 영역 복제 검토 ({group.length})</button>
         {group.some((n) => n.imported) && (
           <p>
             원본 Terraform 선언은 원본 파일과 함께 보관됩니다. 이 기능은
@@ -240,6 +239,9 @@ export default function DesignFragments({
                     onChange={(e) => edit(n.id, "label", e.target.value)}
                   />
                 </label>
+                {n.props.arguments !== undefined && <label>Terraform 속성 (JSON)
+                  <textarea value={n.props.arguments} onChange={event=>edit(n.id,"arguments",event.target.value)} maxLength={20000}/>
+                </label>}
                 {Object.keys(n.props)
                   .filter(
                     (k) => k === "name" || COMPONENTS[n.kind].fields[k]?.cidr,
@@ -259,6 +261,7 @@ export default function DesignFragments({
                   ))}
               </details>
             ))}
+            {networkRanges.length > 0 && <p>기존 네트워크와 같은 대역 · {networkRanges.join(", ")}. 연결할 네트워크라면 대역을 변경하세요.</p>}
             {!!duplicateLabels.length && (
               <p>
                 기존 리소스와 같은 표시 이름 ·{" "}

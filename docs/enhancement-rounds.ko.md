@@ -75,3 +75,26 @@
 
 - TypeScript 검사, 프로덕션 빌드, 단위 시험 135개를 통과했다. 시트·워크스페이스·디자인 UI 검사 41개를 확인했다. 정렬 컨트롤 이름이 옵션과 겹친 한 검사는 combobox를 지정해 다시 통과했다.
 - Linux Electron에서 100행을 넘는 선택과 스크롤, 기존 페이지의 폴더 원본 갱신, 보호된 시트의 원본 첨부 유지, 추출한 XLSX 다시 열기, Markdown 폴더 내부 링크 이동을 확인했다.
+
+## 4회차 재검토
+
+| 번호 | 작업 범위 |
+| --- | --- |
+| 31 | 기존 Terraform 참조를 경계의 소속 기준으로 삼는다. 전체 공급자 또는 선택 경계에서 동급 구성요소를 두 열로 자동 배치하며 가용 영역과 하위 소속을 보존한다. |
+| 32 | 자동 참조선은 도형과 경계 제목이 없는 수직·수평 경로를 우선한다. 사용자가 정한 연결점과 꺾임점은 유지한다. |
+| 33 | 캔버스 한 페이지에서 이름을 붙여 보기 모드·레이어·접힘·참조선 표시를 저장한다. 편집한 Terraform 모델은 모든 도면이 공유한다. |
+| 34 | 경계 도면의 전체 맞춤 배율이 낮을 때 큰 그룹을 요약한다. 경계를 선택하면 내부를 열어 볼 수 있으며 선택 리소스와 상위 경계는 표시한다. |
+| 35 | 편집 가능한 draw.io 파일을 추출한다. 배치를 다시 읽을 때는 캔버스에 있는 Terraform 주소와 유형을 비교하고 검토 후 일치한 리소스의 자유 배치 좌표만 갱신한다. |
+| 36 | 워크스페이스 설계 템플릿의 삽입 검토를 재사용해 현재 선택 영역을 복제한다. 내부 참조를 새 ID로 옮기고 외부 참조·이름·CIDR을 검토한다. |
+| 37 | AWS 서울 워크로드·이그레스 VPC에 이중 AZ Transit Gateway 연결과 AZ별 NAT를 둔 사례를 추가한다. 정상 경로·반환 경로·운영자 승인 후 NAT 전환을 각각 표시한다. |
+| 38 | Azure 서비스·네트워크 구독과 한국 중부·일본 동부를 나눈다. AVM, 구독 간 피어링, 방화벽, 사설 DNS, 검증 후 전환하는 A 레코드가 있는 사례를 추가한다. |
+| 39 | GCP 호스트·서비스 프로젝트가 Shared VPC를 공유하고 사설 GKE가 PSC와 DNS를 이용하는 사례를 추가한다. 게시자 연결은 입력으로 받는다. |
+| 40 | 기존 표시 기준을 유지하며 새 사례마다 도면 리소스, 원본 코드 위치, 실제 Terraform 연결, 루트 입력, 운영 전제, 원문 왕복 결과를 함께 기록한다. |
+
+draw.io의 그룹 기준 좌표와 XML 형태, 새 사례의 클라우드 참조는 각 공급자의 문서와 대조했다. [draw.io 형식](https://www.drawio.com/docs/reference/file-format/) · [AWS 중앙 NAT 이그레스](https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/using-nat-gateway-for-centralized-egress.html) · [Azure AVM VNet](https://github.com/Azure/terraform-azurerm-avm-res-network-virtualnetwork/tree/v0.23.0) · [GKE Shared VPC](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/cluster-shared-vpc) · [PSC 소비자 엔드포인트](https://docs.cloud.google.com/vpc/docs/configure-private-service-connect-services)
+
+### 4회차 검증
+
+- TypeScript 검사, 프로덕션 빌드, 단위 시험 142개, xinfra UI 시나리오 22개를 통과했다. 압축 draw.io에서 중첩 도형의 좌표를 복구하고, 저장한 두 도면을 다시 열어 전환하며, 큰 도면의 경계 요약에서 하위 리소스를 펼치는 동작을 확인했다.
+- Linux Electron에서 기존 소규모 다중 공급자 도면의 원본 가져오기, 인덱스가 있는 선언의 소속 검사, 변경 오버라이드와 ZIP 추출을 확인했다.
+- 새 사례의 Terraform 원문과 참조 그래프를 왕복 검사했다. 원격 공급자 초기화와 클라우드 배포 검증은 이 검사 범위에 없었다.

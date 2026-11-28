@@ -17,6 +17,9 @@ for (const id of [
   "azure-quickstart-301-machine-learning-hub-spoke-secure",
   "gcp-regional-shared-egress",
   "dual-cloud-branches",
+  "seoul-transit-egress",
+  "azure-avm-dns-recovery",
+  "gcp-private-platform",
 ]) {
   const snapshot = JSON.parse(
     await readFile(

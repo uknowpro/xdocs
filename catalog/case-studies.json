@@ -220,5 +220,93 @@
       "google_project_iam_member",
       "google_service_account"
     ]
+  },
+  {
+    "id": "seoul-transit-egress",
+    "provider": "AWS",
+    "name": "서울 · Transit Gateway 중앙 이그레스와 장애 전환",
+    "study": "워크로드 VPC의 두 AZ를 Transit Gateway에 연결하고 별도 이그레스 VPC의 AZ별 NAT로 송신한다. 아웃바운드와 반환 라우팅을 분리한다.",
+    "review": {
+      "reliability": "2a NAT 장애 시 isolate_nat_a를 변경해 2c NAT를 사용한다. 기존 연결은 재수립한다. AZ 자체가 중단되면 정상 AZ의 워크로드에서 복구를 확인한다.",
+      "security": "워크로드 VPC에는 IGW를 두지 않는다. IGW와 NAT는 중앙 송신 VPC에 두고 별도 TGW 반환 테이블을 확인한다.",
+      "cost": "AZ별 NAT 시간당 요금·처리량 및 TGW 처리 비용을 합산한다. 장애 전환 중 발생하는 AZ 간 전송을 따로 점검한다.",
+      "operations": "전환 전에 2c NAT의 정상 상태와 가용 포트를 확인하고 운영 승인 후 적용한다. 연결 재수립과 관측 송신 IP를 확인한 뒤 원래 경로로 돌린다.",
+      "performance": "정상 상태의 두 AZ 송신 지연, NAT 포트 할당 오류, 장애 전환 후 새 연결 성공률을 따로 측정한다."
+    },
+    "caseStudy": true,
+    "kinds": [
+      "aws_ec2_transit_gateway",
+      "aws_ec2_transit_gateway_route",
+      "aws_ec2_transit_gateway_route_table",
+      "aws_ec2_transit_gateway_route_table_association",
+      "aws_ec2_transit_gateway_vpc_attachment",
+      "aws_eip",
+      "aws_internet_gateway",
+      "aws_nat_gateway",
+      "aws_route",
+      "aws_route_table",
+      "aws_route_table_association",
+      "aws_subnet",
+      "aws_vpc"
+    ]
+  },
+  {
+    "id": "azure-avm-dns-recovery",
+    "provider": "Azure",
+    "name": "구독 분리 · AVM 허브·스포크와 사설 DNS 복구",
+    "study": "애플리케이션·연결 구독을 분리하고 한국 중부와 일본 동부에 AVM VNet, 방화벽, 피어링을 둔다. 사설 DNS가 검증한 지역의 서비스 IP를 가리킨다.",
+    "review": {
+      "reliability": "서비스와 데이터 복제는 별도 워크로드 구성이다. 복구 지역의 전용 진입점과 데이터 일관성을 확인한 후 use_recovery_region을 변경하고 TTL이 지난 뒤 양쪽 VNet에서 재시험한다.",
+      "security": "구독별 공급자 별칭과 AVM 0.23.0을 지정한다. 원격 VNet의 피어링 권한을 확인하고 승인된 HTTPS FQDN만 방화벽 정책에 넣는다.",
+      "cost": "두 지역의 방화벽 고정비와 처리량, 사설 DNS 요청 비용을 검토한다.",
+      "operations": "실서비스 IP와 자체 사설 DNS 이름을 준비한다. 전환 전후 DNS 응답과 Spoke의 유효 경로, 방화벽 로그를 대조한다.",
+      "performance": "복구 시 TTL과 실제 클라이언트 캐시 시간을 함께 측정한다. 스포크마다 HTTPS 지연을 측정한다."
+    },
+    "caseStudy": true,
+    "kinds": [
+      "azurerm_firewall",
+      "azurerm_firewall_policy",
+      "azurerm_firewall_policy_rule_collection_group",
+      "azurerm_private_dns_a_record",
+      "azurerm_private_dns_zone",
+      "azurerm_private_dns_zone_virtual_network_link",
+      "azurerm_public_ip",
+      "azurerm_resource_group",
+      "azurerm_route",
+      "azurerm_route_table",
+      "azurerm_subnet_route_table_association",
+      "azurerm_virtual_network_peering",
+      "module"
+    ]
+  },
+  {
+    "id": "gcp-private-platform",
+    "provider": "GCP",
+    "name": "Shared VPC · 사설 GKE와 PSC 서비스 연결",
+    "study": "네트워크 운영팀의 호스트 프로젝트에서 서브넷·PSC·사설 DNS를 소유한다. 서비스 프로젝트의 지역 GKE는 공유 서브넷을 사용한다.",
+    "review": {
+      "reliability": "GKE 제어 평면은 지역 구성이다. PSC 게시자의 서비스 연결 URI와 상태를 준비하고, DNS 응답과 실제 접속을 각각 확인한다.",
+      "security": "GKE 에이전트에 Host Service Agent User와 해당 서브넷 Network User를 부여한다. 사설 노드와 제어 평면, Workload Identity를 설정한다.",
+      "cost": "지역 GKE 워커, PSC 전송량과 사설 DNS 요청량을 별도로 집계한다.",
+      "operations": "프로젝트의 Compute·GKE·Cloud DNS API와 서비스 에이전트를 준비한다. 게시자 승인, IP·DNS 사용 권한, GKE 제어 평면 접근 위치를 점검한다.",
+      "performance": "Pod에서 A 레코드 확인, PSC 연결 상태, 게시 서비스 응답 지연을 순서대로 확인한다."
+    },
+    "caseStudy": true,
+    "kinds": [
+      "google_compute_address",
+      "google_compute_forwarding_rule",
+      "google_compute_network",
+      "google_compute_shared_vpc_host_project",
+      "google_compute_shared_vpc_service_project",
+      "google_compute_subnetwork",
+      "google_compute_subnetwork_iam_member",
+      "google_container_cluster",
+      "google_container_node_pool",
+      "google_dns_managed_zone",
+      "google_dns_record_set",
+      "google_project",
+      "google_project_iam_member",
+      "google_service_account"
+    ]
   }
 ]

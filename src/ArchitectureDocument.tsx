@@ -5,6 +5,7 @@ import ResourceFields from "./ResourceFields";
 import { compatibleFields, referenceTargets, resourceSchema, fieldProblems } from "../shared/resource-form.mjs";
 import {networkCases} from "../shared/network-case-layouts.mjs";
 import {firewallCase,firewallSteps} from "../shared/azure-firewall-path.mjs";
+import {expandedCases} from "../shared/expanded-case-layouts.mjs";
 import {caseDiagram} from "../shared/case-diagrams.mjs";
 import type {Note} from "./types";
 import DesignFragments from "./DesignFragments";
@@ -31,6 +32,8 @@ import TerraformRefresh, { TerraformPatchPanel } from "./TerraformRefresh";
 import { usePaneHeight } from "./usePaneHeight";
 import { PanelResize, usePanelWidth } from "./PanelResize";
 import CompactActions from "./CompactActions";
+import ArchitectureDrawio from "./ArchitectureDrawio";
+import ArchitectureViews, { withDiagramView } from "./ArchitectureViews";
 import NetworkLayout from "./NetworkLayout";
 import { AwsDrawing, type Drawing } from "./AwsDrawing";
 import { backupDrawing, blankDrawing } from "../shared/aws-drawing.mjs";
@@ -134,16 +137,7 @@ export type ArchitectureNode = {
   placementValue?: string;
   locationScope?: string;
 };
-export type ArchitectureModel = {
-  version: number;
-  title: string;
-  settings: Record<string, string>;
-  nodes: ArchitectureNode[];
-  sources: { name: string; content: string; preservedDeclarations?:string[]; declarationLines?:Record<string,number> }[];
-  warnings: string[];
-  caseStudyId?: string;
-  drawing?: Drawing;
-  presentation?: {
+export type ArchitecturePresentation = {
     folded?: string[];
     locked?: string[];
     annotations?: Record<string, string>;
@@ -154,7 +148,27 @@ export type ArchitectureModel = {
     resources?: boolean;
     refs?: boolean;
     notes?: boolean;
-  };
+    arrangements?: Record<string, "columns">;
+};
+export type DiagramView = {
+  id: string;
+  name: string;
+  mode: "case" | "boundary" | "free";
+  scale: "fit" | "actual" | "manual";
+  zoom: number;
+  presentation: ArchitecturePresentation;
+};
+export type ArchitectureModel = {
+  version: number;
+  title: string;
+  settings: Record<string, string>;
+  nodes: ArchitectureNode[];
+  sources: { name: string; content: string; preservedDeclarations?:string[]; declarationLines?:Record<string,number> }[];
+  warnings: string[];
+  caseStudyId?: string;
+  drawing?: Drawing;
+  presentation?: ArchitecturePresentation;
+  diagramViews?: DiagramView[];
   review?: Record<string, string>;
 };
 function ServiceIcon({kind,size}:{kind:string;size:number}) {
@@ -838,6 +852,7 @@ export default function ArchitectureDocument({
   const workspacePane = useRef<HTMLDivElement>(null);
   usePaneHeight(workspacePane, { minimum: 220, gutter: 8, property: "--canvas-height", layout: tab, reserveNext: false });
 
+  const [activeDiagram,setActiveDiagram] = useState("");
   const [detail, setDetail] = useState<"auto" | "open" | "closed">("auto");
   const [navigationView, setNavigationView] =
     useState<ArchitectureModel["presentation"]>();
@@ -1263,6 +1278,28 @@ export default function ArchitectureDocument({
           <div className="arch-workspace" ref={workspacePane}>
             {mutedSelector && <style>{mutedSelector + "{opacity:0.25}"}</style>}
             <div className="arch-canvas-tools">
+              <ArchitectureViews views={model.diagramViews || []} current={activeDiagram} readonly={readonly}
+                snapshot={() => ({ presentation:displayModel.presentation || {}, zoom:Math.max(0.01,Math.min(2,zoom)),
+                  mode:caseView && model.caseStudyId ? "case" : boundary ? "boundary" : "free",
+                  scale:viewScale === "selection" ? "fit" : viewScale })}
+                onChange={diagramViews => change({ ...model, diagramViews })}
+                onApply={saved => {
+                  setActiveDiagram(saved.id);
+                  setNavigationView(withDiagramView(saved.presentation));
+                  setCaseView(saved.mode === "case" && !!model.caseStudyId);
+                  setBoundary(saved.mode !== "free");
+                  setViewScale(saved.scale);
+                  setZoom(saved.zoom);
+                }} />
+              {model.nodes.length > 0 && <ArchitectureDrawio model={displayModel} free={!caseView && !boundary} readonly={readonly}
+                onApply={positions => {
+                  const next = { ...model, nodes:model.nodes.map(item => ({ ...item, ...positions.get(item.id) })) };
+                  if (!change(next)) return false;
+                  setCaseView(false);
+                  setBoundary(false);
+                  setViewScale("fit");
+                  return true;
+                }} />}
               {focused && <div className="focused-reference">
                 <strong>{focused.label}</strong><button onClick={showSites}>Terraform 속성 보기</button>
                 <button onClick={() => {setPathFocus(false);setSitesOpen(false);setSite(undefined);}}>전체 도면 보기</button>
@@ -1297,7 +1334,7 @@ export default function ArchitectureDocument({
               const n=model.nodes.find(n=>n.id===id);
               if (!n) return;
               select(n);
-              if (!connecting && n.sourceFile && Object.hasOwn(networkCases, model.caseStudyId || "")) {
+              if (!connecting && n.sourceFile && (Object.hasOwn(networkCases, model.caseStudyId || "") || Object.hasOwn(expandedCases, model.caseStudyId || ""))) {
                 if (viewer.current) viewer.current.open = true;
                 if (resourceCode.current) resourceCode.current.open = true;
               }
@@ -1305,6 +1342,15 @@ export default function ArchitectureDocument({
               if (event.key==="Enter" || event.key===" ") { event.preventDefault(); (event.target as Element).dispatchEvent(new MouseEvent("click",{bubbles:true})); }
             }}>
               <div dangerouslySetInnerHTML={{__html:caseDiagram(model,selected,planLabels,viewScale==="selection")}}/>
+              {Object.hasOwn(expandedCases,model.caseStudyId) && <nav aria-label="사례 핵심 Terraform 연결" className="firewall-path">
+                {reviewedPaths[model.caseStudyId as keyof typeof reviewedPaths].map(([from,to]) => {
+                  const source = model.nodes.find(item=>item.address===from);
+                  const target = model.nodes.find(item=>item.address===to);
+                  if (!source || !target) return null;
+                  return <button key={from + "→" + to} title={from + " → " + to} aria-pressed={selected===source.id}
+                    onClick={()=>openDetail(source.id)}>{source.label} → {target.label}</button>;
+                })}
+              </nav>}
               {model.caseStudyId === firewallCase && <nav aria-label="스포크 송신 경로" className="firewall-path">
                 {firewallSteps.map(([address,label]) => {
                   const target=model.nodes.find(n=>n.address===address);
@@ -1325,6 +1371,7 @@ export default function ArchitectureDocument({
                 </p>
                 <NetworkLayout focused={focused} onReference={showSites} planLabels={planLabels} focusRelated={focusRelated}
                   fit={viewScale==="fit" || viewScale==="selection"} magnify={viewScale==="selection"}
+                  overview={viewScale==="fit"}
                   model={displayModel}
                   selected={selected}
                   readonly={readonly}

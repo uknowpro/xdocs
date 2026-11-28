@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "title": "GCP · Shared VPC · 사설 GKE와 PSC 서비스 연결",
+  "settings": {
+    "provider_aws": "6.73.0",
+    "provider_azurerm": "4.81.0",
+    "provider_google": "7.46.2",
+    "provider_awscc": "1.110.0",
+    "provider_azuread": "3.10.0",
+    "provider_azapi": "2.14.0",
+    "provider_google-beta": "7.46.2",
+    "aws_region": "ap-northeast-2",
+    "azure_subscription": "",
+    "gcp_project": "",
+    "gcp_region": "asia-northeast3"
+  },
+  "nodes": [
+    {
+      "id": "n_import_0",
+      "kind": "google_compute_address",
+      "label": "google_compute_address.consumer",
+      "x": 60,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 160,
+      "address": "google_compute_address.consumer",
+      "references": [
+        "google_compute_subnetwork.endpoint"
+      ]
+    },
+    {
+      "id": "n_import_1",
+      "kind": "google_compute_forwarding_rule",
+      "label": "google_compute_forwarding_rule.consumer",
+      "x": 300,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 168,
+      "address": "google_compute_forwarding_rule.consumer",
+      "references": [
+        "google_compute_address.consumer",
+        "google_compute_network.platform"
+      ]
+    },
+    {
+      "id": "n_import_2",
+      "kind": "google_compute_network",
+      "label": "google_compute_network.platform",
+      "x": 540,
+      "y": 60,
+      "props": {
+        "name": "private-platform"
+      },
+      "original": {
+        "name": "private-platform"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 53,
+      "address": "google_compute_network.platform",
+      "references": [
+        "google_compute_shared_vpc_host_project.platform"
+      ]
+    },
+    {
+      "id": "n_import_3",
+      "kind": "google_compute_shared_vpc_host_project",
+      "label": "google_compute_shared_vpc_host_project.platform",
+      "x": 780,
+      "y": 60,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 49,
+      "address": "google_compute_shared_vpc_host_project.platform",
+      "references": []
+    },
+    {
+      "id": "n_import_4",
+      "kind": "google_compute_shared_vpc_service_project",
+      "label": "google_compute_shared_vpc_service_project.platform",
+      "x": 60,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 84,
+      "address": "google_compute_shared_vpc_service_project.platform",
+      "references": [
+        "google_compute_shared_vpc_host_project.platform",
+        "data.google_project.service"
+      ]
+    },
+    {
+      "id": "n_import_5",
+      "kind": "google_compute_subnetwork",
+      "label": "google_compute_subnetwork.endpoint",
+      "x": 300,
+      "y": 200,
+      "props": {
+        "name": "private-endpoints",
+        "cidr": "10.54.4.0/24"
+      },
+      "original": {
+        "name": "private-endpoints",
+        "cidr": "10.54.4.0/24"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "locationScope": "${var.region}",
+      "sourceLine": 76,
+      "address": "google_compute_subnetwork.endpoint",
+      "references": [
+        "google_compute_network.platform"
+      ],
+      "scopeAddress": "google_compute_network.platform",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 2102,
+        "address": "google_compute_network.platform",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_6",
+      "kind": "google_compute_subnetwork",
+      "label": "google_compute_subnetwork.workload",
+      "x": 540,
+      "y": 200,
+      "props": {
+        "name": "private-workload",
+        "cidr": "10.54.0.0/22"
+      },
+      "original": {
+        "name": "private-workload",
+        "cidr": "10.54.0.0/22"
+      },
+      "imported": true,
+      "sourceFile": "main.tf",
+      "locationScope": "${var.region}",
+      "sourceLine": 59,
+      "address": "google_compute_subnetwork.workload",
+      "references": [
+        "google_compute_network.platform"
+      ],
+      "scopeAddress": "google_compute_network.platform",
+      "placementSource": {
+        "file": "main.tf",
+        "offset": 1634,
+        "address": "google_compute_network.platform",
+        "otherRefs": []
+      }
+    },
+    {
+      "id": "n_import_7",
+      "kind": "google_compute_subnetwork_iam_member",
+      "label": "google_compute_subnetwork_iam_member.workload_access",
+      "x": 780,
+      "y": 200,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 95,
+      "multipleInstances": true,
+      "address": "google_compute_subnetwork_iam_member.workload_access",
+      "references": [
+        "google_compute_subnetwork.workload"
+      ]
+    },
+    {
+      "id": "n_import_8",
+      "kind": "google_container_cluster",
+      "label": "google_container_cluster.platform",
+      "x": 60,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 116,
+      "address": "google_container_cluster.platform",
+      "references": [
+        "google_project_iam_member.host_agent",
+        "google_compute_subnetwork_iam_member.workload_access",
+        "google_compute_subnetwork.workload",
+        "google_compute_network.platform",
+        "google_compute_shared_vpc_service_project.platform",
+        "data.google_project.service"
+      ]
+    },
+    {
+      "id": "n_import_9",
+      "kind": "google_container_node_pool",
+      "label": "google_container_node_pool.platform",
+      "x": 300,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 144,
+      "address": "google_container_node_pool.platform",
+      "references": [
+        "google_container_cluster.platform",
+        "google_project_iam_member.nodes",
+        "google_service_account.nodes",
+        "data.google_project.service"
+      ]
+    },
+    {
+      "id": "n_import_10",
+      "kind": "google_dns_managed_zone",
+      "label": "google_dns_managed_zone.services",
+      "x": 540,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 179,
+      "address": "google_dns_managed_zone.services",
+      "references": [
+        "google_compute_network.platform"
+      ]
+    },
+    {
+      "id": "n_import_11",
+      "kind": "google_dns_record_set",
+      "label": "google_dns_record_set.consumer",
+      "x": 780,
+      "y": 340,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 191,
+      "address": "google_dns_record_set.consumer",
+      "references": [
+        "google_compute_forwarding_rule.consumer",
+        "google_dns_managed_zone.services",
+        "google_compute_address.consumer"
+      ]
+    },
+    {
+      "id": "n_import_12",
+      "kind": "google_project_iam_member",
+      "label": "google_project_iam_member.host_agent",
+      "x": 60,
+      "y": 480,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 89,
+      "address": "google_project_iam_member.host_agent",
+      "references": [
+        "google_compute_shared_vpc_host_project.platform"
+      ]
+    },
+    {
+      "id": "n_import_13",
+      "kind": "google_project_iam_member",
+      "label": "google_project_iam_member.nodes",
+      "x": 300,
+      "y": 480,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 110,
+      "address": "google_project_iam_member.nodes",
+      "references": [
+        "google_service_account.nodes",
+        "data.google_project.service"
+      ]
+    },
+    {
+      "id": "n_import_14",
+      "kind": "google_service_account",
+      "label": "google_service_account.nodes",
+      "x": 540,
+      "y": 480,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 104,
+      "address": "google_service_account.nodes",
+      "references": [
+        "data.google_project.service"
+      ]
+    },
+    {
+      "id": "n_import_15",
+      "kind": "google_project",
+      "label": "data.google_project.service",
+      "x": 780,
+      "y": 480,
+      "props": {},
+      "original": {},
+      "imported": true,
+      "sourceFile": "main.tf",
+      "sourceLine": 39,
+      "address": "data.google_project.service",
+      "references": []
+    }
+  ],
+  "sources": [
+    {
+      "name": "main.tf",
+      "content": "terraform {\n  required_version = \">= 1.5, < 2.0\"\n  required_providers {\n    google = {\n      source  = \"hashicorp/google\"\n      version = \"~> 7.6\"\n    }\n  }\n}\n\nvariable \"host_project\" {\n  type = string\n}\n\nvariable \"service_project\" {\n  type = string\n}\n\nvariable \"region\" {\n  type    = string\n  default = \"asia-northeast3\"\n}\n\nvariable \"producer_attachment\" {\n  type        = string\n  description = \"Approved service attachment URI in the same region as the consumer endpoint.\"\n}\n\nvariable \"private_dns_domain\" {\n  type        = string\n  description = \"An organization-controlled DNS suffix with a trailing dot.\"\n}\n\nprovider \"google\" {\n  project = var.host_project\n  region  = var.region\n}\n\ndata \"google_project\" \"service\" {\n  project_id = var.service_project\n}\n\nlocals {\n  gke_agent   = \"serviceAccount:service-${data.google_project.service.number}@container-engine-robot.iam.gserviceaccount.com\"\n  cloud_agent = \"serviceAccount:${data.google_project.service.number}@cloudservices.gserviceaccount.com\"\n}\n\n# Existing projects need Compute, GKE and Cloud DNS APIs enabled and their service identities provisioned.\nresource \"google_compute_shared_vpc_host_project\" \"platform\" {\n  project = var.host_project\n}\n\nresource \"google_compute_network\" \"platform\" {\n  project                 = google_compute_shared_vpc_host_project.platform.project\n  name                    = \"private-platform\"\n  auto_create_subnetworks = false\n}\n\nresource \"google_compute_subnetwork\" \"workload\" {\n  project                  = var.host_project\n  name                     = \"private-workload\"\n  region                   = var.region\n  network                  = google_compute_network.platform.id\n  ip_cidr_range            = \"10.54.0.0/22\"\n  private_ip_google_access = true\n  secondary_ip_range {\n    range_name    = \"pods\"\n    ip_cidr_range = \"10.60.0.0/16\"\n  }\n  secondary_ip_range {\n    range_name    = \"services\"\n    ip_cidr_range = \"10.61.0.0/20\"\n  }\n}\n\nresource \"google_compute_subnetwork\" \"endpoint\" {\n  project       = var.host_project\n  name          = \"private-endpoints\"\n  region        = var.region\n  network       = google_compute_network.platform.id\n  ip_cidr_range = \"10.54.4.0/24\"\n}\n\nresource \"google_compute_shared_vpc_service_project\" \"platform\" {\n  host_project    = google_compute_shared_vpc_host_project.platform.project\n  service_project = data.google_project.service.project_id\n}\n\nresource \"google_project_iam_member\" \"host_agent\" {\n  project = google_compute_shared_vpc_host_project.platform.project\n  role    = \"roles/container.hostServiceAgentUser\"\n  member  = local.gke_agent\n}\n\nresource \"google_compute_subnetwork_iam_member\" \"workload_access\" {\n  for_each   = toset([local.gke_agent, local.cloud_agent])\n  project    = var.host_project\n  region     = var.region\n  subnetwork = google_compute_subnetwork.workload.name\n  role       = \"roles/compute.networkUser\"\n  member     = each.value\n}\n\nresource \"google_service_account\" \"nodes\" {\n  project      = data.google_project.service.project_id\n  account_id   = \"private-platform-nodes\"\n  display_name = \"Private platform nodes\"\n}\n\nresource \"google_project_iam_member\" \"nodes\" {\n  project = data.google_project.service.project_id\n  role    = \"roles/container.defaultNodeServiceAccount\"\n  member  = \"serviceAccount:${google_service_account.nodes.email}\"\n}\n\nresource \"google_container_cluster\" \"platform\" {\n  project                  = google_compute_shared_vpc_service_project.platform.service_project\n  name                     = \"private-platform\"\n  location                 = var.region\n  network                  = google_compute_network.platform.id\n  subnetwork               = google_compute_subnetwork.workload.id\n  networking_mode          = \"VPC_NATIVE\"\n  remove_default_node_pool = true\n  initial_node_count       = 1\n  deletion_protection      = true\n  ip_allocation_policy {\n    cluster_secondary_range_name  = google_compute_subnetwork.workload.secondary_ip_range[0].range_name\n    services_secondary_range_name = google_compute_subnetwork.workload.secondary_ip_range[1].range_name\n  }\n  private_cluster_config {\n    enable_private_nodes    = true\n    enable_private_endpoint = true\n    master_ipv4_cidr_block  = \"172.20.10.0/28\"\n  }\n  release_channel {\n    channel = \"REGULAR\"\n  }\n  workload_identity_config {\n    workload_pool = \"${data.google_project.service.project_id}.svc.id.goog\"\n  }\n  depends_on = [google_project_iam_member.host_agent, google_compute_subnetwork_iam_member.workload_access]\n}\n\nresource \"google_container_node_pool\" \"platform\" {\n  project    = data.google_project.service.project_id\n  name       = \"workload-nodes\"\n  location   = var.region\n  cluster    = google_container_cluster.platform.name\n  node_count = 1\n  node_config {\n    service_account = google_service_account.nodes.email\n    oauth_scopes    = [\"https://www.googleapis.com/auth/cloud-platform\"]\n    workload_metadata_config {\n      mode = \"GKE_METADATA\"\n    }\n  }\n  depends_on = [google_project_iam_member.nodes]\n}\n\nresource \"google_compute_address\" \"consumer\" {\n  project      = var.host_project\n  region       = var.region\n  name         = \"consumer-service\"\n  address_type = \"INTERNAL\"\n  subnetwork   = google_compute_subnetwork.endpoint.id\n}\n\nresource \"google_compute_forwarding_rule\" \"consumer\" {\n  project                 = var.host_project\n  region                  = var.region\n  name                    = \"consumer-service\"\n  network                 = google_compute_network.platform.id\n  ip_address              = google_compute_address.consumer.id\n  load_balancing_scheme   = \"\"\n  target                  = var.producer_attachment\n  allow_psc_global_access = false\n}\n\nresource \"google_dns_managed_zone\" \"services\" {\n  project     = var.host_project\n  name        = \"services-private\"\n  dns_name    = var.private_dns_domain\n  visibility  = \"private\"\n  private_visibility_config {\n    networks {\n      network_url = google_compute_network.platform.id\n    }\n  }\n}\n\nresource \"google_dns_record_set\" \"consumer\" {\n  project      = var.host_project\n  name         = \"orders.${google_dns_managed_zone.services.dns_name}\"\n  managed_zone = google_dns_managed_zone.services.name\n  type         = \"A\"\n  ttl          = 60\n  rrdatas      = [google_compute_address.consumer.address]\n  depends_on   = [google_compute_forwarding_rule.consumer]\n}\n",
+      "preservedDeclarations": [
+        "locals.0",
+        "provider.google",
+        "terraform",
+        "variable.host_project",
+        "variable.private_dns_domain",
+        "variable.producer_attachment",
+        "variable.region",
+        "variable.service_project"
+      ]
+    }
+  ],
+  "warnings": [
+    "원본 Terraform 설정을 그대로 보관합니다. 변수 기본값·문자열·주석에 비밀정보가 포함되어 있다면 가져오기 전에 제거하세요.",
+    "count/for_each는 리소스 선언 하나로 표시합니다. 로컬·원격 모듈은 내부를 실행하거나 펼치지 않습니다."
+  ],
+  "caseStudyId": "gcp-private-platform",
+  "review": {
+    "reliability": "GKE 제어 평면은 지역 구성이다. PSC 게시자의 서비스 연결 URI와 상태를 준비하고, DNS 응답과 실제 접속을 각각 확인한다.",
+    "security": "GKE 에이전트에 Host Service Agent User와 해당 서브넷 Network User를 부여한다. 사설 노드와 제어 평면, Workload Identity를 설정한다.",
+    "cost": "지역 GKE 워커, PSC 전송량과 사설 DNS 요청량을 별도로 집계한다.",
+    "operations": "프로젝트의 Compute·GKE·Cloud DNS API와 서비스 에이전트를 준비한다. 게시자 승인, IP·DNS 사용 권한, GKE 제어 평면 접근 위치를 점검한다.",
+    "performance": "Pod에서 A 레코드 확인, PSC 연결 상태, 게시 서비스 응답 지연을 순서대로 확인한다."
+  }
+}

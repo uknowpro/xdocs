@@ -3641,3 +3641,15 @@ textarea {
 }
 .xcode .chat-settings-panel::backdrop { background: #0006; }
 .analyzer fieldset[hidden] { display: none; }
+
+.diagram-views {position:relative;}
+.diagram-views > summary {display:flex;align-items:center;gap:5px;min-height:28px;}
+.diagram-view-menu {
+  position:absolute;z-index:7;inset-block-start:calc(100% + 4px);inset-inline-start:0;
+  display:grid;gap:8px;width:min(280px,calc(100vw - 36px));padding:10px;background:var(--surface);
+  border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0002;
+}
+.diagram-view-menu label {display:grid;gap:4px;}
+.diagram-view-commands {display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.diagram-view-commands button {display:flex;align-items:center;gap:4px;}
+.diagram-overview-label {font-size:11px;color:var(--muted);}

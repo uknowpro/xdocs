@@ -424,6 +424,40 @@ export function newComponent(kind, x = 80, y = 80) {
   };
 }
 const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
+function validPresentation(view) {
+    return !(
+    view !== undefined &&
+    (!plain(view) ||
+      ["locked", "folded"].some(
+        (k) =>
+          view[k] !== undefined &&
+          (!Array.isArray(view[k]) ||
+            view[k].some((v) => typeof v !== "string")),
+      ) ||
+      (view.arrangements !== undefined && (!plain(view.arrangements) ||
+        Object.keys(view.arrangements).length > 301 || Object.entries(view.arrangements).some(
+          ([id, mode]) => !/^(?:@all|n_[a-z0-9_]{1,60})$/.test(id) || mode !== "columns"))) ||
+      ["refs", "resources", "notes", "crossings"].some(
+        (k) => view[k] !== undefined && typeof view[k] !== "boolean",
+      ) ||
+      (view.annotations !== undefined &&
+        (!plain(view.annotations) ||
+          Object.values(view.annotations).some(
+            (v) => typeof v !== "string" || v.length > 160,
+          ))) ||
+      (view.annotationLinks !== undefined && (!Array.isArray(view.annotationLinks) || view.annotationLinks.length>500 || view.annotationLinks.some(l=>!plain(l) || typeof l.source!=="string" || typeof l.target!=="string" || l.source===l.target || typeof l.label!=="string" || l.label.length>100))) ||
+      (view.anchors !== undefined &&
+        (!plain(view.anchors) ||
+          Object.values(view.anchors).some(
+            (side) => !["right", "left", "top", "bottom"].includes(side),
+          ))) ||
+      (view.routes !== undefined &&
+        (!plain(view.routes) ||
+          Object.values(view.routes).some(
+            (p) => !plain(p) || !Number.isFinite(p.x) || !Number.isFinite(p.y),
+          ))))
+    );
+}
 export function validateArchitecture(m) {
   if (
     !plain(m) ||
@@ -448,37 +482,23 @@ export function validateArchitecture(m) {
         )))
   )
     throw Error("지원하지 않는 아키텍처 문서입니다.");
-  const view = m.presentation;
-  if (
-    view !== undefined &&
-    (!plain(view) ||
-      ["locked", "folded"].some(
-        (k) =>
-          view[k] !== undefined &&
-          (!Array.isArray(view[k]) ||
-            view[k].some((v) => typeof v !== "string")),
-      ) ||
-      ["refs", "resources", "notes", "crossings"].some(
-        (k) => view[k] !== undefined && typeof view[k] !== "boolean",
-      ) ||
-      (view.annotations !== undefined &&
-        (!plain(view.annotations) ||
-          Object.values(view.annotations).some(
-            (v) => typeof v !== "string" || v.length > 160,
-          ))) ||
-      (view.annotationLinks !== undefined && (!Array.isArray(view.annotationLinks) || view.annotationLinks.length>500 || view.annotationLinks.some(l=>!plain(l) || typeof l.source!=="string" || typeof l.target!=="string" || l.source===l.target || typeof l.label!=="string" || l.label.length>100))) ||
-      (view.anchors !== undefined &&
-        (!plain(view.anchors) ||
-          Object.values(view.anchors).some(
-            (side) => !["right", "left", "top", "bottom"].includes(side),
-          ))) ||
-      (view.routes !== undefined &&
-        (!plain(view.routes) ||
-          Object.values(view.routes).some(
-            (p) => !plain(p) || !Number.isFinite(p.x) || !Number.isFinite(p.y),
-          ))))
-  )
-    throw Error("도면 표시 설정을 확인하세요.");
+  if (!validPresentation(m.presentation)) throw Error("도면 표시 설정을 확인하세요.");
+  if (m.diagramViews !== undefined) {
+    if (!Array.isArray(m.diagramViews) || m.diagramViews.length > 20)
+      throw Error("저장된 도면은 20개까지 지원합니다.");
+    const ids = new Set(), names = new Set();
+    for (const view of m.diagramViews) {
+      if (!plain(view) || typeof view.id !== "string" || !/^[a-f0-9-]{36}$/.test(view.id) || ids.has(view.id) ||
+          typeof view.name !== "string" || !view.name.trim() || view.name.length > 80 || names.has(view.name) ||
+          !["case","boundary","free"].includes(view.mode) || !["fit","actual","manual"].includes(view.scale) ||
+          !Number.isFinite(view.zoom) || view.zoom < 0.01 || view.zoom > 2 ||
+          !plain(view.presentation) || !validPresentation(view.presentation) ||
+          Object.keys(view.presentation).some(key => !["arrangements","folded","routes","anchors","refs","resources","notes","crossings"].includes(key)))
+        throw Error("저장된 도면의 이름과 표시 설정을 확인하세요.");
+      ids.add(view.id);
+      names.add(view.name);
+    }
+  }
   const ids = new Set();
   for (const n of m.nodes) {
     if (

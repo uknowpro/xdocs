@@ -1,3 +1,4 @@
+import { orthogonalRoute } from "./orthogonal-route.mjs";
 import {serviceGlyph} from "./service-glyph.mjs";
 import { compatibleFields, argumentReferences } from "./resource-form.mjs";
 // Only membership fields produce nesting. General dependencies stay in the reference graph.
@@ -190,83 +191,85 @@ export function boundaryLayout(model) {
     }
     return grouped;
   }
-  function measure(n) {
-    if (folded.has(n.id)) return header + 12;
-    const kids = children.get(n.id) || [];
-    return (
-      header +
-      (kids.length
-        ? pad + kids.reduce((sum, c) => sum + measure(c) + gap, 0) + [...childGroups(n).keys()].filter(Boolean).length * 26
-        : containerKinds.has(n.kind)
-          ? 12
-          : 0)
-    );
+  const frames = [], boxes = [];
+  const layouts = model.presentation?.arrangements || {};
+  const cached = new Map();
+  function pack(items, columns) {
+    const ordered = columns ? [...items].sort((a,b) => Number(containerKinds.has(b.kind)) - Number(containerKinds.has(a.kind))
+      || a.label.localeCompare(b.label,"en") || a.id.localeCompare(b.id,"en")) : items;
+    const rows = [];
+    for (let i=0; i<ordered.length; i+=columns) rows.push(ordered.slice(i,i+columns));
+    const rowWidths = rows.map(row => row.reduce((width, item) => width + measure(item).w, (row.length - 1) * gap));
+    const rowHeights = rows.map(row => Math.max(...row.map(item => measure(item).h)));
+    return { rows, rowHeights, w:Math.max(0,...rowWidths), h:rowHeights.reduce((h,row) => h + row + gap,0) };
   }
-  const frames = [],
-    boxes = [];
+  function measure(n) {
+    const known = cached.get(n.id);
+    if (known) return known;
+    const groups = [];
+    if (!folded.has(n.id)) {
+      for (const [scope,kids] of childGroups(n)) groups.push({ scope, ...pack(kids, layouts[n.id] === "columns" ? 2 : 1) });
+    }
+    const h = groups.length
+      ? header + pad + groups.reduce((sum, group) => sum + group.h + (group.scope ? 26 : 0),0)
+      : header + (containerKinds.has(n.kind) ? 12 : 0);
+    const w = Math.max(142, ...groups.map(group => group.w + (group.scope ? 2*(pad+5) : 2*pad)));
+    const extent = {w,h,groups};
+    cached.set(n.id,extent);
+    return extent;
+  }
+  function placeRows(group, x, y, width, provider, depth) {
+    group.rows.forEach((row,index) => {
+      let left = x;
+      const minimum = row.reduce((sum,n) => sum + measure(n).w,0) + (row.length-1)*gap;
+      const extra = (width-minimum)/row.length;
+      for(const n of row) {
+        const w = measure(n).w + extra;
+        place(n,left,y,w,provider,depth);
+        left += w + gap;
+      }
+      y += group.rowHeights[index] + gap;
+    });
+  }
   function place(n, x, y, w, provider, depth) {
-    const height = measure(n);
+    const extent = measure(n);
     representatives.set(n.id, n.id);
     const hidden = folded.has(n.id)
       ? (children.get(n.id) || []).reduce((sum, c) => sum + hide(c, n.id), 0)
       : 0;
     boxes.push({
-      hidden,
-      id: n.id,
-      label: n.label,
-      kind: n.kind,
-      x,
-      y,
-      w,
-      h: height,
-      provider,
-      depth,
-      container: containerKinds.has(n.kind),
-      cidr: n.props.cidr || "",
-      parent: parents.get(n.id),
+      hidden, id:n.id, label:n.label, kind:n.kind, x, y, w, h:extent.h, provider, depth,
+      container:containerKinds.has(n.kind), cidr:n.props.cidr || "", parent:parents.get(n.id),
     });
-    if (folded.has(n.id)) return;
     let top = y + header;
-    for (const [scope,kids] of childGroups(n)) {
-      if(scope){
-        sections.push({scope,x:x+pad,y:top,w:w-2*pad,h:23+kids.reduce((sum,c)=>sum+measure(c)+gap,0)});
+    for (const group of extent.groups) {
+      const inset = group.scope ? pad+5 : pad;
+      if (group.scope) {
+        sections.push({scope:group.scope,x:x+pad,y:top,w:w-2*pad,h:23+group.h});
         top+=26;
       }
-      for(const child of kids) {
-        const inset=scope?pad+5:pad;
-        place(child,x+inset,top,w-2*inset,provider,depth+1);
-        top+=measure(child)+gap;
-      }
+      placeRows(group,x+inset,top,w-2*inset,provider,depth+1);
+      top+=group.h;
     }
   }
-  let index = 0,
-    top = 10,
-    rowHeight = 0;
+  let index = 0, left = 10, top = 10, rowHeight = 0, width = 310;
   for (const [provider, roots] of groups) {
     if (index > 0 && index % 2 === 0) {
       top += rowHeight + 14;
       rowHeight = 0;
+      left = 10;
     }
-    const x = 10 + (index % 2) * 304,
-      w = 290,
-      h = header + pad + roots.reduce((sum, n) => sum + measure(n) + gap, 0);
-    frames.push({ provider, x, y: top, w, h });
-    let y = top + header;
-    for (const n of roots) {
-      place(n, x + pad, y, w - 2 * pad, provider, 0);
-      y += measure(n) + gap;
-    }
+    const group = pack(roots, layouts["@all"] === "columns" ? 2 : 1);
+    const w = Math.max(290,group.w + 2*pad);
+    const h = header + pad + group.h;
+    frames.push({ provider, x:left, y:top, w, h });
+    placeRows(group,left+pad,top+header,w-2*pad,provider,0);
+    width = Math.max(width,left+w+10);
+    left += w+14;
     rowHeight = Math.max(rowHeight, h);
     index++;
   }
-  return {
-    frames, sections,
-    representatives,
-    parents,
-    boxes,
-    width: groups.size > 1 ? 614 : 310,
-    height: top + rowHeight + 10,
-  };
+  return { frames, sections, representatives, parents, boxes, width, height:top+rowHeight+10 };
 }
 /** @param {any} model @param {string} selected @param {Array<{source:string,target:string,field:string}>} references */
 function anchor(box, side) {
@@ -493,7 +496,7 @@ export function boundarySVG(
         representatives.get(e.source) === selected ||
         representatives.get(e.target) === selected,
     )
-    .map((e, i) => {
+    .map(e => {
       const a = byId.get(representatives.get(e.source)),
         b = byId.get(representatives.get(e.target));
       if (!a || !b || a.id === b.id) return "";
@@ -506,11 +509,12 @@ export function boundarySVG(
         b,
         model.presentation?.anchors?.[key + ":target"],
       );
-      const lane = Math.max(x1, x2) + 5 + (i % 4) * 2;
       const point = model.presentation?.routes?.[key];
       const moved = Number.isFinite(point?.x) && Number.isFinite(point?.y);
-      const hx = moved ? point.x : lane,
-        hy = moved ? point.y : (y1 + y2) / 2;
+      const obstacles = boxes.filter(box => box.id !== a.id && box.id !== b.id)
+        .map(box => ({ x:box.x + 8, y:box.y + 6, w:box.w - 16, h:box.container ? 31 : box.h - 12 }));
+      const automatic = moved ? [] : orthogonalRoute([x1,y1],[x2,y2],obstacles,{width,height});
+      const [hx,hy] = moved ? [point.x,point.y] : automatic[Math.floor(automatic.length/2)] || [x1,y1];
       const source = model.nodes.find((n) => n.id === e.source),
         target = model.nodes.find((n) => n.id === e.target);
       const field = placementFields[source?.kind]?.[0];
@@ -522,27 +526,7 @@ export function boundarySVG(
         (source.imported
           ? source.placementSource && source.scopeAddress === target?.address
           : source.props[field] === e.target);
-      const points = moved
-        ? [
-            [x1, y1],
-            [hx, y1],
-            [hx, hy],
-            [x2, hy],
-            [x2, y2],
-          ]
-        : y1 === y2
-          ? [
-              [x1, y1],
-              [x1, y1 - 10],
-              [x2, y2 - 10],
-              [x2, y2],
-            ]
-          : [
-              [x1, y1],
-              [lane, y1],
-              [lane, y2],
-              [x2, y2],
-            ];
+      const points = moved ? [[x1,y1],[hx,y1],[hx,hy],[x2,hy],[x2,y2]] : automatic;
       const route = connectorPath(
         points,
         segments,
