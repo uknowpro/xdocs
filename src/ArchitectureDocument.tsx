@@ -1,6 +1,9 @@
 import {serviceGlyph} from "../shared/service-glyph.mjs";
 import schemaChanges from "../shared/schema-changes.mjs";
-import {declarationLines} from "../shared/declaration-lines.mjs";
+import {declarationLines, nativeDeclarationLines} from "../shared/declaration-lines.mjs";
+import OfflineSchemaPack from "./OfflineSchemaPack";
+import { getPack, type SchemaPack } from "./schema-pack-storage";
+import { packedResource, loadSchemaPack } from "../shared/schema-pack.mjs";
 import ResourceFields from "./ResourceFields";
 import { compatibleFields, referenceTargets, resourceSchema, fieldProblems } from "../shared/resource-form.mjs";
 import {networkCases} from "../shared/network-case-layouts.mjs";
@@ -58,6 +61,7 @@ import {
 } from "lucide-react";
 import {
   allComponents as COMPONENTS,
+  componentProvider, componentTransforms,
   catalogSettings, catalogVersions,
   terraformAddress,
   COMPONENTS as builtInComponents,
@@ -131,6 +135,7 @@ export type ArchitectureNode = {
     expression: string;
     target?: string;
     targetFile?: string;
+    steps?: {address:string;file:string;expression:string}[];
   };
   interfaceEvidence?: string[];
   placementUnknown?: boolean;
@@ -165,6 +170,7 @@ export type ArchitectureModel = {
   nodes: ArchitectureNode[];
   sources: { name: string; content: string; preservedDeclarations?:string[]; declarationLines?:Record<string,number> }[];
   warnings: string[];
+  localModules?: {address:string;files:string[];indexed:boolean;callFile?:string}[];
   caseStudyId?: string;
   drawing?: Drawing;
   presentation?: ArchitecturePresentation;
@@ -467,11 +473,13 @@ export function ArchitectureStart({
 }
 export default function ArchitectureDocument({
   model,
+  workspaceScope,
   focusTemplate,focusResource,
   notes,saveFragment,saveReview,
   onChange,
   readonly = false,
 }: {
+  workspaceScope:string;
   focusTemplate?: string;
   focusResource?:string;
   saveReview:(text:string)=>Promise<void>;
@@ -534,20 +542,36 @@ export default function ArchitectureDocument({
     redo = useRef<ArchitectureModel[]>([]),
     [, rerender] = useState(0),
     viewport = useRef<HTMLDivElement>(null);
+  const [offlinePack,setOfflinePack] = useState<SchemaPack>();
+  const [packDigest,setPackDigest] = useState<string>();
+  useEffect(()=>{
+    let cancelled=false;
+    void getPack(workspaceScope).then(record=>{
+      if (!cancelled && record) { setOfflinePack(loadSchemaPack(record.data)); setPackDigest(record.digest); }
+    }).catch(()=>{});
+    return ()=>{cancelled=true;};
+  },[workspaceScope]);
+  const packedSchema = (kind:string) => {
+    const provider=componentProvider(kind);
+    const version=provider && model.settings["provider_"+provider];
+    return provider && version ? packedResource(offlinePack,kind.startsWith("arm_") ? "azapi_resource" : kind,provider,version) : undefined;
+  };
   const node = model.nodes.find((n) => n.id === selected),
     edges = architectureEdges(model),
     issues = useMemo(()=>[...architectureIssues(model),...model.nodes.flatMap(n=>{
       if(n.imported || !COMPONENTS[n.kind]?.generic) return [];
-      const schema=resourceSchema(n.kind);
-      try{return schema?fieldProblems(schema.fields,JSON.parse(n.props.arguments)).map((message:string)=>({id:n.id,message})):[];}catch{return [];}
-    })],[model]);
+      const offline=packedSchema(n.kind);
+      const schema=offline || resourceSchema(n.kind);
+      try{return schema?fieldProblems(schema.fields,JSON.parse(n.props.arguments),"",offline ? (index:number)=>offline.shapes[index] : undefined).map((message:string)=>({id:n.id,message})):[];}catch{return [];}
+    })],[model,offlinePack]);
   const migration = node && (schemaChanges.changes as Record<string,{from:string;added:string[];removed:string[];changed:string[]}>)[node.kind.startsWith("arm_")?"azapi_resource":node.kind];
   const selectedId = only ? node?.id : undefined;
+  const [nativePreview,setNativePreview] = useState(false);
   const result = useMemo(() => {
     try {
       return generateArchitecture(
         model,
-        tab === "code" ? format : "terraform",
+        tab === "code" ? format : nativePreview && !model.sources.length ? "terraform-hcl" : "terraform",
         tab === "code" && selectedId ? [selectedId] : [],
       );
     } catch (error) {
@@ -557,19 +581,26 @@ export default function ArchitectureDocument({
         warnings: [],
       };
     }
-  }, [model, tab, format, selectedId]);
+  }, [model, tab, format, selectedId,nativePreview]);
   const terraformFiles = Object.keys(result.files).filter((name) =>
     /\.tf(?:\.json)?$/.test(name),
   );
   const [planRows,setPlanRows]=useState<PlanRows>([]);
+  const [planDisplay,setPlanDisplay]=useState<"instances"|"declarations">("instances");
   const planLabels=useMemo(()=>{
-    const labels:Record<string,string>={};
+    const groups=new Map<string,{count:number;actions:Set<string>}>();
     for(const row of planRows){
       const id=planNode(row.address,model.nodes) || planModuleTarget(row,model)?.id;
-      if(id && !labels[id]?.split(" · ").includes(row.action)) labels[id]=labels[id] ? labels[id]+" · "+row.action : row.action;
+      if (!id) continue;
+      const group=groups.get(id) || {count:0,actions:new Set<string>()};
+      group.actions.add(row.action);
+      group.count++;
+      groups.set(id,group);
     }
-    return labels;
-  },[planRows,model.nodes]);
+    return Object.fromEntries([...groups].map(([id,group])=>[
+      id,[...group.actions].join(" · ") + (planDisplay==="instances" && group.count>1 ? " · 인스턴스 "+group.count : ""),
+    ]));
+  },[planRows,model,planDisplay]);
   const [moduleFocus,setModuleFocus] = useState<{file:string;address:string}|null>(null);
   const [liveFile, setLiveFile] = useState("");
   const livePath = terraformFiles.includes(liveFile)
@@ -636,11 +667,18 @@ export default function ArchitectureDocument({
       ),
     [model.nodes, livePath],
   );
+  const generatedLines = useMemo(()=>nativePreview && !model.sources.length && livePath?.endsWith(".tf")
+    ? nativeDeclarationLines(result.files[livePath] || "") : new Map<string,number>(),[result.files,livePath,model.sources.length,nativePreview]);
   const declarations: { id: string; address: string; block: unknown }[] =
     useMemo(
       () =>
         livePath?.endsWith(".tf.json")
           ? terraformDeclarations(result.files[livePath], scopedNodes)
+          : generatedLines.size ? scopedNodes.flatMap(n=>{
+              const address=terraformAddress(n), start=generatedLines.get(address);
+              return start ? [{id:n.id,address,block:result.files[livePath].split("\n").slice(start-1).join("\n").match(/^[^]*?^\}[ \t]*$/m)?.[0]
+                || result.files[livePath].split("\n")[start-1]}] : [];
+            })
           : scopedNodes
               .filter((n) => n.sourceFile && n.address)
               .map((n) => ({
@@ -656,22 +694,22 @@ export default function ArchitectureDocument({
                       : result.files[livePath]?.split("\n")[n.sourceLine - 1])
                   : n.sourceFile,
               })),
-      [result.files, livePath, scopedNodes, model.caseStudyId],
+      [result.files, livePath, scopedNodes, model.caseStudyId,generatedLines],
     );
   const lineNodes = useMemo(()=>declarationLines(result.files[livePath]||"",livePath,scopedNodes),[result.files,livePath,scopedNodes]);
   const codeLines=useMemo(()=>{
     const lines=(result.files[livePath]||"").split("\n");
-    const parts:(string|{number:number;id:string;line:string})[]=[];
+    const parts:({start:number;text:string}|{number:number;id:string;line:string})[]=[];
     let start=0;
     for(const [number,id] of [...lineNodes].sort((a,b)=>a[0]-b[0])){
       const i=number-1;
       if(i<start||i>=lines.length)continue;
-      if(start<i)parts.push(lines.slice(start,i).join("\n")+"\n");
+      if(start<i)parts.push({start:start+1,text:lines.slice(start,i).join("\n")+"\n"});
       parts.push({number,id,line:lines[i]});
-      if(i+1<lines.length)parts.push("\n");
+      if(i+1<lines.length)parts.push({start:i+1,text:"\n"});
       start=i+1;
     }
-    parts.push(lines.slice(start).join("\n"));
+    parts.push({start:start+1,text:lines.slice(start).join("\n")});
     return parts;
   },[result.files,livePath,lineNodes]);
   const parameters = useMemo(() => {
@@ -700,7 +738,8 @@ export default function ArchitectureDocument({
       return Object.hasOwn(result.files, path) ? path : undefined;
     }
     return Object.keys(result.files).find((path) =>
-      path.endsWith(".tf.json") && terraformDeclarations(result.files[path], [node]).length > 0,
+      path.endsWith(".tf.json") ? terraformDeclarations(result.files[path], [node]).length > 0
+        : path.endsWith(".tf") && nativeDeclarationLines(result.files[path]).has(terraformAddress(node)),
     );
   }, [node, result.files, tab]);
 
@@ -1657,6 +1696,15 @@ export default function ArchitectureDocument({
                     <Trash2 size={15} />
                   </button>
                 </header>
+                {node && <details className="component-transforms">
+                  <summary>코드 추출 지원</summary>
+                  {(() => { const coverage=componentTransforms(node); return <dl>
+                    <dt>Terraform</dt><dd>{({original:"원본 파일 보존",schema:"공급자 스키마로 생성",native:"전용 코드로 생성","":"도면 전용"})[coverage.terraform]}</dd>
+                    <dt>CloudFormation</dt><dd>{coverage.cloudformation?"내보내기 가능":"전용 매핑 없음"}</dd>
+                    <dt>Manifest · Helm</dt><dd>{coverage.manifest && coverage.helm?"내보내기 가능":"대상 리소스 아님"}</dd>
+                  </dl>; })()}
+                </details>}
+
                 <label>
                   표시 이름
                   <input
@@ -1681,7 +1729,7 @@ export default function ArchitectureDocument({
                   </p>
                 )}
                 {!node.imported && COMPONENTS[node.kind]?.generic && <>
-                  <ResourceFields key={node.id} kind={node.kind} raw={node.props.arguments} disabled={!!readonly || !!model.presentation?.locked?.includes(node.id)} change={argumentsJson=>updateNode({props:{...node.props,arguments:argumentsJson}})}/>
+                  <ResourceFields key={node.id} kind={node.kind} packed={packedSchema(node.kind)} raw={node.props.arguments} disabled={!!readonly || !!model.presentation?.locked?.includes(node.id)} change={argumentsJson=>updateNode({props:{...node.props,arguments:argumentsJson}})}/>
                   {node.schemaFingerprint!==resourceSchema(node.kind)?.fingerprint && <details><summary>공급자 스키마 검토</summary><p>{node.schemaFingerprint?"저장 이후 스키마가 변경되었습니다.":"이전 도면에 스키마 기록이 없습니다."} 속성 폼에서 현재 값을 확인하세요.</p>
                     {migration && node.schemaFingerprint===migration.from && <p>{[["추가",migration.added],["삭제",migration.removed],["변경",migration.changed]].map(([label,fields])=>Array.isArray(fields) && fields.length?String(label)+" · "+fields.join(", "):"").filter(Boolean).join(" / ")}</p>}
                     <button disabled={readonly || model.presentation?.locked?.includes(node.id)} onClick={()=>updateNode({schemaFingerprint:resourceSchema(node.kind)?.fingerprint})}>현재 스키마 확인 기록</button></details>}
@@ -1845,6 +1893,10 @@ export default function ArchitectureDocument({
                               }
                             </pre>
                           </details>
+                          {node.moduleTrace.steps?.map(step=><div key={step.address}>
+                            <button type="button" onClick={()=>{ setLiveFile("terraform/" + step.file); if(viewer.current)viewer.current.open=true; }}>{step.address}</button>
+                            <code>value = {step.expression}</code>
+                          </div>)}
                           {node.moduleTrace.targetFile ? (
                             <details>
                               <summary>{node.moduleTrace.target}</summary>
@@ -1986,7 +2038,9 @@ export default function ArchitectureDocument({
               </p>
             </details>
           </aside>
-          <PlanReview readonly={readonly} saveReview={saveReview} selected={selected} model={model} rows={planRows} setRows={setPlanRows} onNode={openDetail} onSource={(id,file,address) => {
+          <OfflineSchemaPack scope={workspaceScope} pack={offlinePack} digest={packDigest} readonly={readonly}
+            onPack={(pack,digest)=>{setOfflinePack(pack);setPackDigest(digest);}}/>
+          <PlanReview readonly={readonly} saveReview={saveReview} selected={selected} model={model} rows={planRows} setRows={setPlanRows} display={planDisplay} onDisplay={setPlanDisplay} onNode={openDetail} onSource={(id,file,address) => {
             setModuleFocus({file,address});
             openDetail(id); setLiveFile("terraform/"+file); setCompareFile(false);
             if(viewer.current) viewer.current.open=true;
@@ -2047,6 +2101,15 @@ export default function ArchitectureDocument({
                   catch {setStatus("클립보드에 접근할 수 없습니다.");}
                 }}><Copy size={14}/></button>
               </div>}
+              {!!model.localModules?.length && <details className="local-module-tree">
+                <summary>로컬 모듈 ({model.localModules.length})</summary>
+                {model.localModules.map(call=><details key={call.address}>
+                  <summary>{call.address}{call.indexed ? " · 다중 인스턴스 선언" : ""}</summary>
+                  {call.files.map(source=><button key={source} type="button" onClick={()=> {
+                    setModuleFocus(null); setLiveFile("terraform/" + source); setCompareFile(false);
+                  }}>{source}</button>)}
+                </details>)}
+              </details>}
               {moduleFocus && livePath === "terraform/"+moduleFocus.file && <div>
                 <strong>{moduleFocus.address}</strong>
                 <pre aria-label="모듈 리소스 선언">{moduleDeclarationPreview(model.sources.find(s=>s.name===moduleFocus.file),moduleFocus.address)}</pre>
@@ -2097,6 +2160,7 @@ export default function ArchitectureDocument({
                 </details>
               )}
               <div className="live-file-actions">
+                {!model.sources.length && <button type="button" aria-pressed={nativePreview} onClick={()=>{setNativePreview(!nativePreview);setCompareFile(false);}}>HCL 보기</button>}
                 <button type="button" aria-pressed={codeOnly} onClick={()=>setCodeOnly(!codeOnly)}>{codeOnly ? "속성 함께 보기" : "코드 크게 보기"}</button>
                 <button type="button" onClick={async () => {
                   try { await navigator.clipboard.writeText(result.files[livePath]); setStatus("현재 파일을 복사했습니다."); }
@@ -2115,8 +2179,24 @@ export default function ArchitectureDocument({
                       <span key={i} className={part.added ? "live-added" : "live-removed"}>{part.value.replace(/^./gm, line => (part.added ? "+ " : "− ") + line)}</span>)}</pre>
                     : <p>페이지를 열었을 때와 같습니다.</p>}
               </div> : <pre aria-label="Terraform 코드">
-                <code>{site && focused && sites.some(s => s.file === site.file && s.line === site.line) && livePath === "terraform/" + site.file ? result.files[livePath].split("\n").map((line,i,lines) => <span key={i}>{i+1 === site.line ? <mark title={site.property}>{line}</mark> : line}{i < lines.length-1 ? "\n" : ""}</span>) : codeLines.map(part=>typeof part==="string"?part:<button type="button" key={part.number} className="declaration-line" data-declaration={part.id} aria-current={part.id===selected ? "location" : undefined}
-                   title="캔버스에서 선언 선택" onClick={()=>{openDetail(part.id,model,true);focusNode(part.id);}}>{part.line}</button>)}</code>
+                <code>{codeLines.map((part,index)=>{
+                  const anchored = site && focused && sites.some(location=>location.file===site.file && location.line===site.line) && livePath === "terraform/" + site.file;
+                  if ("text" in part) {
+                    if (!anchored || part.text==="\n") return part.text;
+                    const lines = part.text.split("\n");
+                    const offset = site.line-part.start;
+                    if (offset<0 || offset>=lines.length || !lines[offset]) return part.text;
+                    return <Fragment key={index}>{lines.slice(0,offset).join("\n")}{offset>0 && "\n"}<mark title={site.property}>{lines[offset]}</mark>{offset<lines.length-1 && "\n"}{lines.slice(offset+1).join("\n")}</Fragment>;
+                  }
+                  return <button type="button" key={index} className="declaration-line" data-declaration={part.id} aria-current={part.id===selected ? "location" : undefined}
+                    title="캔버스에서 선언 선택" onClick={()=>{ openDetail(part.id,model,true); focusNode(part.id,false); }}
+                    onKeyDown={event=>{
+                      if (!["ArrowUp","ArrowDown"].includes(event.key)) return;
+                      const targets = [...(viewer.current?.querySelectorAll<HTMLElement>("[data-declaration]") || [])];
+                      const next = targets[targets.indexOf(event.currentTarget)+(event.key==="ArrowUp" ? -1 : 1)];
+                      if (next) { event.preventDefault(); next.focus(); }
+                    }}>{anchored && site.line === part.number ? <mark title={site.property}>{part.line}</mark> : part.line}</button>;
+                })}</code>
               </pre>}
             </>
           )}
@@ -2142,7 +2222,8 @@ export default function ArchitectureDocument({
             >
               {[
                 ["all", "전체 묶음"],
-                ["terraform", "Terraform (.tf.json / 원본 .tf)"],
+                ["terraform", "Terraform (.tf.json / 원본)"],
+                ["terraform-hcl", "Terraform HCL (.tf)"],
                 ["cloudformation", "AWS CloudFormation"],
                 ["manifest", "Kubernetes manifest"],
                 ["helm", "Helm chart"],

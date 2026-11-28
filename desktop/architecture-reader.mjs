@@ -363,7 +363,7 @@ async function parseBase(files) {
     ...new Set([
       ...model.warnings,
       "원본 Terraform 설정을 그대로 보관합니다. 변수 기본값·문자열·주석에 비밀정보가 포함되어 있다면 가져오기 전에 제거하세요.",
-      "count/for_each는 리소스 선언 하나로 표시합니다. 로컬·원격 모듈은 내부를 실행하거나 펼치지 않습니다.",
+      "count/for_each의 구성은 선언으로 표시합니다. 선택 폴더 안의 로컬 모듈은 원본을 찾아볼 수 있으며 모듈과 표현식을 실행하지 않습니다.",
     ]),
   ];
   return validateArchitecture(model);

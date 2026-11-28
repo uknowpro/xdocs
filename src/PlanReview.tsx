@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import PlanComparison from "./PlanComparison";
 import { architectureEdges } from "../shared/architecture.mjs";
 import {
   reviewPlan,
@@ -15,6 +16,8 @@ export type PlanRows = {
   index: string;
   reason: string;
   wholeReplacement: boolean;
+  hiddenAll?:boolean;
+  sensitiveKeys?:string[];
   fields: {
     key: string;
     before: string;
@@ -27,6 +30,8 @@ export default function PlanReview({
   selected,
   rows,
   setRows,
+  display,
+  onDisplay,
   onNode,
   onSource,
   saveReview,
@@ -38,6 +43,8 @@ export default function PlanReview({
   model: ArchitectureModel;
   rows: PlanRows;
   setRows: (r: PlanRows) => void;
+  display:"instances"|"declarations";
+  onDisplay:(value:"instances"|"declarations")=>void;
   onNode: (id: string) => void;
   onSource: (id: string, file: string, address: string) => void;
 }) {
@@ -56,6 +63,19 @@ export default function PlanReview({
         (!actionFilter || row.action === actionFilter) &&
         row.address.toLowerCase().includes(search.trim().toLowerCase()),
     );
+  const groups = useMemo(()=>{
+    const byDeclaration = new Map<string, typeof visible>();
+    for (const item of visible) {
+      const address = item.row.module.replace(/\[(?:\d+|"(?:\\.|[^"\\])*")\]/g,"");
+      const name = address ? address + "." + item.row.declaration : item.row.declaration;
+      const entries = byDeclaration.get(name) || [];
+      entries.push(item);
+      byDeclaration.set(name,entries);
+    }
+    return [...byDeclaration];
+  },[visible]);
+  const [limit,setLimit] = useState(40);
+  useEffect(()=>setLimit(40),[moduleFilter,actionFilter,search,display]);
   const summary = [
     "생성",
     "수정",
@@ -69,6 +89,7 @@ export default function PlanReview({
     setSearch("");
     setModuleFilter("*");
     setActionFilter("");
+    setLimit(40);
   }
   async function save() {
     if (saving || readonly || !checked.size) return;
@@ -199,6 +220,13 @@ export default function PlanReview({
       )}
       {rows.length > 0 && (
         <>
+          <div className="segmented" role="group" aria-label="plan 표시 단위">
+            <button type="button" className={display==="declarations"?"selected":""} aria-pressed={display==="declarations"}
+              onClick={()=>onDisplay("declarations")}>선언별</button>
+            <button type="button" className={display==="instances"?"selected":""} aria-pressed={display==="instances"}
+              onClick={()=>onDisplay("instances")}>인스턴스별</button>
+          </div>
+          <PlanComparison key={generation.current} before={rows}/>
           <p aria-label="작업 건수">
             {summary
               .map(
@@ -244,7 +272,22 @@ export default function PlanReview({
           {!visible.length && <p>일치하는 인스턴스가 없습니다.</p>}
         </>
       )}
-      {visible.map(({ row, index }) => {
+      {display==="declarations" && groups.slice(0,limit).map(([address,entries])=>{
+        const first=entries[0].row;
+        const id=planNode(first.address,model.nodes);
+        const call=planModuleTarget(first,model);
+        const counts=[...new Set(entries.map(entry=>entry.row.action))].map(action=>
+          action + " " + entries.filter(entry=>entry.row.action===action).length).join(" · ");
+        return <details key={address}>
+          <summary>{address} · 인스턴스 {entries.length}개</summary>
+          <p>{counts}</p>
+          {(id || call) && <button type="button" onClick={()=>onNode((id || call?.id)!)}>도면에서 선언 보기</button>}
+          {call?.file && <button type="button" onClick={()=>onSource(call.id,call.file!,first.declaration)}>원본 모듈 선언 열기</button>}
+          <ul>{entries.slice(0,10).map(entry=><li key={entry.row.address}>{entry.row.action} · {entry.row.address}</li>)}</ul>
+          <button type="button" onClick={()=>{setSearch(first.declaration);onDisplay("instances");}}>인스턴스 상세 보기</button>
+        </details>;
+      })}
+      {display==="instances" && visible.slice(0,limit).map(({ row, index }) => {
         const id = planNode(row.address, model.nodes);
         const call = planModuleTarget(row, model);
         return (
@@ -307,6 +350,8 @@ export default function PlanReview({
           </details>
         );
       })}
+      {(display==="declarations" ? groups.length : visible.length)>limit &&
+        <button onClick={()=>setLimit(limit+40)}>plan 항목 더 보기 ({limit}/{display==="declarations" ? groups.length : visible.length})</button>}
       {rows.length > 0 && !readonly && (
         <fieldset disabled={saving}>
           <label>

@@ -71,6 +71,9 @@ export function reviewPlan(plan) {
       : [];
     const pathsFor = (key) => replaced.filter((path) => path[0] === key);
     const fields = [];
+    const masks = [change.before_sensitive, change.after_sensitive];
+    const hiddenAll = masks.includes(true);
+    const sensitiveKeys = new Set(masks.flatMap(mask => object(mask) ? Object.keys(mask).filter(key=>marked(mask[key])) : []));
     const keys = new Set(
       [change.before, change.after, change.after_unknown].flatMap((v) =>
         object(v) ? Object.keys(v) : [],
@@ -79,9 +82,7 @@ export function reviewPlan(plan) {
     for (const path of replaced)
       if (typeof path[0] === "string") keys.add(path[0]);
     for (const key of keys) {
-      const hidden = [change.before_sensitive, change.after_sensitive].some(
-        (mask) => mask === true || marked(mask?.[key]),
-      );
+      const hidden = hiddenAll || sensitiveKeys.has(key);
       const unknown =
         change.after_unknown === true || marked(change.after_unknown?.[key]);
       const before = change.before?.[key],
@@ -109,6 +110,8 @@ export function reviewPlan(plan) {
       reason: typeof item.action_reason === "string" ? item.action_reason : "",
       wholeReplacement: replaced.some((path) => path.length === 0),
       action: actions.get(change.actions.join(",")) || "기타",
+      hiddenAll,
+      sensitiveKeys:[...sensitiveKeys],
       fields,
     };
   });
@@ -128,15 +131,40 @@ export function planModuleTarget(row, model) {
     (n) => n.kind === "module" && n.address === firstCall,
   );
   if (!call) return;
-  const direct = row.module.replace(indexSuffix, "") === firstCall;
-  const source =
-    direct &&
-    call.moduleDirectory &&
-    model.sources.find(
-      (f) =>
-        f.name.includes("/") &&
-        f.name.slice(0, f.name.lastIndexOf("/")) === call.moduleDirectory &&
-        f.preservedDeclarations?.includes(row.declaration),
-    );
-  return { id: call.id, address: call.address, file: source?.name };
+  const normalize = row.module.replace(/\[(?:\d+|"(?:\\.|[^"\\])*")\]/g,"");
+  const nested = model.localModules?.find(module => module.address === normalize);
+  const sources = nested
+    ? model.sources.filter(file=>nested.files.includes(file.name))
+    : normalize === firstCall && call.moduleDirectory
+      ? model.sources.filter(file => file.name.slice(0,file.name.lastIndexOf("/")) === call.moduleDirectory && file.name.includes("/"))
+      : [];
+  const source = sources.find(file=>file.preservedDeclarations?.includes(row.declaration));
+  return { id:call.id, address:normalize, file:source?.name };
+}
+
+export function comparePlanReviews(before, after) {
+  const left = new Map(before.map(row=>[row.address,row]));
+  const right = new Map(after.map(row=>[row.address,row]));
+  const differences=[];
+  for (const address of new Set([...left.keys(),...right.keys()])) {
+    const a=left.get(address), b=right.get(address);
+    const mask=new Set([...(a?.sensitiveKeys || []),...(b?.sensitiveKeys || [])]);
+    const prior=new Map((a?.fields || []).map(field=>[field.key,field]));
+    const next=new Map((b?.fields || []).map(field=>[field.key,field]));
+    const fields=[];
+    for (const key of new Set([...prior.keys(),...next.keys()])) {
+      const old=prior.get(key), updated=next.get(key);
+      const hidden=a?.hiddenAll || b?.hiddenAll || mask.has(key);
+      const visible = field => field && ({
+        before:hidden ? "민감 값" : field.before,
+        after:hidden ? "민감 값" : field.after,
+        replacementPaths:hidden ? (field.replacementPaths.length ? [key] : []) : field.replacementPaths,
+      });
+      const from=visible(old), to=visible(updated);
+      if (JSON.stringify(from)!==JSON.stringify(to)) fields.push({key,from,to});
+    }
+    if (a?.action!==b?.action || fields.length || a?.wholeReplacement!==b?.wholeReplacement)
+      differences.push({address,before:a?.action || "",after:b?.action || "",fields});
+  }
+  return differences;
 }

@@ -1,3 +1,4 @@
+import { nativeTerraform } from "./terraform-hcl.mjs";
 import schemaChanges from "./schema-changes.mjs";
 import { resourceSchema, argumentReferences } from "./resource-form.mjs";
 import inventory from "./cloud-inventory.mjs";
@@ -308,6 +309,25 @@ for (const service of azureServices) diagramService("Azure", service.toLowerCase
 for (const [name, title] of Object.entries(inventory.googleApis)) diagramService("GCP", name, title);
 for (const group of ["AWS", "Azure", "GCP"]) diagramService(group, "_custom", "사용자 정의 서비스");
 
+const cloudFormationKinds = new Set(["aws_route_table","aws_vpc","aws_subnet","aws_instance","aws_s3_bucket"]);
+export function componentTransforms(node) {
+  if (node.imported) return { terraform:"original", cloudformation:false, manifest:false, helm:false };
+  const component = allComponents[node.kind];
+  const kubernetes = node.kind.startsWith("k8s_");
+  return {
+    terraform:kubernetes || !component || component.diagramOnly || component.documentationOnly ? "" : component.generic ? "schema" : "native",
+    cloudformation:cloudFormationKinds.has(node.kind),
+    manifest:kubernetes,
+    helm:kubernetes,
+  };
+}
+export function componentProvider(kind) {
+  const component = allComponents[kind];
+  if (component?.extension) return component.extension;
+  if (kind.startsWith("arm_")) return "azapi";
+  return {AWS:"aws",Azure:"azurerm",GCP:"google","Azure AVM":"azapi"}[component?.group];
+}
+
 export function terraformAddress(node) {
   if (node.address) return node.address;
   const type = node.kind.startsWith("avm_") ? "module" : allComponents[node.kind]?.terraformType || node.kind;
@@ -532,6 +552,8 @@ export function validateArchitecture(m) {
             ["address", "file", "expression"].some(
               (k) => typeof n.moduleTrace[k] !== "string",
             ) ||
+            (n.moduleTrace.steps !== undefined && (!Array.isArray(n.moduleTrace.steps) || n.moduleTrace.steps.length > 20 ||
+              n.moduleTrace.steps.some(step=>!plain(step) || ["address","file","expression"].some(key=>typeof step[key] !== "string")))) ||
             ["target", "targetFile"].some(
               (k) =>
                 n.moduleTrace[k] !== undefined &&
@@ -585,6 +607,19 @@ export function validateArchitecture(m) {
     )
       throw Error("Terraform 원본 파일 이름을 확인해 주세요.");
     paths.add(f.name.toLowerCase());
+  }
+  if (m.localModules !== undefined) {
+    const calls = new Set();
+    if (!Array.isArray(m.localModules) || m.localModules.length > 500) throw Error("로컬 모듈 목록을 확인하세요.");
+    for (const call of m.localModules) {
+      if (!plain(call) || typeof call.address !== "string" || !/^module\.[\w-]+(?:\.module\.[\w-]+)*$/.test(call.address) ||
+          calls.has(call.address) || typeof call.indexed !== "boolean" ||
+          !Array.isArray(call.files) || call.files.length > m.sources.length ||
+          call.files.some(file=>typeof file !== "string" || !paths.has(file.toLowerCase())) ||
+          (call.callFile !== undefined && (typeof call.callFile !== "string" || !paths.has(call.callFile.toLowerCase()))))
+        throw Error("로컬 모듈 호출과 원본 경로를 확인하세요.");
+      calls.add(call.address);
+    }
   }
   if (new TextEncoder().encode(JSON.stringify(m)).length > 4_000_000)
     throw Error("아키텍처 노트는 4 MB 이하만 지원합니다.");
@@ -936,6 +971,8 @@ export function fragmentIssues(existing, incoming) {
 /** @returns {{files: Record<string,string>, errors: string[], warnings: string[]}} */
 export function generateArchitecture(m, format = "all", ids = []) {
   validateArchitecture(m);
+  const hcl = format === "terraform-hcl";
+  if (hcl) format = "terraform";
   if (
     !["all", "terraform", "cloudformation", "manifest", "helm"].includes(format)
   )
@@ -1331,7 +1368,7 @@ export function generateArchitecture(m, format = "all", ids = []) {
       const pin=m.settings["provider_"+provider];
       if (pin && /^\d+\.\d+\.\d+$/.test(pin)) spec.version=pin;
     }
-    files["terraform/main.tf.json"] = json({
+    const configuration = {
       terraform: {
         required_version: groups.has("Azure AVM")
           ? ">= 1.10.0, < 2.0"
@@ -1342,7 +1379,15 @@ export function generateArchitecture(m, format = "all", ids = []) {
       ...(Object.keys(variables).length ? { variable: variables } : {}),
       resource: r,
       ...(Object.keys(modules).length ? { module: modules } : {}),
-    });
+    };
+    if (hcl) {
+      const native = nativeTerraform(configuration);
+      files["terraform/main.tf"] = native.hcl;
+      if (native.warnings.length) {
+        files["terraform/xdocs-preserved.tf.json"] = json(native.retained);
+        warnings.push("스키마에서 블록 구분을 확인할 수 없는 리소스는 xdocs-preserved.tf.json에 보관합니다: " + native.warnings.join(", "));
+      }
+    } else files["terraform/main.tf.json"] = json(configuration);
     files["terraform/terraform.tfvars.example"] =
       Object.keys(variables)
         .map(

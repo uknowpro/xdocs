@@ -19,7 +19,7 @@ export function resourceSchema(kind) {
     : undefined;
 }
 export const nestedFields = (index) => schemaData()[1][index];
-export function valueProblems(type, value, path) {
+export function valueProblems(type, value, path, lookup = nestedFields) {
   if (value == null || (typeof value === "string" && value.startsWith("${")))
     return [];
   if (typeof type === "string") {
@@ -44,12 +44,12 @@ export function valueProblems(type, value, path) {
   return entries.flatMap(([key, v]) => {
     const name = key === "" ? path : path + "." + key;
     if (typeof child === "number")
-      return fieldProblems(nestedFields(child), v, name);
+      return fieldProblems(lookup(child), v, name, lookup);
     const subtype = ["tuple", "object"].includes(mode) ? child[key] : child;
-    return subtype ? valueProblems(subtype, v, name) : [];
+    return subtype ? valueProblems(subtype, v, name, lookup) : [];
   });
 }
-export function fieldProblems(fields, args, path = "") {
+export function fieldProblems(fields, args, path = "", lookup = nestedFields) {
   if (!args || typeof args !== "object" || Array.isArray(args))
     return [path + " · 객체를 입력하세요."];
   return Object.entries(fields).flatMap(([key, [type, required]]) => {
@@ -58,7 +58,7 @@ export function fieldProblems(fields, args, path = "") {
       ? required
         ? [name + " · 필수 속성"]
         : []
-      : valueProblems(type, args[key], name);
+      : valueProblems(type, args[key], name, lookup);
   });
 }
 export function argumentReferences(value, path = "", out = []) {

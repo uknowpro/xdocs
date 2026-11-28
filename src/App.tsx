@@ -1983,6 +1983,7 @@ export default function App() {
                 />
               ) : architectureData ? (
                 <ArchitectureDocument
+                  workspaceScope={workspace?.root || ""}
                   focusResource={sourceJump?.origin.page===active && sourceJump.origin.selection.kind==="architecture"?sourceJump.origin.selection.resource:undefined}
                   focusTemplate={catalogFocus?.id === active ? catalogFocus?.template : undefined}
                   key={JSON.stringify([workspace?.root, active])}

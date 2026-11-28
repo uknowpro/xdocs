@@ -214,3 +214,21 @@ AWS, Azure, GCP를 선택한 뒤 **인프라 리소스**에서 Terraform 유형�
 데스크톱의 **설계 이슈 → 로컬 Terraform 검증**에서 현재 도면을 추출한 뒤 초기화한 Terraform 디렉터리를 선택하세요. 시스템 PATH의 Terraform 또는 OpenTofu로 검증합니다. 사례 미리보기에는 원문 왕복 검증과 실제 CLI 검증 기록이 있는 템플릿의 결과를 표시합니다.
 
 새 도면은 공급자 버전을 저장합니다. 이전 도면은 **클라우드 환경 설정 → Terraform 공급자 버전**에서 변경 내용을 보고 내장 버전을 적용할 수 있습니다. 가져온 프로젝트는 원본 공급자 제약을 유지합니다. 카탈로그를 갱신할 때는 기존 스냅샷을 둔 채 `python3 scripts/compile-resource-schema.py schemas.json shared/schema-snapshot.mjs`를 실행합니다. 이전 버전과 비교해 추가·삭제·변경된 유형 및 속성을 기록하고, 폐기된 유형을 사용한 도면은 계속 열 수 있습니다.
+
+### Terraform HCL, 모듈, plan
+
+새 캔버스에서는 Terraform 뷰어의 **HCL 보기**로 생성된 선언을 확인할 수 있다. 코드 추출에서 **Terraform HCL (.tf)**을 선택하면 같은 선언을 파일로 받는다. 블록과 속성을 확정할 스키마 정보가 부족한 리소스는 함께 제공하는 `xdocs-preserved.tf.json`에 보관한다. 가져온 프로젝트는 기존 소스 파일 형식을 유지한다. [Terraform JSON 표현식과 블록](https://developer.hashicorp.com/terraform/language/syntax/json)
+
+프로젝트 폴더를 가져오면 뷰어의 **로컬 모듈**에서 하위 호출과 소스를 열 수 있다. `../`를 사용하는 호출도 프로젝트 폴더 안의 경로로 해석된다. 모듈 출력으로 전달되는 네트워크 참조의 경로와 원본 파일을 속성에서 확인한다. 로컬 plan을 불러오면 선언별 묶음과 인스턴스별 목록을 전환할 수 있다. **두 plan 비교**는 인스턴스 주소 기준으로 대응시켜 어느 한쪽의 민감 표시도 양쪽 값에 적용한다.
+
+### 오프라인 스키마 팩
+
+내장 공급자와 AVM 버전은 **오프라인 스키마 팩**에서 확인할 수 있다. 관리자가 준비한 팩을 JSON으로 가져오면 이 기기의 워크스페이스에 기록된다. 속성 폼은 캔버스에 지정된 공급자 버전과 정확히 일치하는 스키마를 사용한다. 팩 헤더에서 SHA-256을 확인하고 모듈의 입력·출력 이름, 유형과 필수 여부를 확인할 수 있다.
+
+팩은 공급자 버전을 적은 로컬 JSON 맵으로 만든다. 예를 들어 `{"aws":"6.0.0"}`은 팩에 포함할 실제 설치 버전으로 바꾼다. 필요하면 `--modules`로 소스 주소, 버전, `inputs`, `outputs` 배열을 갖는 모듈 목록을 포함한다. [Terraform 공급자 스키마](https://developer.hashicorp.com/terraform/cli/commands/providers/schema)
+
+```sh
+terraform providers schema -json > providers.json
+python3 scripts/build-schema-pack.py providers.json offline-schema.json \
+  --name "Workspace schema" --versions provider-versions.json
+```

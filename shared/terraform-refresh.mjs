@@ -44,7 +44,7 @@ export function refreshTerraform(current, incoming, keepConflicts = false) {
     locked: view.locked?.filter(id => kept.has(id) || !reserved.has(id)),
     annotationLinks: view.annotationLinks?.filter(link => kept.has(link.source) && kept.has(link.target)),
   };
-  const model = validateArchitecture({ ...current, presentation: map, nodes: [...merged, ...designOnly], sources: incoming.sources, warnings: incoming.warnings });
+  const model = validateArchitecture({ ...current, presentation: map, nodes: [...merged, ...designOnly], sources: incoming.sources, warnings: incoming.warnings, localModules:incoming.localModules });
   return { model, added, removed, conflicts };
 }
 

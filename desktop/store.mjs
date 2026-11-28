@@ -81,7 +81,7 @@ export class Vault {
       CREATE TABLE IF NOT EXISTS links(source TEXT NOT NULL, target TEXT NOT NULL, PRIMARY KEY(source,target));
       CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(id UNINDEXED, title, body, tokenize='trigram');
       PRAGMA user_version=1;`);
-    if (version === 0) db.exec("DELETE FROM notes; DELETE FROM links;");
+    if (version === 0) db.exec("DELETE FROM notes; DELETE FROM note_metadata; DELETE FROM links; DELETE FROM notes_fts;");
     const vault = new Vault(root, db);
     vault.metadataOnly = metadataOnly;
     try {
@@ -152,7 +152,7 @@ export class Vault {
             old.revision !== n.revision ||
             old.path !== n.path
           )
-            this.index(n);
+            this.index(n, Boolean(old));
           previous.delete(n.id);
         }
       }
@@ -173,7 +173,7 @@ export class Vault {
     }
     return this.snapshot();
   }
-  index(n) {
+  index(n, replaceSearchEntry = true) {
     this.db
       .prepare("INSERT OR REPLACE INTO note_metadata VALUES(?,?)")
       .run(
@@ -188,7 +188,7 @@ export class Vault {
           ),
         ]),
       );
-    this.db.prepare("DELETE FROM notes_fts WHERE id=?").run(n.id);
+    if (replaceSearchEntry) this.db.prepare("DELETE FROM notes_fts WHERE id=?").run(n.id);
     this.db
       .prepare("INSERT INTO notes_fts(id,title,body) VALUES(?,?,?)")
       .run(n.id, n.title, n.body);

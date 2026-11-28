@@ -1,3 +1,4 @@
+import { dependentPaths } from "../shared/dependency-impact.mjs";
 import {boundaryLayout} from "../shared/network-boundaries.mjs";
 import { diffLines } from "diff";
 import { placementFields } from "../shared/network-boundaries.mjs";
@@ -102,11 +103,16 @@ export default function ArchitectureImpact({
       })),
     };
   }, [placement, after]);
-  const dependents = new Set(
-    [...oldEdges, ...newEdges]
-      .filter((edge) => changed.has(edge.target) && !changed.has(edge.source))
-      .map((edge) => edge.source),
-  );
+  const oldPaths = dependentPaths(oldEdges,changed);
+  const newPaths = dependentPaths(newEdges,changed);
+  const dependents = new Map<string,{path:string[];state:string}>();
+  for (const [id,path] of oldPaths) dependents.set(id,{path,state:"변경 전"});
+  for (const [id,path] of newPaths) dependents.set(id,{
+    path,state:oldPaths.has(id) && oldPaths.get(id)?.join(".") === path.join(".") ? "전·후" : "변경 후",
+  });
+  const direct = [...dependents].filter(([,entry])=>entry.path.length===2);
+  const indirect = [...dependents].filter(([,entry])=>entry.path.length>2);
+  const label = (id:string) => (current.get(id) || previous.get(id))?.label || id;
   const paths = [
     ...new Set([...Object.keys(original), ...Object.keys(files)]),
   ].filter(
@@ -180,12 +186,17 @@ export default function ArchitectureImpact({
           <ul>{[...changed].map(row)}</ul>
         </>
       )}
-      {dependents.size > 0 && (
-        <>
-          <strong>직접 참조하는 리소스</strong>
-          <ul>{[...dependents].map(row)}</ul>
-        </>
-      )}
+      {direct.length > 0 && <>
+        <strong>직접 참조하는 리소스</strong>
+        <ul>{direct.map(([id])=>row(id))}</ul>
+      </>}
+      {indirect.length > 0 && <>
+        <strong>간접 영향 · {indirect.length}개 리소스</strong>
+        <ul>{indirect.map(([id,{path,state}])=><li key={id}>
+          {current.has(id) ? <button onClick={()=>onNode(id)}>{label(id)}</button> : label(id)}
+          <small>{state} · {path.length-1}개 참조 · {path.map(label).join(" → ")}</small>
+        </li>)}</ul>
+      </>}
       {rewired.length > 0 && (
         <>
           <strong>참조 변경</strong>

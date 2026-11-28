@@ -5,14 +5,15 @@ import {
   resourceSchema,
 } from "../shared/resource-form.mjs";
 
-type Fields = Record<string, [any, boolean, boolean]>;
+type Fields = Record<string, [any, boolean, boolean, ("block"|"attribute")?]>;
 type Props = {
   fields: Fields;
+  lookup: (index:number)=>Fields;
   values: Record<string, any>;
   disabled: boolean;
   change: (next: Record<string, any>) => void;
 };
-function FieldsEditor({ fields, values, disabled, change }: Props) {
+function FieldsEditor({ fields, lookup, values, disabled, change }: Props) {
   const [extra, setExtra] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const names = Object.keys(fields).sort(
@@ -55,7 +56,8 @@ function FieldsEditor({ fields, values, disabled, change }: Props) {
                 {(rows || []).map((row: any, i: number) => (
                   <div key={i}>
                     <FieldsEditor
-                      fields={nestedFields(type[1])}
+                      fields={lookup(type[1])}
+                      lookup={lookup}
                       values={row}
                       disabled={disabled}
                       change={(next) =>
@@ -189,14 +191,17 @@ export default function ResourceFields({
   kind,
   raw,
   disabled,
+  packed,
   change,
 }: {
   kind: string;
   raw: string;
+  packed?: { fields:Fields; shapes:Fields[] };
   disabled: boolean;
   change: (s: string) => void;
 }) {
-  const schema = resourceSchema(kind);
+  const schema = packed || resourceSchema(kind);
+  const lookup = packed ? (index:number) => packed.shapes[index] : nestedFields;
   let args;
   try {
     args = JSON.parse(raw);
@@ -205,14 +210,15 @@ export default function ResourceFields({
   }
   if (!schema || !args || Array.isArray(args) || typeof args !== "object")
     return null;
-  const problems = fieldProblems(schema.fields, args);
+  const problems = fieldProblems(schema.fields, args, "", lookup);
   return (
     <details className="resource-fields" open>
       <summary>
-        Terraform 속성 폼{problems.length ? " · 확인 " + problems.length : ""}
+        Terraform 속성 폼{packed ? " · 오프라인 스키마" : ""}{problems.length ? " · 확인 " + problems.length : ""}
       </summary>
       <FieldsEditor
         fields={schema.fields}
+        lookup={lookup}
         values={args}
         disabled={disabled}
         change={(v) => change(JSON.stringify(v, null, 2))}

@@ -46,11 +46,21 @@ export function jsonDeclarationLines(source) {
   }
   return found;
 }
+export function nativeDeclarationLines(source) {
+  const found = new Map();
+  for (const [index,line] of source.split("\n").entries()) {
+    const labels = /^(resource|data) "([\w-]+)" "([\w-]+)" \{/.exec(line);
+    const module = /^module "([\w-]+)" \{/.exec(line);
+    if (labels) found.set((labels[1]==="data" ? "data." : "") + labels[2] + "." + labels[3],index+1);
+    else if (module) found.set("module." + module[1],index+1);
+  }
+  return found;
+}
 export function declarationLines(source, file, nodes) {
   const lines = new Map();
   const parsed = file?.endsWith(".tf.json")
     ? jsonDeclarationLines(source)
-    : new Map();
+    : nodes.some(node=>node.imported) ? new Map() : nativeDeclarationLines(source);
   for (const n of nodes) {
     const line =
       parsed.get(terraformAddress(n)) ||
