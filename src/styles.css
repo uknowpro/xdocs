@@ -3668,3 +3668,14 @@ textarea {
 .analyzer-engines code {overflow-wrap:anywhere;}
 .analyzer-engines dd {margin-inline-start:0;}
 .workflow-features {margin-block:10px;}
+
+.context-budget {display:grid;gap:3px;margin-block:6px;}
+.context-budget div {display:flex;justify-content:space-between;gap:8px;}
+.context-budget dd {margin-inline-start:0;font-variant-numeric:tabular-nums;}
+.xcode-session-tools {position:relative;}
+.xcode-session-menu {position:absolute;z-index:10;inset-block-start:calc(100% + 4px);inset-inline-start:var(--session-menu-left,0px);
+  display:grid;gap:8px;box-sizing:border-box;width:min(320px,calc(100vw - 30px));padding:9px;background:var(--surface);border:1px solid var(--line);border-radius:7px;}
+.xcode-session-menu label,.harness-stage-policy label {display:grid;gap:4px;}
+.session-branch-comparison pre {max-height:220px;overflow:auto;white-space:pre-wrap;}
+.harness-approval {padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface);}
+.harness-stage-policy {margin-block:6px;}

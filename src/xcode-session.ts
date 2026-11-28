@@ -1,3 +1,4 @@
+import { validPolicies, type StagePolicy } from "./xcode-harness";
 import {workbookCellFormatter} from "./office-value";
 import type { Attachment } from "./types";
 import { unzipSync, strFromU8 } from "fflate";
@@ -19,6 +20,26 @@ export const templateGroups: Record<string, Record<string, string[]>> = {
     "DeepSeek · 시각 자료 판독": [
       "이미지·슬라이드에 보이는 레이블, 위치, 연결 방향과 수치를 출처별로 추출하세요. 판독하기 어려운 부분을 표시하세요.",
       "사용자의 질문에 답하고 각 결론을 관찰 항목 또는 문서 근거에 연결하세요. 자료끼리 상충하는 곳은 양쪽 출처를 제시하세요.",
+    ],
+    "DeepSeek Flash · 코드 변경 검증": [
+      "요구사항을 확인 가능한 수용 기준으로 바꾸고 코드와 테스트에서 관련 파일·심볼을 인용하세요.",
+      "변경 전후의 동작 차이와 오류 경로를 분석해 변경안을 작성하세요. 원본에서 확인할 수 있는 동작과 추정을 구분하세요.",
+      "기존 호출자, 실패·재시도, 이전 데이터의 회귀를 점검하세요. 테스트한 내용과 실행하지 않은 검증을 구분한 변경안을 제출하세요.",
+    ],
+    "DeepSeek Flash · IaC 변경 승인 검토": [
+      "도면·Terraform·plan에서 실제 자원 주소, 의존관계와 직접 변경 항목을 추출하세요. 값이 가려진 필드는 그대로 표시하세요.",
+      "교체·삭제·권한·네트워크 변경과 간접 영향의 운영 위험을 점검하고 출처를 인용하세요.",
+      "검토한 근거와 확인되지 않은 내용을 나눠 변경 승인 판단, 복구 조건 및 승인 전에 해결할 항목을 작성하세요.",
+    ],
+    "DeepSeek Flash · 데이터 품질과 결산": [
+      "기준 기간, 데이터 범위, 키와 단위를 확인하세요. 불완전하거나 중복된 레코드를 원본 위치와 함께 정리하세요.",
+      "합계·평균의 분모와 집계 규칙을 확인하고 상충하는 레코드를 비교하세요. 추정값에는 계산 근거를 붙이세요.",
+      "결산 결과, 차이가 남은 항목, 승인해야 할 수정값과 원본 근거를 표로 작성하세요.",
+    ],
+    "DeepSeek Flash · 운영 장애 대응": [
+      "첨부 로그와 변경 기록에서 관찰 시각, 영향 범위와 최초 이상 신호를 추출하세요. 비밀 값은 가려서 인용하세요.",
+      "근거로 검증할 수 있는 가설부터 비교하고 영향 완화, 데이터 보존과 복원 순서를 정리하세요.",
+      "승인할 복구 절차와 재현 확인 기준을 작성하세요. 실행하지 않은 명령이나 복구 성공을 보고하지 마세요.",
     ],
   },
   일반: {
@@ -171,12 +192,14 @@ export type Harness = {
   effort?: string;
   stageEfforts?: string[];
   historyTurns?: number;
+  policies?: StagePolicy[];
   skills: { name: string; instruction: string }[];
 };
 export type InputFile = { name: string; text: string; workspace?:import("./workspace-input").WorkspaceOrigin; sources?:{place:string;start:number;length:number}[] } | Attachment;
 export type Turn = {
   sourceHistory?:[number,number][];
   runId?: string;
+  replay?:{parentTurn:number;stage:number};
   prompt: string;
   files: InputFile[];
   execution?: { model: string; harness: string; skills: string[]; configuration?: Harness };
@@ -186,6 +209,7 @@ export type Turn = {
     elapsedMs?: number;
     effort?: string;
     retries?: number;
+    skipped?: string;
   }[];
 };
 export type Session = {
@@ -216,12 +240,18 @@ export function preset(name: string): Harness {
     "DeepSeek · 변경안 작성": ["low", "high", "high"],
     "DeepSeek · 인프라 의사결정": ["low", "high", "high"],
     "DeepSeek · 시각 자료 판독": ["low", "high"],
+    "DeepSeek Flash · 코드 변경 검증": ["low","high","high"],
+    "DeepSeek Flash · IaC 변경 승인 검토": ["low","high","high"],
+    "DeepSeek Flash · 데이터 품질과 결산": ["low","high","high"],
+    "DeepSeek Flash · 운영 장애 대응": ["low","high","high"],
   };
   return {
     name,
     stages: [...templates[name]],
     skills: [],
     ...(policies[name] ? { stageEfforts: policies[name] } : {}),
+    ...(name==="DeepSeek Flash · IaC 변경 승인 검토" || name==="DeepSeek Flash · 운영 장애 대응"
+      ? { policies:[{input:"request"},{input:"all"},{input:"all",requireReview:true}] as StagePolicy[] } : {}),
   };
 }
 export function fresh(connection?: SessionConnection): Session {
@@ -300,6 +330,7 @@ export function validHarness(h: Harness) {
     h.stages.length > 0 &&
     h.stages.length <= 12 &&
     h.stages.every((s) => typeof s === "string") &&
+    validPolicies(h.policies,h.stages.length) &&
     (h.stageEfforts === undefined ||
       (Array.isArray(h.stageEfforts) &&
         h.stageEfforts.length === h.stages.length &&

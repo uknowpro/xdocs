@@ -1,3 +1,4 @@
+import { lastAnswer } from "./xcode-harness";
 import XcodeDefaults, { readXcodeDefaults } from "./XcodeDefaults";
 import WorkspaceReviewSearch from "./WorkspaceReviewSearch";
 import { pageKind } from "../shared/page-kind.mjs";
@@ -1864,11 +1865,19 @@ export default function App() {
                   }}}
                   folders={notes.filter(isFolderPage).map(n=>({id:n.id,title:n.title}))}
                   defaultFolder={notes.find(n=>n.id===body.match(parentHeader)?.[1] && isFolderPage(n))?.id || "@"}
+                  onImport={async data=>{
+                    if (readonly || !(await flush())) throw Error("세션을 먼저 저장해 주세요.");
+                    const defaults=readXcodeDefaults();
+                    const session={...freshXcode(defaults),harness:data.harness,turns:data.turns,
+                      ...(!defaults && data.model ? {model:data.model} : {})};
+                    const created=await api.create(data.title,withParent("@","# "+data.title+"\n\n"+packXcode(session)+"\n"));
+                    update(created);select(created);setView("note");setEdit(false);
+                  }}
                   savePage={async(index,kind,title,parent)=>{
                     if(readonly || !(await flush())) throw Error("페이지를 먼저 저장해 주세요.");
                     const turn=xcode.turns[index];
                     const content=kind==="note"
-                      ? (turn.answers.at(-1)?.text || "")+"\n\n[["+active+"|원래 대화]]"
+                      ? (lastAnswer(turn)?.text || "")+"\n\n[["+active+"|원래 대화]]"
                       : packXcode({...xcode,harness:turn.execution?.configuration || xcode.harness,turns:xcode.turns.slice(0,index+1)});
                     const created=await api.create(title,withParent(parent,"# "+title+"\n\n"+content+"\n"));
                     update(created);select(created);setView("note");setEdit(false);
@@ -1938,6 +1947,13 @@ export default function App() {
                   notes={notes}
                   readonly={readonly}
                   onChange={(c) => changeBody(replaceBuilder(draft.current, c))}
+                  onSession={async harness=>{
+                    if(readonly || !(await flush())) throw Error("하네스를 먼저 저장해 주세요.");
+                    const title=harness.name+" · xcode";
+                    const session={...freshXcode(readXcodeDefaults()),harness};
+                    const n=await api.create(title,withParent(active,"# "+title+"\n\n"+packXcode(session)+"\n"));
+                    update(n);select(n);setView("note");setEdit(false);
+                  }}
                   onCopy={async (name, c, publish = false) => {
                     if (readonly || !(await flush())) return;
                     const n = await api.create(

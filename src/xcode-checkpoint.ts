@@ -2,6 +2,7 @@ import type { Harness, InputFile, Turn } from "./xcode-session";
 
 export type Checkpoint = {
   sourceHistory?:Turn["sourceHistory"];
+  replay?:Turn["replay"];
   id: string;
   endpoint: string;
   model: string;
@@ -13,6 +14,7 @@ export type Checkpoint = {
   partial: string;
   dispatchTracked?: true;
   unconfirmed?: boolean;
+  recoveryState?: "received" | "awaiting" | "unsent";
 };
 let database: Promise<IDBDatabase> | undefined;
 function open() {
@@ -50,12 +52,9 @@ export async function loadCheckpoint(
   if (!base) return;
   const saved: Checkpoint = progress?.id === base.id ? { ...base, ...progress } : base;
   const unfinished = saved.answers.length < saved.harness.stages.length;
-  return {
-    ...saved,
-    unconfirmed: unfinished && (saved.dispatchTracked
-      ? dispatch?.id === saved.id && dispatch.stage >= saved.answers.length
-      : true),
-  };
+  const unconfirmed = unfinished && (saved.dispatchTracked
+    ? dispatch?.id === saved.id && dispatch.stage >= saved.answers.length : true);
+  return {...saved,unconfirmed,recoveryState:!unfinished ? "received" : unconfirmed ? "awaiting" : "unsent"};
 }
 export const recordDispatch = (key: string, id: string, stage: number) =>
   transact("readwrite", s => s.put({ id, stage }, key + "/dispatch"));

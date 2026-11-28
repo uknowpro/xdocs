@@ -1,3 +1,8 @@
+import HarnessPlan from "./HarnessPlan";
+import XcodeSessionTools from "./XcodeSessionTools";
+import { lastAnswer, stageGroups, stageAllowed, hasHarnessResult, type StageGroup } from "./xcode-harness";
+import type { importSession } from "./xcode-exchange";
+import { contextBudget } from "./xcode-context";
 import { readXcodeDefaults } from "./XcodeDefaults";
 import { chatCompletionsEndpoint, sameChatEndpoint } from "../desktop/builder-model.mjs";
 import WorkspaceMaterial,{type MaterialAction} from "./WorkspaceMaterial";
@@ -30,6 +35,7 @@ import {
   serverOrigin,
   setCapacity,
   useCapacity,
+  useServerLoad,
 } from "./xcode-queue";
 import { queuePauseLabel, sessionRun, waitForRetry } from "./xcode-run";
 import {
@@ -115,7 +121,7 @@ export default function Xcode({
   scope,
   page,
   prepare,
-  finish, folders, defaultFolder, savePage, access, focusTurn,appliedRecord,
+  finish, folders, defaultFolder, savePage, onImport, access, focusTurn,appliedRecord,
   commitSettings,
   readonly,
 }: {
@@ -131,6 +137,7 @@ export default function Xcode({
   folders:{id:string;title:string}[];
   defaultFolder:string;
   savePage:(index:number,kind:"note"|"branch",title:string,parent:string)=>Promise<void>;
+  onImport:(data:ReturnType<typeof importSession>)=>Promise<void>;
   commitSettings: (patch: SessionSettingsPatch) => Promise<boolean>;
   readonly: boolean;
 }) {
@@ -146,7 +153,7 @@ export default function Xcode({
   const dirty = !!Object.keys(settingsDraft.patch).length || !!settingsDraft.token || !!settingsDraft.capacity;
   const [jsonRevision, setJsonRevision] = useState(0);
   const [settingsTab, setSettingsTab] = useState<"connection" | "harness" | "retry" | "json">("connection");
-  const { pending, busy, preview, phase, error, prompt, files, omitted, draftError, waiting, queuePaused, queueHeld, pauseReason, priorityItem, queueReady, submitting } =
+  const { pending, busy, preview, phase, approval, error, prompt, files, omitted, draftError, waiting, queuePaused, queueHeld, pauseReason, priorityItem, queueReady, submitting } =
     useSyncExternalStore(run.subscribe, run.snapshot);
   useEffect(()=>{if(run.snapshot().outcome)run.patch({outcome:""});},[run]);
   useEffect(()=>{void run.loadWaiting().catch(e=>run.patch({error:String(e)}));},[run]);
@@ -159,6 +166,7 @@ export default function Xcode({
   }, [edited.endpoint]);
   const editedAddress = endpoint?.href ?? "";
   const capacity = useCapacity(editedOrigin);
+  const serverLoad=useServerLoad(editedOrigin);
   const start = Math.max(
     0,
     s.turns.length - (s.harness.historyTurns ?? s.turns.length),
@@ -426,7 +434,7 @@ export default function Xcode({
     } finally {
       run.request = null;
       run.id = "";
-      run.patch({ busy: false, phase: "" });
+      run.patch({ busy: false, phase: "", approval:undefined });
     }
   }
   const checkpointKey = JSON.stringify([scope, page]);
@@ -465,30 +473,10 @@ export default function Xcode({
         .catch(e => { if (active) setError(String(e)); });
     return () => { active = false; };
   }, [local, checkpointKey, busy, s.turns.length, run]);
-  const textBytes = useMemo(
-    () =>
-      new Blob([
-        prompt,
-        roleInstruction(s.harness.jobRole),
-        ...s.harness.stages,
-        ...selectedSkills.map((k) => k.instruction),
-        ...selectedFiles.map((f) => ("text" in f ? f.text : "")),
-        ...candidates.flatMap((t, i) =>
-          selected("turn:" + (start + i))
-            ? [
-                t.prompt,
-                t.answers.at(-1)?.text ?? "",
-                ...t.files.map((f, j) =>
-                  selected("prior:" + (start + i) + ":" + j) && "text" in f
-                    ? f.text
-                    : "",
-                ),
-              ]
-            : [],
-        ),
-      ]).size,
-    [prompt, s.harness, s.turns, files, omitted],
-  );
+  const budget = useMemo(()=>contextBudget(prompt,candidates.flatMap((turn,i)=>
+    selected("turn:"+(start+i)) ? [{...turn,files:turn.files.filter((_,j)=>selected("prior:"+(start+i)+":"+j))}] : []),
+    selectedFiles,effectiveHarness),[prompt,s,files,omitted]);
+
   const [repair,setRepair]=useState<{id:string;skip:string[];files:number[]}|null>(null);
   const visibleQueue = waiting.filter(item => item.id !== run.activeItem);
   const interrupted = !busy && (run.snapshot().failedInput || recovery);
@@ -629,8 +617,9 @@ export default function Xcode({
     const item = waiting.find(entry => entry.id === interrupted.id) || run.snapshot().failedInput;
     if (item && targetChanged(item)) {setError("먼저 이 메시지의 모델과 서버 주소를 확인하세요.");return;}
     const saved = recovery?.id === interrupted.id && recovery.model === s.model && sameChatEndpoint(recovery.endpoint, s.endpoint) && (!item || (item.prompt === recovery.prompt && checkpointMatches(item,recovery))) ? recovery : undefined;
-    if (saved || item) await send(saved,item);
-    else if (recovery) await send(recovery);
+    if (saved?.recoveryState==="received") await resumeSaved(saved);
+    else if (saved || item) await send(saved,item);
+    else if (recovery) await resumeSaved(recovery);
   }
   async function skipInterrupted() {
     if (!interrupted || readonly || run.snapshot().busy || run.snapshot().submitting) return;
@@ -709,7 +698,21 @@ export default function Xcode({
     item.files.forEach((f,i)=>{if(item.templates[i]) templateFiles.set(f,item.templates[i]!);});
     await send(undefined,item,session);
   }
-  async function send(saved?: Checkpoint,item?:QueuedPrompt,context?:Session) {
+  async function resumeSaved(saved:Checkpoint) {
+    if (saved.answers.length<saved.harness.stages.length) { await send(saved); return; }
+    if (readonly || run.snapshot().busy || run.snapshot().submitting) return;
+    run.patch({submitting:true,error:""});
+    try {
+      await finish({runId:saved.id,replay:saved.replay,sourceHistory:saved.sourceHistory,prompt:saved.prompt,files:saved.files,answers:saved.answers,
+        execution:{model:saved.model,harness:saved.harness.name,skills:saved.harness.skills.map(skill=>skill.name),configuration:saved.harness}});
+      await run.updateWaiting(items=>items.filter(item=>item.id!==saved.id));
+      await clearCheckpoint(checkpointKey);
+      setRecovery(undefined);
+      run.patch({recoveryItem:"",pauseReason:undefined,failedInput:undefined,preview:"",pending:null});
+    } catch(error) {setError(String(error));}
+    finally {run.patch({submitting:false});}
+  }
+  async function send(saved?: Checkpoint,item?:QueuedPrompt,context?:Session,replay?:{turn:number;stage:number;prior:string[]}) {
     if (!tokenReady(context || currentConnection.current.session)) {run.patch({queuePaused:true});return;}
     const requestKey = run.sessionToken.value;
     const {
@@ -754,7 +757,7 @@ export default function Xcode({
       return;
     const id = saved?.id ?? item?.id ?? crypto.randomUUID();
     run.activeItem=id;
-    if (!item && !saved) consumeInput(prompt,selectedFiles);
+    if (!item && !saved && !replay) consumeInput(prompt,selectedFiles);
     let continuation:Session|undefined;
     run.id = id;
     run.patch({outcome:"",queuePaused:false,pauseReason:undefined,recoveryItem:"",failedInput:undefined});
@@ -773,7 +776,17 @@ export default function Xcode({
     let checkpoint: Checkpoint | undefined,
       uncertainAttempt = false,
       lastWrite = 0;
+    const branchStreams=new Map<string,string>();
     const off = api.onXcodeDelta?.((c) => {
+      if (run.id === id && branchStreams.has(c.id)) {
+        branchStreams.set(c.id,(branchStreams.get(c.id) || "")+c.token);
+        run.patch({preview:[...branchStreams.values()].filter(Boolean).join("\n\n")});
+        if (checkpoint && Date.now()-lastWrite>1000) {
+          lastWrite=Date.now();
+          void saveProgress(checkpointKey,{id,answers:[...checkpoint.answers],partial:run.snapshot().preview}).catch(error=>setError(String(error)));
+        }
+        return;
+      }
       if (run.id === c.id) {
         run.patch({ preview: run.snapshot().preview + c.token });
         if (checkpoint && Date.now() - lastWrite > 1000) {
@@ -805,13 +818,13 @@ export default function Xcode({
         );
         historyBytes += new Blob([
           JSON.stringify(prior),
-          t.answers.at(-1)?.text || "",
+          lastAnswer(t)?.text || "",
         ]).size;
         if (historyBytes > 32 * 1024 * 1024)
           throw Error("하네스에서 포함할 이전 대화 수를 줄이세요.");
         history.push(prior, {
           role: "assistant",
-          content: t.answers.at(-1)?.text || "",
+          content: lastAnswer(t)?.text || "",
         });
       }
       const formRequest = /채워|채우|작성해|작성하|기입|입력해|fill|populate|complete/i.test(prompt)
@@ -819,7 +832,7 @@ export default function Xcode({
       let form = !item && !saved && documentPanel === "form" && (formRequest || !run.snapshot().formReview)
         ? run.snapshot().form : undefined;
       let evidence = selectedFiles;
-      if (!saved && formRequest) {
+      if (!saved && !replay && formRequest) {
         const pathMatch = prompt.match(/(?:^|[\s"'`(])((?:[A-Za-z]:[\\/]|\/)[^"`'\r\n]*?\.docx)\b/i);
         const candidates = selectedFiles.filter(f => templateFiles.has(f));
         const named = candidates.filter(f => prompt.includes(f.name));
@@ -843,8 +856,13 @@ export default function Xcode({
       }
       const user = saved
         ? { content: "" }
-        : await userMessage(form ? prompt+"\n\n"+formInstruction(form) : prompt, evidence);
+        : await userMessage([
+          prompt,
+          form ? formInstruction(form) : "",
+          replay?.prior.length ? "이전 단계의 결과:\n"+replay.prior.join("\n\n") : "",
+        ].filter(Boolean).join("\n\n"),evidence);
       const answers: Turn["answers"] = [...(saved?.answers || [])];
+      const structured = !!s.harness.policies;
       const messages: unknown[] = saved
         ? [...saved.messages]
         : [
@@ -860,16 +878,18 @@ export default function Xcode({
               ].join("\n\n"),
             },
             ...history,
-            {
+            structured ? user : {
               ...user,
               content: Array.isArray(user.content)
                 ? [...user.content, { type: "text", text: "현재 단계: 1" }]
                 : user.content + "\n\n현재 단계: 1",
             },
           ];
+      const initialMessages=[...messages];
       if (local) {
         checkpoint = {
           sourceHistory,
+          replay:saved?.replay || (replay ? {parentTurn:replay.turn,stage:replay.stage} : undefined),
           id: saved?.id ?? id,
           endpoint: s.endpoint,
           model: s.model,
@@ -906,7 +926,7 @@ export default function Xcode({
         Math.max(1, Math.min(240, Number(s.autoMinutes) || 15)) * 60000;
       let deadline = 0;
       const expired = () => Error("자동 실행 시간 한도에 도달했습니다.");
-      async function delay(label: string) {
+      async function delay(label: string,branch?:AbortSignal) {
         if (remaining <= 0)
           throw Error("자동 요청 " + limit + "회에 도달하여 중단했습니다.");
         remaining--;
@@ -923,17 +943,18 @@ export default function Xcode({
               ? Math.ceil(waitMs / 1000) + "초 후 시간 한도 도달"
               : seconds + "초 후 계속해주세요"),
         });
-        run.wait = new AbortController();
+        const wait=branch ? undefined : new AbortController();
+        if(wait) run.wait=wait;
         try {
-          await waitForRetry(waitMs, run.wait.signal);
+          await waitForRetry(waitMs,branch || wait!.signal);
           if (Date.now() >= deadline) throw expired();
         } finally {
-          run.wait = null;
+          if(wait)run.wait=null;
         }
         if (!run.enabled || run.id !== id)
           throw Error("자동 재요청을 중단했습니다.");
       }
-      async function ask(stage: string, i: number, automatic = false) {
+      async function ask(stage: string, i: number, automatic = false, override?:unknown[]) {
         lastWrite = 0;
         run.patch({ preview: "", phase: stage });
         const effort = s.harness.stageEfforts?.[i] || s.harness.effort;
@@ -941,7 +962,7 @@ export default function Xcode({
           retries = 0;
         for (;;) {
           if (run.id !== id) throw Error("요청을 중지했습니다.");
-          const requestMessages = [...messages];
+          const requestMessages = [...(override || messages)];
           if (retries && resume)
             requestMessages.push(
               { role: "assistant", content: resume },
@@ -974,7 +995,8 @@ export default function Xcode({
           let release: (() => void) | undefined;
           try {
             run.patch({ phase: "서버 대기열 · " + stage });
-            release = await acquireServer(serverOrigin(s.endpoint), request.signal);
+            release = await acquireServer(serverOrigin(s.endpoint), request.signal,
+              (position,active,waiting)=>run.id===id && run.patch({ phase:"서버 대기열 · "+position+"번째 / "+waiting+"개 · 실행 "+active+"개 · "+stage }));
             request.signal.throwIfAborted();
             if (checkpoint) await recordDispatch(checkpointKey, id, i);
             request.signal.throwIfAborted();
@@ -1019,29 +1041,111 @@ export default function Xcode({
           }
         }
       }
-      for (const [i, instruction] of s.harness.stages.entries()) {
-        if (i < answers.length) continue;
-        const started = performance.now();
-        const result = await ask(
-          "단계 " + (i + 1) + " / " + s.harness.stages.length,
-          i,
-        );
-        messages.push(
-          { role: "assistant", content: result.text },
-          { role: "user", content: "현재 단계: " + (i + 2) },
-        );
-        answers.push({
-          stage: instruction,
-          ...result,
-          elapsedMs: Math.round(performance.now() - started),
-        });
-        if (checkpoint)
-          await saveProgress(checkpointKey, {
-            id: checkpoint.id,
-            answers,
-            partial: "",
+      function inputFor(i:number, prior:Turn["answers"]) {
+        const policy=s.harness.policies?.[i];
+        const usable=prior.filter(answer=>!answer.skipped && hasHarnessResult(answer.text));
+        const relevant=policy?.input==="request" ? [] : policy?.input==="previous" ? usable.slice(-1) : usable;
+        const last=initialMessages.at(-1) as {role:string;content:string|unknown[]};
+        const directive=[
+          "현재 단계: "+(i+1),
+          policy?.stopOnEmpty ? "입력에서 근거나 결과를 하나도 찾지 못하면 NO_RESULT만 반환하세요." : "",
+          ...relevant.map((answer,j)=>"참고할 앞선 응답 "+(j+1)+":\n"+answer.text),
+        ].filter(Boolean).join("\n\n");
+        return [...initialMessages.slice(0,-1),{...last,content:Array.isArray(last.content)
+          ? [...last.content,{type:"text",text:directive}] : last.content+"\n\n"+directive}];
+      }
+      async function approve(group:StageGroup) {
+        const name=group.parallel ? "병렬 "+group.parallel : "단계 "+(group.start+1);
+        const controller=new AbortController();
+        run.wait=controller;
+        try {
+          await new Promise<void>((resolve,reject)=>{
+            const abort=()=>reject(Error("단계 승인이 취소되었습니다."));
+            controller.signal.addEventListener("abort",abort,{once:true});
+            run.confirm=()=>{controller.signal.removeEventListener("abort",abort);resolve();};
+            run.patch({approval:{stage:name,start:group.start,end:group.end},phase:"사용자 승인 대기 · "+name});
+            if(run.id!==id)controller.abort();
           });
-        uncertainAttempt = false;
+        } finally {run.confirm=undefined;run.wait=null;run.patch({approval:undefined});}
+      }
+      async function parallelStep(i:number,group:StageGroup,prior:Turn["answers"]) {
+        const task=id+"-"+i, controller=new AbortController(), started=performance.now();
+        const effort=s.harness.stageEfforts?.[i] || s.harness.effort;
+        let retries=0, prefix="";
+        const origin=serverOrigin(s.endpoint);
+        const input=inputFor(i,prior);
+        branchStreams.set(task,"");
+        run.branches.set(task,controller);
+        try {
+          for (;;) {
+            let release:(()=>void)|undefined;
+            const timer=retries ? setTimeout(()=>{
+              controller.abort(expired());
+              void api.xcodeCancel?.(task);
+            },Math.max(0,deadline-Date.now())) : undefined;
+            try {
+              release=await acquireServer(origin,controller.signal,(position)=>{
+                if(run.id===id)run.patch({phase:"병렬 "+group.parallel+" · 서버 대기 "+position+"번째"});
+              });
+              controller.signal.throwIfAborted();
+              if(run.id!==id)throw Error("요청을 중지했습니다.");
+              if(checkpoint)await recordDispatch(checkpointKey,id,group.start);
+              controller.signal.throwIfAborted();
+              run.patch({phase:"병렬 실행 · "+group.parallel});
+              const messageHistory=retries ? [
+                ...input,...(prefix ? [{role:"assistant",content:prefix}] : []),{role:"user",content:"계속해주세요"},
+              ] : input;
+              const text=await api.xcodeChat!({id:task,key:requestKey,profile:s.profile,endpoint:s.endpoint,model:s.model,
+                effort:effort==="server"?undefined:effort,messages:messageHistory});
+              controller.signal.throwIfAborted();
+              if(run.id!==id)throw Error("요청을 중지했습니다.");
+              return {stage:s.harness.stages[i],text:prefix+text,effort:effort || "server",retries,elapsedMs:Math.round(performance.now()-started)};
+            } catch(error) {
+              controller.signal.throwIfAborted();
+              if(run.id!==id || !run.enabled || !String(error).includes("[XCODE_RETRY]")) throw error;
+              uncertainAttempt=true;
+              prefix=branchStreams.get(task) || prefix;
+              run.retryingBranches.add(task);
+              release?.();
+              release=undefined;
+              clearTimeout(timer);
+              await delay("병렬 "+group.parallel,controller.signal);
+              retries++;
+            } finally {release?.();clearTimeout(timer);}
+          }
+        } finally { run.branches.delete(task); run.retryingBranches.delete(task); }
+      }
+      let halt=answers.some((answer,i)=>!answer.skipped && s.harness.policies?.[i]?.stopOnEmpty && !hasHarnessResult(answer.text));
+      for (const group of stageGroups(s.harness)) {
+        if (group.end<=answers.length) continue;
+        const start=answers.length;
+        const indices=Array.from({length:group.end-start},(_,i)=>start+i);
+        const prior=answers.slice();
+        const last=prior.at(-1)?.text;
+        const active=indices.filter(i=>!halt && stageAllowed(s.harness.policies?.[i],last));
+        if (active.length && group.requireReview) await approve(group);
+        const collected=new Map<number,Turn["answers"][number]>();
+        if (group.parallel && active.length>1) {
+          run.patch({preview:"",phase:"병렬 실행 · "+group.parallel});
+          branchStreams.clear();
+          const results=await Promise.allSettled(active.map(i=>parallelStep(i,group,prior)));
+          branchStreams.clear();
+          const failed=results.find(result=>result.status==="rejected");
+          if(failed?.status==="rejected"){uncertainAttempt=true;throw failed.reason;}
+          results.forEach((result,index)=>{if(result.status==="fulfilled")collected.set(active[index],result.value);});
+        } else for (const i of active) {
+          const started=performance.now();
+          const result=await ask("단계 "+(i+1)+" / "+s.harness.stages.length,i,false,structured ? inputFor(i,prior):undefined);
+          collected.set(i,{stage:s.harness.stages[i],...result,elapsedMs:Math.round(performance.now()-started)});
+        }
+        for (const i of indices) {
+          const answer=collected.get(i) || {stage:s.harness.stages[i],text:"",skipped:halt ? "이전 단계에서 중단됨" : "실행 조건 불충족"};
+          answers.push(answer);
+          messages.push({role:"assistant",content:answer.text},{role:"user",content:"현재 단계: "+(i+2)});
+          if(!answer.skipped && s.harness.policies?.[i]?.stopOnEmpty && !hasHarnessResult(answer.text))halt=true;
+        }
+        if (checkpoint) await saveProgress(checkpointKey,{id:checkpoint.id,answers,partial:""});
+        uncertainAttempt=false;
       }
       const next = {
         ...s,
@@ -1052,13 +1156,11 @@ export default function Xcode({
       };
       if (new Blob([JSON.stringify(next)]).size > 4800000)
         throw Error("세션 저장 한도에 도달했습니다. 새 세션으로 이어가세요.");
-      await finish({
-        runId: checkpoint?.id ?? id, sourceHistory,
-        prompt,
-        files: selectedFiles,
-        answers,
-        execution,
-      });
+      const savedTurn:Turn = {
+        runId:checkpoint?.id ?? id,sourceHistory,prompt,files:selectedFiles,answers,execution,
+        replay:checkpoint?.replay || (replay ? {parentTurn:replay.turn,stage:replay.stage} : undefined),
+      };
+      await finish(savedTurn);
       if (checkpoint) {
         checkpoint = undefined;
         await clearCheckpoint(checkpointKey);
@@ -1066,7 +1168,7 @@ export default function Xcode({
       }
       if (form && answers.length) run.patch({formReview:{id,text:answers[answers.length-1].text,
         files:[...(sourceHistory || []).flatMap(([ti,fi])=>s.turns[ti]?.files[fi] || []),...evidence]}});
-      continuation={...base,turns:next.turns};
+      continuation=replay ? {...session,turns:[...session.turns,savedTurn]} : {...base,turns:next.turns};
       if (run.snapshot().waiting.some(q=>q.id===id))
         await run.updateWaiting(items=>items.filter(q=>q.id!==id));
       if (saved && run.snapshot().prompt===saved.prompt) consumeInput(saved.prompt,saved.files);
@@ -1076,7 +1178,7 @@ export default function Xcode({
         "sources" in f && f.sources?.length ? [[s.turns.length,j] as [number,number]]:[])];
       let completed = s.turns.length + 1;
       messages.pop(); // No next harness stage after the final answer.
-      while (run.id === id && run.enabled && s.repeatCompleted && !run.snapshot().waiting.length) {
+      while (run.id === id && run.enabled && !replay && !saved?.replay && s.repeatCompleted && !run.snapshot().waiting.length) {
         await delay("다음 대화 대기");
         if (run.snapshot().waiting.length) break;
         run.patch({
@@ -1144,11 +1246,29 @@ export default function Xcode({
       off?.();
       await run.settled();
       run.activeItem="";
-      run.patch({ busy: false, phase: "" });
+      run.patch({ busy: false, phase: "", approval:undefined });
       run.id = "";
       if (continuation && !run.snapshot().queuePaused)
         void drain(continuation).catch(e=>run.patch({queuePaused:true,error:String(e)}));
     }
+  }
+  async function replayStage(turnIndex:number,index:number) {
+    if (readonly || busy || submitting || waiting.length || recovery) {
+      setError("진행 중인 실행과 대기열을 정리한 뒤 단계를 재실행하세요.");
+      return;
+    }
+    const turn=s.turns[turnIndex], answer=turn?.answers[index];
+    if(!turn || !answer || turn.replay) return;
+    const recorded=turn.execution?.configuration;
+    const original=recorded && validHarness(recorded) ? recorded : s.harness;
+    const stage=recorded?.stages[index] || answer.stage;
+    if (!stage.trim()) return;
+    const harness:Harness={...original,stages:[stage],stageEfforts:[original.stageEfforts?.[index] || ""],policies:undefined};
+    const item:QueuedPrompt={id:crypto.randomUUID(),prompt:turn.prompt,files:turn.files,templates:[],omitted:[],
+      endpoint:s.endpoint,model:s.model,harness};
+    await send(undefined,item,{...s,turns:s.turns.slice(0,turnIndex)},{
+      turn:turnIndex,stage:index,prior:turn.answers.slice(0,index).filter(item=>!item.skipped && item.text).map(item=>item.text),
+    });
   }
   return (
     <section
@@ -1173,6 +1293,7 @@ export default function Xcode({
       <header className="chat-header">
         <h2>xcode</h2>
         <span title={[s.model, s.endpoint].filter(Boolean).join(" · ")}>{s.model}</span>
+        <XcodeSessionTools session={s} page={page} access={access} readonly={readonly} onImport={onImport}/>
         <small className="connection-source" title={s.endpoint}>
           {connectionLabel}{savedDefaultToken && " · 저장된 토큰 사용"}
         </small>
@@ -1197,6 +1318,8 @@ export default function Xcode({
         <fieldset disabled={readonly} className="recovery-review">
           <legend>{needsDeliveryReview ? "전송 결과 확인 필요" : "중단된 실행 복구"}</legend>
           {needsDeliveryReview && <p>{reviewText}</p>}
+          {recovery.recoveryState==="received" && <p>답변 수신 완료 · 로컬 저장 대기</p>}
+          {recovery.recoveryState==="unsent" && <p>미완료 단계의 서버 전송 전 중단</p>}
           <p>
             {recovery.prompt} · 완료 {recovery.answers.length}/
             {recovery.harness.stages.length}단계 · {recovery.model}
@@ -1207,7 +1330,7 @@ export default function Xcode({
               <pre>{recovery.partial}</pre>
             </details>
           )}
-          <button onClick={() => void send(recovery)}>
+          <button disabled={submitting} onClick={() => void resumeSaved(recovery)}>
             {recovery.answers.length === recovery.harness.stages.length
               ? "완료 결과 저장"
               : needsDeliveryReview ? "확인 후 미완료 단계 재실행" : "미완료 단계부터 재실행"}
@@ -1227,11 +1350,11 @@ export default function Xcode({
         </fieldset>
       )}
       {run.snapshot().form && documentPanel!=="form" && !readonly && <button className="application-resume" onClick={()=>setDocumentPanel("form")}>Office 검토 초안 열기</button>}
-      <div hidden={documentPanel !== "form"}><OfficeForm sessionKey={checkpointKey} form={run.snapshot().form} review={run.snapshot().formReview} setForm={form=>run.patch({form,formReview:undefined})} close={()=>setDocumentPanel(null)} disabled={busy||readonly} answer={s.turns.at(-1)?.answers.at(-1)?.text||""}
+      <div hidden={documentPanel !== "form"}><OfficeForm sessionKey={checkpointKey} form={run.snapshot().form} review={run.snapshot().formReview} setForm={form=>run.patch({form,formReview:undefined})} close={()=>setDocumentPanel(null)} disabled={busy||readonly} answer={lastAnswer(s.turns.at(-1))?.text||""}
         answerFiles={[...(s.turns.at(-1)?.sourceHistory || []).flatMap(([ti,fi])=>s.turns[ti]?.files[fi] || []),...(s.turns.at(-1)?.files || [])]} prepare={text=>setPrompt([prompt,text].filter(Boolean).join("\n\n"))}/></div>
       {local && api.wordCapture && <div hidden={documentPanel !== "word"}>
         <WordSelection close={()=>setDocumentPanel(null)} disabled={busy || readonly}
-          answer={s.turns.at(-1)?.answers.at(-1)?.text || ""}
+          answer={lastAnswer(s.turns.at(-1))?.text || ""}
           attach={(name,text)=>setFiles(previous=>[...previous,{name,text}])}/>
       </div>}
       <div className="chat-layout" data-settings={showSettings && !settingsExpanded}>
@@ -1347,6 +1470,7 @@ export default function Xcode({
                   <option key={n}>{n}</option>
                 ))}
               </select>
+              {editedOrigin && <small aria-live="polite">실행 {serverLoad.active}개 · 서버 대기 {serverLoad.waiting}개</small>}
             </label>
             <label>
               연결 진단 입력
@@ -1451,6 +1575,7 @@ export default function Xcode({
                   ))}
                 </select>
               </label>
+              <HarnessPlan harness={edited.harness} edit={policies=>harness({policies})}/>
               {edited.harness.stages.map((stage, i) => (
                 <div key={i}>
                   <label>
@@ -1499,7 +1624,9 @@ export default function Xcode({
                         efforts[i],
                         efforts[i - 1],
                       ];
-                      harness({ stages, stageEfforts: efforts });
+                      const policies=edited.harness.policies?.slice();
+                      if(policies)[policies[i-1],policies[i]]=[policies[i],policies[i-1]];
+                      harness({ stages, stageEfforts: efforts,policies });
                     }}
                   >
                     위로
@@ -1509,6 +1636,7 @@ export default function Xcode({
                     onClick={() =>
                       harness({
                         stages: edited.harness.stages.filter((_, j) => j !== i),
+                        policies:edited.harness.policies?.filter((_,j)=>j!==i),
                         stageEfforts: edited.harness.stageEfforts?.filter(
                           (_, j) => j !== i,
                         ),
@@ -1524,6 +1652,7 @@ export default function Xcode({
                 onClick={() =>
                   harness({
                     stages: [...edited.harness.stages, ""],
+                    policies:edited.harness.policies && [...edited.harness.policies,{}],
                     stageEfforts: edited.harness.stageEfforts && [
                       ...edited.harness.stageEfforts,
                       "",
@@ -1704,14 +1833,25 @@ export default function Xcode({
         {busy && s.autoRetry && run.enabled && phase !== "연결 진단" && <button className="button small stop-automatic"
           type="button" onClick={() => {
             run.enabled = false;
-            run.wait?.abort();
+            if(!approval) run.wait?.abort();
+            for (const id of run.retryingBranches) {
+              run.branches.get(id)?.abort(Error("자동 요청을 중지했습니다."));
+              void api.xcodeCancel?.(id);
+            }
             if (run.automatic) {
               run.request?.abort(Error("자동 요청을 중지했습니다."));
               void api.xcodeCancel?.(run.id);
             }
             run.patch({ phase: "자동 요청 중지 중" });
           }}>자동 요청 중지</button>}
+        {approval && <div className="harness-approval" aria-label="하네스 단계 승인">
+          <strong>{approval.stage} 시작 대기</strong>
+          <p>{s.harness.stages.slice(approval.start,approval.end).map((stage,index)=><span key={index}>{stage.split("\n")[0]} </span>)}</p>
+          <button type="button" disabled={readonly} onClick={()=>run.confirm?.()}>이 단계 승인 및 실행</button>
+          <button type="button" onClick={()=>run.cancel()}>실행 중단</button>
+        </div>}
         <ChatTimeline
+          onReplay={replayStage} modelName={s.model}
           focusTurn={focusTurn} appliedRecord={appliedRecord} workspacePages={access.notes}
           applyAnswer={applyToNotes}
           openHistory={()=>setMaterial({kind:"history"})}
@@ -2008,8 +2148,12 @@ export default function Xcode({
             <details>
               <summary>전송 미리보기</summary>
               <p>
-                선택 텍스트 {textBytes.toLocaleString()} 바이트 · 이미지·PDF
-                전송량 별도
+                선택 텍스트 {budget.total.toLocaleString()} 바이트 · 이미지·PDF {budget.media}개
+              </p>
+              <dl className="context-budget" aria-label="전송 입력 구성">
+                {budget.segments.map(part=><div key={part.key}><dt>{part.label}</dt><dd>{part.bytes.toLocaleString()} B</dd></div>)}
+              </dl>
+              <p className="muted">모델별 토크나이저와 미디어 처리에 따라 실제 토큰 수가 달라집니다.
               </p>
               <p>
                 {s.model} · {s.endpoint}

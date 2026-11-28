@@ -30,6 +30,7 @@ function createRun(scope: string, page: string) {
     outcome:"" as ""|"failed"|"complete",
     preview: "",
     phase: "",
+    approval: undefined as {stage:string;start:number;end:number} | undefined,
     error: "",
     prompt: savedPrompt,
     draftError: "",
@@ -109,6 +110,9 @@ function createRun(scope: string, page: string) {
     automatic: false,
     request: null as AbortController | null,
     wait: null as AbortController | null,
+    branches: new Map<string,AbortController>(),
+    retryingBranches: new Set<string>(),
+    confirm: undefined as undefined | (()=>void),
     snapshot: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -163,6 +167,10 @@ function createRun(scope: string, page: string) {
       record.patch({queuePaused:true});
       record.request?.abort();
       record.wait?.abort();
+      for (const [request,controller] of record.branches) {
+        controller.abort();
+        void api.xcodeCancel?.(request);
+      }
       if (id) void api.xcodeCancel?.(id);
     },
   };

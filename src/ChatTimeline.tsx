@@ -1,3 +1,4 @@
+import { lastAnswer } from "./xcode-harness";
 import {diffLines} from "diff";
 import {noteBlocks,type WorkspaceOrigin,type TextInput} from "./workspace-input";
 import type {Note} from "./types";
@@ -62,6 +63,7 @@ function Question({ prompt, files }: { prompt: string; files: string[] }) {
 }
 
 export default function ChatTimeline({
+  onReplay,modelName,
   turns,
   reading,
   pending,
@@ -93,6 +95,8 @@ export default function ChatTimeline({
   workspacePages:Note[];
   folders:{id:string;title:string}[];
   defaultFolder:string;
+  onReplay:(turn:number,stage:number)=>Promise<void>;
+  modelName:string;
   savePage:(index:number,kind:"note"|"branch",title:string,parent:string)=>Promise<void>;
 }) {
   const view = useRef<HTMLDivElement>(null),
@@ -114,13 +118,14 @@ export default function ChatTimeline({
   }, [turns.length, preview, phase, pending, error]);
   const [finding,setFinding]=useState(false), [query,setQuery]=useState(""), [match,setMatch]=useState(0);
   const [quote,setQuote]=useState<{index:number;text:string;markdown?:string}>();
+  const [replay,setReplay]=useState<{turn:number;stage:number}>();
   const [saving,setSaving]=useState<{index:number;kind:"note"|"branch";title:string;parent:string}>();
   const [savingBusy,setSavingBusy]=useState(false);
   const savedPosition=useRef({top:0,follow:true});
   const findInput=useRef<HTMLInputElement>(null);
   const results=useMemo(()=>{
     const term=query.trim().toLocaleLowerCase();
-    return term ? turns.flatMap((t,index)=>[t.prompt,t.answers.at(-1)?.text || ""].flatMap((text,part)=>
+    return term ? turns.flatMap((t,index)=>[t.prompt,lastAnswer(t)?.text || ""].flatMap((text,part)=>
       text.toLocaleLowerCase().includes(term) ? [{index,part}] : [])) : [];
   },[turns,query]);
   function openFind(){
@@ -206,7 +211,7 @@ export default function ChatTimeline({
           </div>
         )}
         {turns.map((t, i) => {
-          const last = t.answers.at(-1);
+          const last = lastAnswer(t);
           const files=t.sourceHistory ? [...t.sourceHistory.flatMap(([ti,fi])=>turns[ti]?.files[fi] || []),...t.files] : turns.slice(0,i+1).flatMap(turn=>turn.files);
           const apply=(text:string)=>applyAnswer(text,i,t.runId,answerCitations(last?.text || "",files).map(c=>c.label));
           const blocks=blockSelection?.index===i ? noteBlocks(last?.text || "") : [];
@@ -298,6 +303,7 @@ export default function ChatTimeline({
                       ].join(" · ")}
                     </p>
                   )}
+                  {t.replay && <small>대화 {t.replay.parentTurn+1} · 단계 {t.replay.stage+1} 재실행</small>}
                   {t.answers.map((a, j) => (
                     <details key={j}>
                       <summary>
@@ -313,7 +319,17 @@ export default function ChatTimeline({
                           .filter(Boolean)
                           .join(" · ")}
                       </small>
-                      {j < t.answers.length - 1 && <Answer text={a.text} />}
+                      {a.skipped ? <p>{a.skipped}</p> : j < t.answers.length - 1 && <Answer text={a.text} />}
+                      {!t.replay && !readonly && <button type="button" disabled={busy}
+                        onClick={()=>setReplay({turn:i,stage:j})}>이 단계 재실행</button>}
+                      {replay?.turn===i && replay.stage===j && <>
+                        <p>현재 모델 {modelName}에서 단계 {j+1}만 실행합니다.</p>
+                        <button type="button" disabled={busy} onClick={()=>{
+                          const selected=replay;setReplay(undefined);
+                          void onReplay(selected.turn,selected.stage).catch(error=>setCopyError(String(error)));
+                        }}>재실행 확인</button>
+                        <button type="button" onClick={()=>setReplay(undefined)}>취소</button>
+                      </>}
                     </details>
                   ))}
                   {t.execution?.configuration &&
