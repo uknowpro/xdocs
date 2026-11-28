@@ -7,6 +7,7 @@ import {formInstruction, inspectForm, templateFiles} from "./office-form";
 import OfficeForm from "./OfficeForm";
 import SessionSettingsJson from "./SessionSettingsJson";
 import ChatTimeline from "./ChatTimeline";
+import ConnectionProbeHistory from "./ConnectionProbeHistory";
 import { ArrowUp, ChevronRight, Ellipsis, Maximize2, Minimize2, Paperclip, SkipForward, SlidersHorizontal, Square } from "lucide-react";
 import WordSelection from "./WordSelection";
 import ProjectInputs from "./ProjectInputs";
@@ -20,6 +21,7 @@ import {
 import {
   connectionFailureDetails,
   diagnosticFailure,
+  recordConnectionProbe,
   testXcodeConnection,
   type Probe,
 } from "./xcode-diagnostic";
@@ -415,9 +417,12 @@ export default function Xcode({
         model: edited.model,
         key,
       }, kind, id, controller.signal);
+      if (!key.trim()) recordConnectionProbe(edited, kind, kind === "text" || text.includes("판독에 성공했습니다."));
       setReport({ target, text });
     } catch (error) {
-      setReport({ target, text: controller.signal.aborted ? "연결 테스트를 중지했습니다." : diagnosticFailure(error) });
+      const text = controller.signal.aborted ? "연결 테스트를 중지했습니다." : diagnosticFailure(error);
+      if (!key.trim() && !controller.signal.aborted && !/전송을 취소/.test(text)) recordConnectionProbe(edited, kind, false);
+      setReport({ target, text });
     } finally {
       run.request = null;
       run.id = "";
@@ -504,6 +509,9 @@ export default function Xcode({
   const [copiedDiagnostic, setCopiedDiagnostic] = useState("");
   useEffect(() => setCopiedDiagnostic(""), [error]);
   const nextOnStop = !readonly && phase !== "연결 진단" && nextWaiting && !targetChanged(nextWaiting);
+  const destinationChanged = !sameChatEndpoint(s.endpoint, edited.endpoint) || s.model !== edited.model;
+  const queuedForOtherTarget = destinationChanged ? waiting.filter(item =>
+    !sameChatEndpoint(item.endpoint, edited.endpoint) || item.model !== edited.model).length : 0;
   const needsConnection = /HTTP (401|403|404|407)|인증서|프록시|API 주소|모델명|토큰을 확인/.test(error);
   const errorIssue = /사용량 또는 요청 한도|HTTP 429/.test(error) ? "사용량 또는 요청 한도에 도달함" :
     /연결이 (중단|끊겼)|연결할 수 없|도달할 수 없|응답 시간이 초과|서버 일시 오류/.test(error) ? "모델 연결이 끊김" :
@@ -1290,6 +1298,13 @@ export default function Xcode({
             <button type="button" onClick={() => void diagnose("text", "basic")}>연결 테스트</button>
             {report?.target === "basic" && <small role="status">{report.text}</small>}
           </div>}
+          <ConnectionProbeHistory connection={edited} />
+          {destinationChanged && <aside className="session-destination-preview" aria-label="저장 후 연결 적용 범위">
+            <strong>이 세션에 적용</strong>
+            <span>저장된 연결 · {s.model} · {s.endpoint}</span>
+            <span>변경할 연결 · {edited.model} · {editedAddress || "API 주소 확인 필요"}</span>
+            {queuedForOtherTarget > 0 && <span>기존 대기 메시지 {queuedForOtherTarget}건은 등록 당시 연결을 유지합니다. 새 연결로 보내려면 해당 항목에서 확인하세요.</span>}
+          </aside>}
         </fieldset>
               <details className="chat-connection-options">
                 <summary>연결 옵션</summary>
@@ -1664,7 +1679,7 @@ export default function Xcode({
         />
             </div>
           </div>
-        <div className="session-settings-save">
+        <div className="session-settings-save configuration-actions">
           <button type="button" className="settings-expand" ref={settingsExpandButton}
             aria-label={settingsExpanded ? "확대 설정 닫기" : "세션 설정 크게 보기"}
             title={settingsExpanded ? "확대 설정 닫기" : "세션 설정 크게 보기"}

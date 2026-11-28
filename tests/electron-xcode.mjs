@@ -772,7 +772,11 @@ try {
   caseMode = "normal";
   await connect.click();
   await expect(defaults.getByRole("status")).toContainText("SSE 텍스트 응답");
+  const probeHistory = defaults.getByText("이 연결의 검사 기록", { exact: true });
+  await probeHistory.click();
+  await expect(defaults.locator(".connection-probe-history")).toContainText("텍스트 · 통과");
   await defaults.getByLabel("API 주소").fill(defaultEndpoint);
+  await expect(probeHistory).toBeHidden();
   await defaults.getByLabel("모델명", {exact:true}).fill(defaultModel);
   await expect(defaults.getByRole("checkbox", { name: "사내 HTTP 연결 허용", exact: true })).toHaveCount(0);
   if (canStore) await defaults.getByLabel("API 토큰 (선택)").fill("global-test-token");

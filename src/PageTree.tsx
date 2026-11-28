@@ -1,5 +1,6 @@
 import {sessionStatus,type SessionActivity} from "./xcode-run";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
+import { placePopup } from "./popup-position";
 import {
   ChevronDown,
   ChevronRight,
@@ -209,7 +210,18 @@ export default function PageTree({
   }
   const [moving, setMoving] = useState(""),
     [message, setMessage] = useState("");
-  const [position, setPosition] = useState({ left: 0, top: 0 });
+  const popup = useRef<HTMLDivElement>(null);
+  const popupTrigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!moving || !popup.current || !popupTrigger.current) return;
+    const anchor = popupTrigger.current.getBoundingClientRect();
+    placePopup(popup.current, anchor.right - popup.current.offsetWidth, anchor.bottom + 3, anchor.top - 3);
+    popup.current.querySelector<HTMLElement>("button,select")?.focus({ preventScroll: true });
+  }, [moving]);
+  function closePopup() {
+    setMoving("");
+    popupTrigger.current?.focus({ preventScroll: true });
+  }
   useEffect(() => {
     if (!moving) return;
     const dismiss = (ev: Event) => {
@@ -286,8 +298,7 @@ export default function PageTree({
     );
   }
   function togglePopup(button:HTMLButtonElement,key:string) {
-    const rect = button.getBoundingClientRect();
-    setPosition({left:Math.max(4,Math.min(innerWidth-204,rect.right-192)),top:Math.max(4,Math.min(innerHeight-125,rect.bottom+2))});
+    popupTrigger.current = button;
     setMenu("");
     setMoving(moving === key ? "" : key);
   }
@@ -299,7 +310,7 @@ export default function PageTree({
     setHint({text:displayPath(entry),x:Math.min(rect.left,Math.max(8,window.innerWidth-300)),y:Math.max(8,Math.min(rect.bottom+3,window.innerHeight-84))});
   }
   return (
-    <nav onScroll={()=>setHint(undefined)} className="note-list page-tree" aria-label="보관함 페이지" tabIndex={-1}
+    <nav onScroll={()=>{ setHint(undefined); setMoving(""); }} className="note-list page-tree" aria-label="보관함 페이지" tabIndex={-1}
       onKeyDown={event => {
         if (readonly || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey ||
           (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input, textarea, select")))) return;
@@ -485,21 +496,16 @@ export default function PageTree({
                   className="page-move page-popup"
                   role="group"
                   aria-label={e.name + " 작업"}
-                  style={position}
+                  ref={popup}
                   onKeyDown={(ev) => {
                     if (ev.key === "Escape") {
-                      setMoving("");
-                      (
-                        ev.currentTarget.previousElementSibling?.querySelector(
-                          '[aria-expanded="true"].page-add',
-                        ) as HTMLElement
-                      )?.focus();
+                      ev.stopPropagation();
+                      closePopup();
                     }
                   }}
                 >
                   {n && (
                     <button
-                      autoFocus
                       onClick={() => {
                         setMoving("");
                         onRename(n);
@@ -525,10 +531,10 @@ export default function PageTree({
                   </button>
                 </div>
               )}
-              {moving === "options:"+e.key && <div className="page-popup" style={position} role="group" aria-label="폴더 추가 옵션"
-                onKeyDown={event => {if (event.key === "Escape") {setMoving(""); event.currentTarget.previousElementSibling?.querySelector<HTMLButtonElement>('[title="폴더 추가 옵션"]')?.focus();}}}>
+              {moving === "options:"+e.key && <div className="page-popup" ref={popup} role="group" aria-label="폴더 추가 옵션"
+                onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); closePopup(); } }}>
                 <label>+ 기본 동작
-                  <select autoFocus aria-label="+ 기본 동작" value={sessionFolders.has(e.key) ? "xcode" : "note"}
+                  <select aria-label="+ 기본 동작" value={sessionFolders.has(e.key) ? "xcode" : "note"}
                     onChange={event => configureFolder(e.key,event.target.value === "xcode")}>
                     <option value="note">새 노트</option><option value="xcode">새 xcode 세션</option>
                   </select>

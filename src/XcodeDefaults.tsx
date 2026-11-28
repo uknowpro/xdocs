@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { chatCompletionsEndpoint, sameChatEndpoint } from "../desktop/builder-model.mjs";
 import { api } from "./api";
-import { diagnosticFailure, testXcodeConnection } from "./xcode-diagnostic";
+import { diagnosticFailure, recordConnectionProbe, testXcodeConnection } from "./xcode-diagnostic";
+import ConnectionProbeHistory from "./ConnectionProbeHistory";
 import { serverOrigin } from "./xcode-queue";
 import type { ModelProfile } from "./types";
 import type { SessionConnection } from "./xcode-session";
@@ -38,6 +39,7 @@ export default function XcodeDefaults() {
   const [keyOrigin, setKeyOrigin] = useState("");
   const [testing, setTesting] = useState(false);
   const testRequest = useRef<{ id: string; controller: AbortController } | undefined>(undefined);
+  const testedToken = useRef<{ endpoint: string; model: string; passed: boolean } | undefined>(undefined);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -83,11 +85,23 @@ export default function XcodeDefaults() {
     setTesting(true);
     setStatus("");
     setError("");
+    const connection = { ...draft, profile };
     try {
-      const text = await testXcodeConnection({ ...draft, profile, key: key.trim() }, "text", request.id, request.controller.signal);
-      if (testRequest.current === request) setStatus(text);
+      const text = await testXcodeConnection({ ...connection, key: key.trim() }, "text", request.id, request.controller.signal);
+      if (testRequest.current === request) {
+        if (key.trim()) testedToken.current = { endpoint: connection.endpoint, model: connection.model, passed: true };
+        else recordConnectionProbe(connection, "text", true);
+        setStatus(text);
+      }
     } catch (cause) {
-      if (testRequest.current === request) setError(diagnosticFailure(cause));
+      if (testRequest.current === request) {
+        const message = diagnosticFailure(cause);
+        if (!request.controller.signal.aborted && !/전송을 취소/.test(message)) {
+          if (key.trim()) testedToken.current = { endpoint: connection.endpoint, model: connection.model, passed: false };
+          else recordConnectionProbe(connection, "text", false);
+        }
+        setError(message);
+      }
     } finally {
       if (testRequest.current === request) {
         testRequest.current = undefined;
@@ -128,11 +142,15 @@ export default function XcodeDefaults() {
         });
         setProfiles(updated);
         next.profile = name;
+        const tested = testedToken.current;
+        if (tested && tested.model.trim() === model && sameChatEndpoint(tested.endpoint, endpoint))
+          recordConnectionProbe(next, "text", tested.passed);
       }
       localStorage.setItem(storageKey, JSON.stringify(next));
       setSaved(next);
       setDraft(next);
       setKey("");
+      testedToken.current = undefined;
       setStatus("기본 연결을 저장했습니다.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -146,6 +164,7 @@ export default function XcodeDefaults() {
     setSaved(undefined);
     setDraft(empty);
     setKey("");
+    testedToken.current = undefined;
     setError("");
     setStatus("기본 연결을 해제했습니다.");
   }
@@ -172,6 +191,7 @@ export default function XcodeDefaults() {
                     (candidate) => candidate.name === event.target.value,
                   );
                   setKey("");
+                  testedToken.current = undefined;
                   update(
                     item
                       ? {
@@ -195,6 +215,7 @@ export default function XcodeDefaults() {
           <label>
             API 주소
             <input
+              id="settings-model-endpoint"
               required
               value={draft.endpoint}
               placeholder="https://server.example/v1"
@@ -204,6 +225,7 @@ export default function XcodeDefaults() {
           <label>
             모델명
             <input
+              id="settings-model-name"
               required
               value={draft.model}
               onChange={(event) =>
@@ -214,11 +236,13 @@ export default function XcodeDefaults() {
           <label>
             API 토큰 (선택)
             <input
+              id="settings-model-token"
               type="password"
               autoComplete="off"
               value={key}
               onChange={(event) => {
                 setKey(event.target.value);
+                testedToken.current = undefined;
                 setKeyOrigin(origin);
                 setStatus("");
                 setError("");
@@ -237,7 +261,9 @@ export default function XcodeDefaults() {
             변경한 주소에서 입력한 토큰 사용
           </button>}
         </fieldset>
-        <div className="xcode-defaults-actions">
+        {saved && <small className="connection-scope-note">기본 연결은 새 세션에 적용됩니다. 열린 세션에서 적용하려면 세션 설정의 기본 연결을 선택하세요.</small>}
+        <ConnectionProbeHistory connection={{ ...draft, profile }} />
+        <div className="xcode-defaults-actions configuration-actions">
           <div className="row">
             {api.xcodeChat && <button type="button" className="button" disabled={busy || testing || tokenNeedsApproval} onClick={() => void testConnection()}>
               {testing ? "연결 테스트 중…" : "연결 테스트"}

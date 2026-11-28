@@ -29,6 +29,8 @@ import { diffLines } from "diff";
 import IacDiff from "./IacDiff";
 import TerraformRefresh, { TerraformPatchPanel } from "./TerraformRefresh";
 import { usePaneHeight } from "./usePaneHeight";
+import { PanelResize, usePanelWidth } from "./PanelResize";
+import CompactActions from "./CompactActions";
 import NetworkLayout from "./NetworkLayout";
 import { AwsDrawing, type Drawing } from "./AwsDrawing";
 import { backupDrawing, blankDrawing } from "../shared/aws-drawing.mjs";
@@ -576,6 +578,7 @@ export default function ArchitectureDocument({
         focusAttributes.map(attr => `.arch-workspace [${attr}="${CSS.escape(n.id)}"]`)).join(",")
     : "";
   const openingModel = useRef(model);
+  const inspectorWidth = usePanelWidth("xdocs.layout.xinfraInspectorWidth", "--saved-inspector-width");
   const [incomingTerraform, setIncomingTerraform] = useState<ArchitectureModel>();
   const [readingTerraform, setReadingTerraform] = useState(false);
   const [patchPanel, setPatchPanel] = useState(false);
@@ -1197,7 +1200,7 @@ export default function ArchitectureDocument({
         </div>
       )}
       {tab === "canvas" && (
-        <div className={"arch-editor inspector-" + detail} data-palette={paletteOpen} data-rail={railOpen}>
+        <div className={"arch-editor inspector-" + detail} data-palette={paletteOpen} data-rail={railOpen} style={inspectorWidth.style}>
           <aside className="arch-palette" hidden={!paletteOpen}>
             <strong>컴포넌트</strong>
             <select
@@ -1575,6 +1578,7 @@ export default function ArchitectureDocument({
             )}
           </div>
           <div className="arch-review-rail" hidden={!railOpen} data-code-only={codeOnly}>
+          {railOpen && <PanelResize label="Terraform·속성 패널 너비" edge="left" min={240} max={520} width={inspectorWidth.width} resize={inspectorWidth.resize} />}
           <aside
             className="arch-properties"
             onKeyDown={(e) => {
@@ -2118,10 +2122,12 @@ export default function ArchitectureDocument({
               <Download size={15} />
               코드 ZIP 내보내기
             </button>
-            {!readonly && api.importArchitecture && model.sources.length > 0 && <button type="button" className="button"
+            {model.sources.length > 0 && <CompactActions label="Terraform 작업">
+            {!readonly && api.importArchitecture && <button type="button" className="button"
               disabled={readingTerraform || Boolean(incomingTerraform)} onClick={() => void readUpdatedTerraform()}>Terraform 폴더 다시 가져오기</button>}
-            {model.sources.length > 0 && <button type="button" className="button" aria-expanded={patchPanel}
-              onClick={() => setPatchPanel(!patchPanel)}>Terraform 변경분 추출</button>}
+            <button type="button" className="button" aria-expanded={patchPanel}
+              onClick={() => setPatchPanel(!patchPanel)}>Terraform 변경분 추출</button>
+            </CompactActions>}
           </div>
           {patchPanel && <TerraformPatchPanel model={model} baseline={openingModel.current} />}
           {result.errors.map((e, i) => (

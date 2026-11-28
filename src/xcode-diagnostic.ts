@@ -7,6 +7,36 @@ import image from "./assets/diagnostics/sample.png?inline";
 import pdf from "./assets/diagnostics/sample.pdf?inline";
 
 export type Probe = "text" | "image" | "pdf";
+type ProbeResult = { probe: Probe; passed: boolean; checkedAt: string };
+type ConnectionProbes = { key: string; results: ProbeResult[] };
+const probeStorage = "xdocs.xcode.probes.v1";
+
+function probeKey(connection: SessionConnection) {
+  try {
+    return JSON.stringify([chatCompletionsEndpoint(connection.endpoint).href, connection.model.trim(), connection.profile]);
+  } catch { return ""; }
+}
+
+function probeHistory(): ConnectionProbes[] {
+  try {
+    const records = JSON.parse(localStorage.getItem(probeStorage) || "[]");
+    return Array.isArray(records) ? records : [];
+  } catch { return []; }
+}
+
+export function recentConnectionProbes(connection: SessionConnection) {
+  return probeHistory().find(entry => entry.key === probeKey(connection))?.results ?? [];
+}
+
+export function recordConnectionProbe(connection: SessionConnection, probe: Probe, passed: boolean) {
+  const key = probeKey(connection);
+  if (!key || !connection.model.trim()) return;
+  const records = probeHistory();
+  const previous = records.find(entry => entry.key === key)?.results || [];
+  const results = [...previous.filter(result => result.probe !== probe), { probe, passed, checkedAt: new Date().toISOString() }];
+  try { localStorage.setItem(probeStorage, JSON.stringify([{ key, results }, ...records.filter(entry => entry.key !== key)].slice(0, 30))); }
+  catch { /* The current test result is still visible if local storage is unavailable. */ }
+}
 export function diagnosticInput(kind: Probe) {
   const prompt = {
     type: "text",

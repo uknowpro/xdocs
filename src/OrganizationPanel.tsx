@@ -86,7 +86,7 @@ export default function OrganizationPanel({
             <input required value={server} disabled={busy} onChange={event => setServer(event.target.value)}
               placeholder="https://notes.example.com" />
           </label>
-          <div className="row">
+          <div className="configuration-actions organization-actions">
             <button type="submit" className="button primary" disabled={busy || !isDesktop || !server.trim()}>
               <LogIn size={15} />{step === "login" ? "브라우저 로그인 대기 중…" : "브라우저에서 SSO 로그인"}
             </button>
@@ -126,7 +126,7 @@ export default function OrganizationPanel({
             </button>
           </div>
         ))}
-        {(step === "workspace" || connectedWorkspace) && <div className="row organization-actions">
+        {(step === "workspace" || connectedWorkspace) && <div className="configuration-actions organization-actions">
           {step === "workspace" && <button className="button" disabled={busy} onClick={() => {
             setList([]);
             setError("");

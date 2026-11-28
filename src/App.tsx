@@ -56,6 +56,7 @@ import {
 } from "../shared/infrastructure.mjs";
 import SheetTable from "./SheetTable";
 import SheetImportPreview, { type SheetImport } from "./SheetImportPreview";
+import { PanelResize, usePanelWidth } from "./PanelResize";
 import {
   decodeWorkbook,
   encodeWorkbook,
@@ -125,6 +126,22 @@ import Graph from "./Graph";
 const BlockEditor = lazy(() => import("./BlockEditor"));
 const CollaborationEditor = lazy(() => import("./CollaborationEditor"));
 type Theme = "light" | "gray" | "dark" | "system";
+const settingsSections = [["general", "일반"], ["workspace", "워크스페이스"], ["xcode", "xcode 기본 연결"],
+  ["organization", "조직 연결"], ["about", "앱 정보"]] as const;
+type SettingsSection = typeof settingsSections[number][0];
+const settingEntries: { section: SettingsSection; label: string; keywords: string; target: string; desktop?: boolean }[] = [
+  { section: "general", label: "화면 테마", keywords: "색상 다크 화이트 그레이 theme", target: "settings-theme" },
+  { section: "general", label: "화면 밀도", keywords: "컴팩트 간격 sidebar compact density", target: "settings-density" },
+  { section: "workspace", label: "워크스페이스 폴더", keywords: "보관함 경로 로컬 workspace directory", target: "settings-vault" },
+  { section: "workspace", label: "백업 및 복원", keywords: "보관함 backup restore", target: "settings-backup", desktop: true },
+  { section: "workspace", label: "Markdown / HTML 가져오기", keywords: "노트 가져오기 import", target: "settings-import" },
+  { section: "xcode", label: "xcode 기본 API 주소", keywords: "모델 endpoint api url 서버 주소", target: "settings-model-endpoint" },
+  { section: "xcode", label: "xcode 기본 모델명", keywords: "모델 id model deepseek", target: "settings-model-name" },
+  { section: "xcode", label: "xcode 기본 API 토큰", keywords: "모델 api token 인증 키 secret", target: "settings-model-token" },
+  { section: "organization", label: "조직 연결", keywords: "sso 로그인 회사 서버 organization", target: "settings-organization" },
+  { section: "about", label: "앱 업데이트", keywords: "갱신 최신 버전 update release", target: "settings-update", desktop: true },
+  { section: "about", label: "라이선스 정보", keywords: "저작권 license", target: "license-button" },
+];
 export default function App() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const workspaceRoot = useRef(workspace?.root);
@@ -148,10 +165,25 @@ export default function App() {
   );
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [settings, setSettings] = useState<boolean | "license">(false);
-  const [settingsSection, setSettingsSection] = useState<"general" | "workspace" | "xcode" | "organization" | "about">("general");
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
+  const [settingsQuery, setSettingsQuery] = useState("");
+  const [settingTarget, setSettingTarget] = useState("");
+  const sidebarWidth = usePanelWidth("xdocs.layout.sidebarWidth", "--saved-sidebar-width");
+  const [density, setDensity] = useState(() => localStorage.getItem("xdocs.density") === "compact" ? "compact" : "normal");
   useEffect(() => {
-    if (settings === false) setSettingsSection("general");
+    if (settings === false) {
+      setSettingsSection("general");
+      setSettingsQuery("");
+      setSettingTarget("");
+    }
   }, [settings]);
+  useLayoutEffect(() => {
+    if (!settingTarget || settings !== true) return;
+    const field = document.getElementById(settingTarget);
+    field?.scrollIntoView({ block: "nearest" });
+    field?.focus({ preventScroll: true });
+    setSettingTarget("");
+  }, [settingsSection, settingTarget, settings]);
   const returningFromLicense = useRef(false);
   const [organizationPanel, setOrganizationPanel] = useState(false);
   const [collaborating, setCollaborating] = useState(false);
@@ -996,8 +1028,14 @@ export default function App() {
     ? (isFolderPage(naming.existing) ? "폴더 이름 변경" : "페이지 이름 변경")
     : (naming?.kind ? "페이지 이름" : "폴더 이름");
   const isToolPage = Boolean(sheetData || infraData || architectureData || xcode || analyzer || builder || flow);
+  const settingsTerms = settingsQuery.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const settingResults = settingEntries.filter(entry =>
+    (entry.section !== "xcode" || Boolean(api.saveXcodeProfile)) &&
+    (entry.target !== "settings-backup" || (!shared && Boolean(api.backupWorkspace || api.restoreBackupCopy))) &&
+    (entry.target !== "settings-update" || Boolean(updateState)) &&
+    (!entry.desktop || isDesktop) && settingsTerms.every(term => (entry.label + " " + entry.keywords).toLocaleLowerCase().includes(term)));
   return (
-    <div className={`app ${sidebar ? "" : "sidebar-hidden"}`}>
+    <div className={`app ${sidebar ? "" : "sidebar-hidden"}`} data-density={density} style={sidebarWidth.style}>
       <header ref={titleBar} className={api.setWindowTitleBar ? "titlebar titlebar-overlay" : "titlebar"}>
         <div className="wordmark">
           xdocs<span>.</span>
@@ -1400,6 +1438,7 @@ export default function App() {
             <span>환경 설정</span>
           </button>
         </div>
+        {sidebar && !compactNav && <PanelResize label="왼쪽 메뉴 너비" edge="right" min={165} max={420} width={sidebarWidth.width} resize={sidebarWidth.resize} />}
       </aside>
       <main ref={mainPane} className="main" inert={compactNav && drawer}>
         {sessionTabs.length > 1 && (
@@ -2357,11 +2396,19 @@ export default function App() {
                 <X size={20} />
               </button>
             </header>
+            <div className="settings-search">
+              <label htmlFor="settings-search">설정 검색</label>
+              <input id="settings-search" type="search" value={settingsQuery} onChange={event => setSettingsQuery(event.target.value)} />
+              {!!settingsTerms.length && <div className="settings-matches">
+                {settingResults.length ? settingResults.map(entry => <button type="button" key={entry.target} onClick={() => {
+                  setSettingsSection(entry.section);
+                  setSettingsQuery("");
+                  setSettingTarget(entry.target);
+                }}>{entry.label}</button>) : <p role="status">일치하는 설정이 없습니다.</p>}
+              </div>}
+            </div>
             <nav className="settings-sections" aria-label="환경 설정 항목">
-              {([
-                ["general", "일반"], ["workspace", "워크스페이스"], ["xcode", "xcode 기본 연결"],
-                ["organization", "조직 연결"], ["about", "앱 정보"],
-              ] as const).filter(([id]) => id !== "xcode" || api.saveXcodeProfile).map(([id, label]) => (
+              {settingsSections.filter(([id]) => id !== "xcode" || api.saveXcodeProfile).map(([id, label]) => (
                 <button type="button" key={id} aria-pressed={settingsSection === id}
                   onClick={() => setSettingsSection(id)}>{label}</button>
               ))}
@@ -2369,7 +2416,7 @@ export default function App() {
             <div className="settings-content" key={settingsSection}>
             {settingsSection === "xcode" && <XcodeDefaults />}
             {settingsSection === "general" && <>
-            <h3>화면 테마</h3>
+            <h3 id="settings-theme" tabIndex={-1}>화면 테마</h3>
             <div className="theme-options">
               {(["light", "gray", "dark", "system"] as const).map((t) => (
                 <button
@@ -2399,9 +2446,16 @@ export default function App() {
                 </button>
               ))}
             </div>
+            <label className="settings-density">화면 밀도
+              <select id="settings-density" value={density} onChange={event => {
+                const next = event.target.value === "compact" ? "compact" : "normal";
+                setDensity(next);
+                localStorage.setItem("xdocs.density", next);
+              }}><option value="normal">기본</option><option value="compact">컴팩트</option></select>
+            </label>
             </>}
             {settingsSection === "workspace" && <>
-            <h3>워크스페이스</h3>
+            <h3 id="settings-vault" tabIndex={-1}>워크스페이스</h3>
             <p className="settings-path">
               {workspace?.root || "아직 연결된 폴더가 없습니다."}
             </p>
@@ -2418,7 +2472,7 @@ export default function App() {
               </button>
             </div>
             {!shared && (api.backupWorkspace || api.restoreBackupCopy) && <>
-            <h3 className="settings-subheading">백업 및 복원</h3>
+            <h3 className="settings-subheading" id="settings-backup" tabIndex={-1}>백업 및 복원</h3>
             <div className="row">
               {workspace && !shared && api.backupWorkspace && (
                 <button
@@ -2461,7 +2515,7 @@ export default function App() {
               )}
             </div>
             </>}
-            <h3 className="settings-subheading">가져오기</h3>
+            <h3 className="settings-subheading" id="settings-import" tabIndex={-1}>가져오기</h3>
               <button
                 className="button"
                 disabled={!workspace || !isDesktop || shared}
@@ -2487,7 +2541,7 @@ export default function App() {
             </div>
             {updateState && (
               <>
-                <h3>앱 업데이트 · {updateState.version}</h3>
+                <h3 id="settings-update" tabIndex={-1}>앱 업데이트 · {updateState.version}</h3>
                 <p>{updateState.message}</p>
                 <div
                   className="row"
@@ -2538,7 +2592,7 @@ export default function App() {
             <div className="planned">
               <Building2 size={19} />
               <div>
-                <h3>조직 연결</h3>
+                <h3 id="settings-organization" tabIndex={-1}>조직 연결</h3>
                 <p>{shared ? workspace?.name + " · 사용 중" : "SSO로 조직 워크스페이스에 연결"}</p>
               </div>
               <button

@@ -1,5 +1,7 @@
 import {coordinates} from "./workspace-input";
 import { usePaneHeight } from "./usePaneHeight";
+import { placePopup } from "./popup-position";
+import CompactActions from "./CompactActions";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Plus, Copy, Search, X, ChevronLeft, ChevronRight, FileText, Trash2 } from "lucide-react";
 import {
@@ -308,16 +310,13 @@ export default function SheetTable({
   }
   const menuRef = useRef<HTMLDivElement>(null);
   const [rowMenu, setRowMenu] = useState<{
-    row: number; first: number; last: number; x: number; y: number;
+    row: number; first: number; last: number; x: number; y: number; trigger: HTMLElement;
   } | null>(null);
   useLayoutEffect(() => {
     const menu = menuRef.current;
     if (!rowMenu || !menu) return;
     menu.showPopover();
-    const place = (point: number, size: number, limit: number) =>
-      Math.max(4, Math.min(point + 2, limit - size - 4));
-    menu.style.left = place(rowMenu.x, menu.offsetWidth, innerWidth) + "px";
-    menu.style.top = place(rowMenu.y, menu.offsetHeight, innerHeight) + "px";
+    placePopup(menu, rowMenu.x + 2, rowMenu.y + 3, rowMenu.y - 3);
     menu.querySelector("button")?.focus({preventScroll:true});
     const close = () => menu.hidePopover();
     window.addEventListener("resize", close);
@@ -381,9 +380,10 @@ export default function SheetTable({
         }
         const bounds = cell.getBoundingClientRect();
         const keyboard = e.clientX === 0 && e.clientY === 0;
+        const trigger = cell.querySelector<HTMLElement>("textarea,button") || cell;
         setRowMenu({row:r, first:inside ? Math.max(headerRows,minR) : r,
           last:inside ? Math.min(maxR,sheet.rows.length - 1) : r,
-          x:keyboard ? bounds.left : e.clientX, y:keyboard ? bounds.bottom : e.clientY});
+          x:keyboard ? bounds.left : e.clientX, y:keyboard ? bounds.bottom : e.clientY, trigger});
       }}>
         {header ? <th aria-hidden="true" /> : <th scope="row">{axisButton("row",r,String(r + 1 - headerRows))}</th>}
         {Array.from({ length: columns }, (_, c) => (
@@ -528,7 +528,7 @@ export default function SheetTable({
           </button>
         )}
         {!readonly && (
-          <>
+          <CompactActions label="시트 작업">
             <button className="button" onClick={rename}>
               이름 변경
             </button>
@@ -553,7 +553,7 @@ export default function SheetTable({
             >
               시트 삭제
             </button>
-          </>
+          </CompactActions>
         )}
       </div>
       {finding && <div className="sheet-find" role="search" aria-label="현재 시트 찾기"
@@ -662,6 +662,14 @@ export default function SheetTable({
         </table>
       </div>
       {!readonly && rowMenu && <div ref={menuRef} popover="auto" className="sheet-row-menu"
+        onKeyDown={event => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          event.currentTarget.hidePopover();
+          rowMenu.trigger.focus({ preventScroll: true });
+          setRowMenu(null);
+        }}
         aria-label="행 작업" role="group" onToggle={e => {
           if (!e.currentTarget.matches(":popover-open")) setRowMenu(null);
         }}>

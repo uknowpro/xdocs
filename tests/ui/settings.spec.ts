@@ -1,5 +1,19 @@
 import { test, expect } from "@playwright/test";
 
+test("settings search focuses the chosen control and remembers compact density", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "환경 설정", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "환경 설정" });
+  await settings.getByLabel("설정 검색").fill("compact");
+  await settings.getByRole("button", { name: "화면 밀도", exact: true }).click();
+  const density = settings.getByLabel("화면 밀도");
+  await expect(density).toBeFocused();
+  await density.selectOption("compact");
+  await expect(page.locator(".app")).toHaveAttribute("data-density", "compact");
+  await page.reload();
+  await expect(page.locator(".app")).toHaveAttribute("data-density", "compact");
+});
+
 test("environment settings group workspace, organization, and app information", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 600 });
   await page.goto("/");
@@ -33,6 +47,9 @@ test("xcode keeps an edit draft separate from the saved session and cancels it",
   const model = page.getByLabel("모델명", { exact: true });
   const original = await model.inputValue();
   await model.fill("edited-only");
+  const destination = page.getByLabel("저장 후 연결 적용 범위");
+  await expect(destination).toContainText(original);
+  await expect(destination).toContainText("edited-only");
   await expect(page.locator(".chat-header")).toContainText(original);
   await expect(page.locator(".chat-header")).not.toContainText("edited-only");
   await expect(page.getByText("저장하지 않은 변경", { exact: true })).toBeVisible();

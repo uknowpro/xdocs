@@ -407,7 +407,7 @@ export default function Analyzer({
               ))}
             </details>
           )}
-          <button
+          <footer className="configuration-actions analyzer-actions"><button
             disabled={readonly || busy}
             onClick={async () => {
               setBusy(true);
@@ -421,7 +421,7 @@ export default function Analyzer({
             }}
           >
             보고서를 하위 노트로 저장
-          </button>
+          </button></footer>
         </>
       )}
     </section>

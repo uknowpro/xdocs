@@ -11,6 +11,34 @@ async function fitsWidth(page: Page, selector: string) {
   expect(overflowing).toEqual([]);
 }
 
+test("sidebar width is keyboard adjustable and restored on reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.goto("/");
+  const resize = page.getByRole("separator", { name: "왼쪽 메뉴 너비" });
+  const sidebar = page.locator("#workspace-navigation");
+  const initial = (await sidebar.boundingBox())!.width;
+  await resize.press("Shift+ArrowRight");
+  await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(initial + 32);
+  await page.reload();
+  await expect.poll(async () => (await sidebar.boundingBox())!.width).toBe(initial + 32);
+});
+
+test("narrow sheet shows primary actions and returns focus when the action menu closes", async ({ page }) => {
+  await page.setViewportSize({ width: 780, height: 600 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "새로 만들기", exact: true }).click();
+  await page.getByRole("button", { name: "새 시트 테이블", exact: true }).click();
+  await expect(page.getByRole("button", { name: "선택 복사", exact: true })).toBeVisible();
+  const more = page.getByText("시트 작업", { exact: true });
+  const rename = page.getByRole("button", { name: "이름 변경", exact: true });
+  await expect(rename).toBeHidden();
+  await more.click();
+  await expect(rename).toBeVisible();
+  await rename.press("Escape");
+  await expect(more).toBeFocused();
+  await expect(rename).toBeHidden();
+});
+
 test("200 percent layout keeps sheet controls and session settings reachable", async ({ browser }) => {
   const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 960, height: 540 } });
   try {

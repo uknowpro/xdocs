@@ -3512,6 +3512,58 @@ textarea {
 .xcode .session-settings-save .settings-draft-state { color: var(--muted); margin: 0; min-width: 0; }
 .xcode .session-settings-save [role=alert] { flex-basis: 100%; }
 .xcode .session-settings-save button { padding-inline: 6px; }
+
+.panel-resize {position:absolute;inset-block:4px;z-index:3;width:8px;cursor:col-resize;touch-action:none;}
+.panel-resize[data-edge=right] {inset-inline-end:0;}
+.panel-resize[data-edge=left] {inset-inline-start:0;}
+.panel-resize:is(:hover,:focus-visible) {background:var(--active);outline:1px solid var(--muted);outline-offset:-1px;}
+@media (min-width:601px) {
+  .app {--default-sidebar-width:230px;}
+  .app:not(.sidebar-hidden) {grid-template-columns:clamp(165px,var(--saved-sidebar-width,var(--default-sidebar-width)),min(420px,45vw)) minmax(0,1fr);}
+  .app > .sidebar {position:relative;}
+}
+@media (min-width:1500px) {.app {--default-sidebar-width:250px;}}
+@media (max-width:1100px) {.app {--default-sidebar-width:200px;}}
+@media (max-width:760px) {.app {--default-sidebar-width:165px;}}
+@media (min-width:1051px) {
+  .arch-editor[data-rail=true] {--rail-width:clamp(240px,var(--saved-inspector-width,clamp(255px,24vw,440px)),min(520px,42%));position:relative;}
+  .arch-review-rail {position:relative;}
+  .arch-review-rail[data-code-only=true] > .panel-resize {display:block;}
+}
+@media (max-width:1050px) {.arch-review-rail > .panel-resize {display:none;}}
+.compact-actions {max-width:100%;}
+.compact-actions > summary {cursor:pointer;padding:5px 8px;border:1px solid var(--line);border-radius:5px;}
+.compact-actions > summary[hidden] {display:none;}
+.compact-actions-content {display:flex;flex-wrap:wrap;gap:6px;}
+.compact-actions[data-narrow=true] > .compact-actions-content {margin-top:5px;}
+.settings-search {position:relative;display:grid;gap:5px;margin-block:6px 12px;}
+.settings-search label {color:var(--muted);}
+.settings-search input,.settings-density select {width:100%;min-height:31px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);padding:5px 8px;}
+.settings-matches {display:grid;gap:3px;max-height:27dvh;overflow:auto;}
+.settings-matches button {text-align:start;padding:6px 8px;border:1px solid var(--line);border-radius:5px;}
+.settings-density {display:grid;gap:5px;margin-top:16px;width:min(100%,16rem);}
+.settings-dialog :is(.settings-sections, .xcode-defaults fieldset, .configuration-actions) :is(button,input,select) {margin-block:0;}
+.settings-dialog .xcode-defaults fieldset > label,.xcode .chat-settings-fields fieldset > label,.analyzer-analysis-fields > label {gap:5px;}
+.configuration-actions {display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;}
+.configuration-actions > [role=status],.configuration-actions > [role=alert] {flex-basis:100%;}
+.analyzer-actions {position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:6px 0;justify-content:flex-end;}
+.connection-scope-note {display:block;margin-block:8px;}
+.connection-probe-history {margin-block:8px;}
+.connection-probe-history ul {margin-block:6px;padding-inline-start:20px;}
+.connection-probe-history time {color:var(--muted);}
+.session-destination-preview {display:grid;gap:4px;border:1px solid var(--line);padding:7px;margin-block:8px;border-radius:5px;overflow-wrap:anywhere;}
+.app[data-density=compact] .sidebar :is(.nav-item,.create-trigger) {min-height:25px;padding-block:3px;}
+.app[data-density=compact] .sidebar .nav-label {padding-block:6px 3px;}
+.app[data-density=compact] :is(.arch-toolbar,.sheet-toolbar,.settings-sections) {gap:4px;}
+.app[data-density=compact] :is(.arch-toolbar,.sheet-toolbar,.settings-sections) button {padding-block:3px;}
+.app :is(button,summary,input,select,textarea,[role=separator]):focus-visible {outline:2px solid var(--ink);outline-offset:2px;}
+.session-state-dot[data-state=waiting] {background:transparent;border-width:2px;}
+.session-state-dot[data-state=complete] {border-radius:2px;}
+.session-state-dot[data-state=failed] {border-radius:1px;transform:rotate(45deg);}
+@media (forced-colors:active) {
+  .app :is(button,summary,input,select,textarea,[role=separator]):focus-visible {outline-color:Highlight;}
+  .session-state-dot {border-color:CanvasText;}
+}
 .xcode .chat-connection-options { margin-top: 9px; }
 .token-status { color: var(--muted); overflow-wrap: anywhere; }
 .stop-automatic { align-self: flex-end; }
