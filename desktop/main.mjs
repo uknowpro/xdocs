@@ -10,6 +10,7 @@ import {builderResources} from "./builder-mcp.mjs";
 import { chatCompletionsEndpoint, isRemoteHttpEndpoint, sameChatEndpoint, runBuilderModel } from "./builder-model.mjs";
 import { templates, workflowNodes } from "../shared/workflows.mjs";
 import { importArchitecture } from "./architecture-import.mjs";
+import { terraformPatch } from "../shared/terraform-refresh.mjs";
 import {
   generateArchitecture,
   decodeArchitecture,
@@ -405,6 +406,19 @@ app.whenReady().then(async () => {
     if(pick.canceled)return null;
     return (await import("./terraform-check.mjs")).checkTerraform(model,pick.filePaths[0]);
   });
+  register("architecture:patch", async (model, baseline, names) => {
+    mustVault();
+    if (!Array.isArray(names) || names.length > 200 || names.some(name => typeof name !== "string"))
+      throw Error("변경 파일 선택을 확인하세요.");
+    const patch = terraformPatch(model, baseline, names);
+    const target = await dialog.showSaveDialog(window, {
+      defaultPath: "xdocs-terraform.patch", filters: [{ name: "Terraform patch", extensions: ["patch"] }],
+    });
+    if (target.canceled) return false;
+    if (!/\.patch$/i.test(target.filePath)) throw Error(".patch 파일로 저장하세요.");
+    await writeFile(target.filePath, patch, "utf8");
+    return true;
+  });
   register("architecture:export", async ({ model, format, ids }) => {
     mustVault();
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string"))
@@ -572,6 +586,7 @@ app.whenReady().then(async () => {
     const key=request.key || await profiles.keyFor(request.profile,request.endpoint,request.model);
     return runBuilderModel({...request,key});
   });
+  let sheetPreview;
   register("sheet:import", async () => {
     const store = mustVault();
     const result = await dialog.showOpenDialog(window, {
@@ -584,8 +599,44 @@ app.whenReady().then(async () => {
         },
       ],
     });
-    if (result.canceled) return null;
+    if (result.canceled || !result.filePaths.length) return null;
+    sheetPreview = undefined;
+    const [file] = result.filePaths;
+    const ext = path.extname(file).toLowerCase();
+    if (result.filePaths.length === 1 && [".csv", ".tsv", ".txt"].includes(ext)) {
+      const id = randomUUID();
+      sheetPreview = { id, file, store };
+      return { preview: { id, name: path.basename(file), delimiter: ext === ".csv" ? "," : "\t" } };
+    }
     return importSheetFiles(store, result.filePaths);
+  });
+  register("sheet:preview", async (id, options) => {
+    const preview = sheetPreview;
+    if (!preview || preview.id !== id || preview.store !== mustVault()) throw Error("파일을 다시 선택하세요.");
+    preview.workbook = undefined;
+    const sequence = preview.sequence = (preview.sequence || 0) + 1;
+    const { workbook } = await importSpreadsheet(preview.file, options);
+    if (sheetPreview !== preview || preview.sequence !== sequence) throw Error("미리보기 선택이 변경되었습니다.");
+    preview.workbook = workbook;
+    const [{ rows }] = workbook.sheets;
+    return { rows: rows.slice(0, 8).map(row => row.slice(0, 8).map(value => value.slice(0, 250))), count: rows.length };
+  });
+  register("sheet:preview-finish", async (id, action) => {
+    const preview = sheetPreview;
+    if (!preview || preview.id !== id) return null;
+    if (action === "discard") { sheetPreview = undefined; return null; }
+    if (!["save", "fallback"].includes(action) || preview.store !== mustVault() || preview.saving || (action === "save" && !preview.workbook))
+      throw Error("유효한 시트 미리보기를 확인하세요.");
+    preview.saving = true;
+    try {
+      const title = preview.workbook?.sheets[0].name;
+      const result = action === "fallback" ? await importSheetFiles(preview.store, [preview.file]) : {
+        note: await preview.store.create(title, "# " + title + "\n\n" + encodeWorkbook(preview.workbook) + "\n"),
+        warnings: [],
+      };
+      if (sheetPreview === preview) sheetPreview = undefined;
+      return result;
+    } finally { preview.saving = false; }
   });
   const pendingSheetFiles = new Map();
   register("sheet:retry", async (id) => {

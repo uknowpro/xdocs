@@ -90,6 +90,10 @@ export async function prepare(platform, arch, destination) {
       await rm(temp, { recursive: true, force: true });
     }
   }
+  const versions = Object.fromEntries(Object.entries(tools).map(([name, asset]) => [
+    name, /\/download\/v([^/]+)\//.exec(asset.url)?.[1] ?? /helm-v([\d.]+)-/.exec(asset.url)?.[1] ?? "",
+  ]));
+  await writeFile(path.join(destination, "versions.json"), JSON.stringify(versions));
 }
 
 if (

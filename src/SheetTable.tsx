@@ -17,6 +17,21 @@ export interface SheetBook {
     rows: string[][];
   }[];
 }
+type Sheet = SheetBook["sheets"][number];
+type Cell = [number, number];
+type Selection = { anchor: Cell; end: Cell };
+type SheetEdit = {
+  first: number;
+  before: string[][];
+  after: string[][];
+  beforeHeader: Sheet["firstRowHeader"];
+  afterHeader: Sheet["firstRowHeader"];
+  beforeSelection: Selection;
+  afterSelection: Selection;
+  size: number;
+};
+const historyLimit = 12_000_000;
+
 export default function SheetTable({
   workbook,focusRange,
   onChange,
@@ -52,50 +67,67 @@ export default function SheetTable({
         (_, c) => sheet.rows[r + minR]?.[c + minC] || "",
       ),
     );
-  type RowRemoval = { first: number; rows: string[][]; column: number };
-  const history = useRef<{ sheet: string; expected: string; undo: RowRemoval[]; redo: RowRemoval[] }>({
-    sheet: "", expected: "", undo: [], redo: [],
-  });
-  function commit(next: SheetBook, rowAction = false) {
+  const history = useRef<{ sheet: string; expected: string; undo: SheetEdit[]; redo: SheetEdit[] } | undefined>(undefined);
+  function commit(next: SheetBook) {
     try {
       validateWorkbook(next);
       onChange(next);
-      if (!rowAction) { history.current.undo = []; history.current.redo = []; }
       setMessage("");
+      return true;
     } catch (e) {
       setMessage(String(e));
+      return false;
     }
   }
+  function saveSheet(next: Sheet) {
+    return commit({ ...workbook, sheets: workbook.sheets.map(s => s.id === sheet.id ? next : s) });
+  }
+  function editSheet(next: Sheet, afterSelection: Selection = { anchor, end }) {
+    let first = 0;
+    while (first < sheet.rows.length && first < next.rows.length && sheet.rows[first] === next.rows[first]) first++;
+    let beforeEnd = sheet.rows.length, afterEnd = next.rows.length;
+    while (beforeEnd > first && afterEnd > first && sheet.rows[beforeEnd - 1] === next.rows[afterEnd - 1]) {
+      beforeEnd--;
+      afterEnd--;
+    }
+    const before = sheet.rows.slice(first, beforeEnd), after = next.rows.slice(first, afterEnd);
+    if (!before.length && !after.length && next.firstRowHeader === sheet.firstRowHeader) return false;
+    if (!saveSheet(next)) return false;
+    const expected = JSON.stringify(sheet);
+    const h = history.current?.sheet === sheet.id && history.current.expected === expected
+      ? history.current : { sheet: sheet.id, expected, undo: [], redo: [] };
+    h.expected = JSON.stringify(next);
+    h.redo = [];
+    h.undo.push({ first, before, after, beforeHeader: sheet.firstRowHeader, afterHeader: next.firstRowHeader,
+      beforeSelection: { anchor, end }, afterSelection, size: JSON.stringify([before, after]).length });
+    let size = h.undo.reduce((total, entry) => total + entry.size, 0);
+    while (h.undo.length > 1 && (h.undo.length > 50 || size > historyLimit)) size -= h.undo.shift()!.size;
+    history.current = h;
+    return true;
+  }
   function updateCell(r: number, c: number, value: string) {
-    const rows = sheet.rows.map((row) => [...row]);
+    if ((sheet.rows[r]?.[c] || "") === value) return;
+    const rows = sheet.rows.slice();
     while (rows.length <= r) rows.push([]);
+    rows[r] = rows[r].slice();
     while (rows[r].length <= c) rows[r].push("");
     rows[r][c] = value;
-    commit({
-      ...workbook,
-      sheets: workbook.sheets.map((s) =>
-        s.id === sheet.id ? { ...s, rows } : s,
-      ),
-    });
+    editSheet({ ...sheet, rows });
   }
   function paste(text: string) {
     try {
       const input: string[][] = parseDelimited(text),
-        rows = sheet.rows.map((row) => [...row]);
+        rows = sheet.rows.slice();
       input.forEach((row, r) => {
         const target = r + anchor[0];
         while (rows.length <= target) rows.push([]);
+        rows[target] = rows[target].slice();
         row.forEach((value, c) => {
           while (rows[target].length <= c + anchor[1]) rows[target].push("");
           rows[target][c + anchor[1]] = value;
         });
       });
-      commit({
-        ...workbook,
-        sheets: workbook.sheets.map((s) =>
-          s.id === sheet.id ? { ...s, rows } : s,
-        ),
-      });
+      editSheet({ ...sheet, rows });
     } catch (e) {
       setMessage(String(e));
     }
@@ -294,27 +326,39 @@ export default function SheetTable({
 
   function deleteRows(first: number, last: number) {
     if (readonly || first < headerRows || last >= sheet.rows.length) return;
-    const h = history.current;
-    if (h.sheet !== sheet.id || h.expected !== JSON.stringify(sheet)) h.undo = [];
-    h.sheet = sheet.id;
-    h.redo = [];
-    h.undo.push({first, rows:sheet.rows.slice(first,last+1), column:minC});
-    if (h.undo.length > 50) h.undo.shift();
-    applyRowAction(sheet.rows.slice(0,first).concat(sheet.rows.slice(last+1)), first, minC);
+    const next = { ...sheet, rows: sheet.rows.slice(0, first).concat(sheet.rows.slice(last + 1)) };
+    const pos: Cell = [Math.min(first, Math.max(0, next.rows.length - 1)), minC];
+    const target = { anchor: pos, end: pos };
+    if (editSheet(next, target)) restoreSelection(next, target);
   }
-  function applyRowAction(rows: string[][], first: number, focusColumn: number) {
-    const updated = {...sheet, rows};
-    commit({...workbook, sheets: workbook.sheets.map(s => s.id === sheet.id ? updated : s)}, true);
-    history.current.expected = JSON.stringify(updated);
-    const row = Math.max(0, Math.min(first, rows.length - 1));
-    const column = Math.min(focusColumn, Math.max(4, ...rows.map(r => r.length)) - 1);
-    setPage(Math.floor(Math.max(0, row - headerRows) / 100));
+  function restoreSelection(next: Sheet, selection: Selection) {
+    const lastRow = Math.max(0, next.rows.length - 1);
+    const lastColumn = Math.max(4, ...next.rows.map(row => row.length)) - 1;
+    const clamp = ([r, c]: Cell): Cell => [Math.min(r, lastRow), Math.min(c, lastColumn)];
+    const [row, column] = clamp(selection.anchor);
+    setPage(Math.floor(Math.max(0, row - Number(Boolean(next.firstRowHeader))) / 100));
     setAnchor([row, column]);
-    setEnd([row, column]);
+    setEnd(clamp(selection.end));
     axisAnchor.current = null;
     setRowMenu(null);
     requestAnimationFrame(() => viewport.current?.querySelector<HTMLTextAreaElement>(
       `textarea[data-row="${row}"][data-column="${column}"]`)?.focus());
+  }
+  function stepHistory(redo: boolean) {
+    const h = history.current;
+    if (!h || h.sheet !== sheet.id || h.expected !== JSON.stringify(sheet)) return;
+    const stack = redo ? h.redo : h.undo;
+    const op = stack.at(-1);
+    if (!op) return;
+    const inserted = redo ? op.after : op.before;
+    const removed = redo ? op.before : op.after;
+    const rows = sheet.rows.slice(0, op.first).concat(inserted, sheet.rows.slice(op.first + removed.length));
+    const next = { ...sheet, rows, firstRowHeader: redo ? op.afterHeader : op.beforeHeader };
+    if (!saveSheet(next)) return;
+    stack.pop();
+    (redo ? h.undo : h.redo).push(op);
+    h.expected = JSON.stringify(next);
+    restoreSelection(next, redo ? op.afterSelection : op.beforeSelection);
   }
   function axisButton(axis:"row"|"column", index:number, label:string) {
     return <button type="button" className="sheet-axis" aria-label={label+(axis==="row"?"행 선택":"열 선택")}
@@ -420,7 +464,13 @@ export default function SheetTable({
     );
   }
   return (
-    <section className="sheet-book" aria-label="시트 탭형 테이블">
+    <section className="sheet-book" aria-label="시트 탭형 테이블" onKeyDown={e => {
+      if (readonly || editing.current || e.altKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      if (!(e.target instanceof Element) || !e.target.closest(".sheet-grid-settings, .sheet-scroll, .sheet-toolbar")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) stepHistory(e.shiftKey);
+    }}>
       <div className="sheet-toolbar">
         <button type="button" className="button" title="시트 찾기 (Ctrl/Cmd+F)" aria-label="시트 찾기" aria-expanded={finding} onClick={openFind}><Search size={14}/></button>
         <button
@@ -533,15 +583,8 @@ export default function SheetTable({
             disabled={readonly}
             onChange={(e) => {
               const checked = e.target.checked;
-              setPage(Math.max(0, Math.min(page, Math.floor((rowCount - Number(checked) - 1) / 100))));
-              commit({
-                ...workbook,
-                sheets: workbook.sheets.map((s) =>
-                  s.id === sheet.id
-                    ? { ...s, firstRowHeader: checked }
-                    : s,
-                ),
-              });
+              if (editSheet({ ...sheet, firstRowHeader: checked }))
+                setPage(Math.max(0, Math.min(page, Math.floor((rowCount - Number(checked) - 1) / 100))));
             }}
           />
           첫 행을 헤더로 사용
@@ -550,20 +593,6 @@ export default function SheetTable({
       <div
         className="sheet-scroll"
         ref={viewport}
-        onKeyDown={e => {
-          if (readonly || editing.current || e.altKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
-          const h = history.current;
-          const stack = e.shiftKey ? h.redo : h.undo;
-          if (!stack.length || h.sheet !== sheet.id || h.expected !== JSON.stringify(sheet)) return;
-          e.preventDefault();
-          e.stopPropagation();
-          if (e.repeat) return;
-          const op = stack.pop()!;
-          const rows = sheet.rows.slice(0,op.first).concat(
-            e.shiftKey ? [] : op.rows, sheet.rows.slice(op.first + (e.shiftKey ? op.rows.length : 0)));
-          (e.shiftKey ? h.undo : h.redo).push(op);
-          applyRowAction(rows, op.first, op.column);
-        }}
         onCopy={(e) => {
           e.preventDefault();
           const input = e.target;

@@ -167,6 +167,32 @@ try {
   );
   assert.match(saved.body, /xdocs-architecture/);
   assert.match(saved.body, /retained-configuration/);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Terraform 변경분 추출").click();
+  await expect(page.getByLabel("Terraform 변경 미리보기")).toContainText("10.8.0.0/16");
+  const patch = path.join(temp, "selected.patch");
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+  }, patch);
+  await button("선택한 변경을 패치로 저장").click();
+  await expect(page.locator(".terraform-patch")).toContainText("변경 파일을 내보냈습니다");
+  assert.match(await readFile(patch, "utf8"), /new file mode 100644/);
+  const addedSource = content + '\nresource "aws_vpc" "added" { cidr_block="10.99.0.0/16" }\n';
+  await writeFile(file, addedSource);
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+  }, temp);
+  await button("Terraform 폴더 다시 가져오기").click();
+  const reconcile = page.getByRole("region", { name: "Terraform 다시 가져오기 검토" });
+  await expect(reconcile).toContainText("리소스 추가 1개 · 제거 0개");
+  await reconcile.getByRole("button", { name: "이 도면에 반영" }).click();
+  await expect(reconcile).toBeHidden();
+  await expect(page.locator(".terraform-patch")).toContainText("main.tf");
+  await expect(page.locator(".save-state")).toContainText("로컬에 저장됨");
+  const refreshed = await page.evaluate((id) => window.xdocs.readNote(id), saved.id);
+  assert.match(refreshed.body, /aws_vpc.added/);
+  assert.match(refreshed.body, /10.8.0.0\/16/);
+  assert.equal(await readFile(file, "utf8"), addedSource);
   const project = fileURLToPath(
     new URL("./fixtures/terraform-graph/", import.meta.url),
   );
@@ -176,7 +202,6 @@ try {
       filePaths: [folder],
     });
   }, project);
-  const button = (name) => page.getByRole("button", { name, exact: true });
   await page.getByRole("button", { name: "새로 만들기", exact: true }).click();
   await button("xinfra 캔버스").click();
   await button("로컬 모듈 포함 폴더 가져오기").click();

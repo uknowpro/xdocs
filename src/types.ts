@@ -136,6 +136,7 @@ export interface NoteAPI {
     format: string,
     ids: string[],
   ): Promise<boolean>;
+  exportTerraformPatch?(model: import("./ArchitectureDocument").ArchitectureModel, baseline: import("./ArchitectureDocument").ArchitectureModel, names: string[]): Promise<boolean>;
   readNote?(id: string): Promise<Note>;
   documentPermissions?(
     id: string,
@@ -147,7 +148,9 @@ export interface NoteAPI {
   >;
   retrySheetFile?(id: string): Promise<{ note: Note; warnings: string[] } | null>;
   importSheetDirectory?(): Promise<{ note?: Note; warnings: string[]; failed: {id:string; name:string; reason:string}[] } | null>;
-  importSpreadsheet?(): Promise<{ note: Note; warnings: string[] } | null>;
+  importSpreadsheet?(): Promise<{ note: Note; warnings: string[] } | { preview: import("./SheetImportPreview").SheetImport } | null>;
+  previewSpreadsheet?(id: string, options: { encoding: string; delimiter: string; header: boolean }): Promise<{ rows: string[][]; count: number }>;
+  finishSpreadsheetPreview?(id: string, action: "save" | "discard" | "fallback"): Promise<{ note: Note; warnings: string[] } | null>;
   openAttachment?(relative: string): Promise<void>;
   collaborationStart?(id: string): Promise<CollaborationPacket>;
   collaborationUpdate?(

@@ -1,8 +1,11 @@
 import { AnalyzerEvidence } from "./AnalyzerEvidence";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { analyzerReport, analyzerMarkdown } from "../shared/analyzer.mjs";
+import { readPageRecovery, writePageRecovery } from "./page-recovery";
 type Report = ReturnType<typeof analyzerReport>;
+type RunInput = { target: string; helm?: string; renderVersion?: string; values?: string; engines?: string[]; mode: string };
+type AnalysisRun = { id: string; at: string; report: Report; input: RunInput };
 function NetworkPath({
   path,
   local,
@@ -51,11 +54,13 @@ function NetworkPath({
   );
 }
 export default function Analyzer({
+  historyKey,
   readonly,
   settings,
   onSettings,
   onSave,
 }: {
+  historyKey: string;
   settings: Record<string, any>;
   onSettings: (s: Record<string, any>) => void;
   readonly: boolean;
@@ -75,7 +80,12 @@ export default function Analyzer({
   const [previous,setPrevious]=useState<Report|null>(null);
   const readingPath = useRef("");
   const [optionsOpen, setOptionsOpen] = useState(true);
-  const [resultInput, setResultInput] = useState<{ target: string; helm?: string; renderVersion?: string }>();
+  const [resultInput, setResultInput] = useState<RunInput>();
+  const [runs, setRuns] = useState<AnalysisRun[]>([]);
+  const [currentRun, setCurrentRun] = useState("");
+  const [comparison, setComparison] = useState("");
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const reportHeading = useRef<HTMLHeadingElement>(null);
   function visit(index:number) {
     setPathLimit(limit=>Math.max(limit,index+1));
@@ -94,6 +104,37 @@ export default function Analyzer({
     return [...files];
   },[result]);
   const [localScan, setLocalScan] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    void readPageRecovery<AnalysisRun[]>("analysis", historyKey).then(saved => {
+      if (!mounted) return;
+      if (saved?.length) {
+        setRuns(saved);
+        setCurrentRun(saved[0].id);
+        setResult(saved[0].report);
+        setResultInput(saved[0].input);
+        setOptionsOpen(false);
+        const earlier = saved.slice(1).find(run => run.report.title === saved[0].report.title);
+        setPrevious(earlier?.report ?? null);
+        setComparison(earlier?.id ?? "");
+      }
+    }).catch(() => { if (mounted) setHistoryError("이 기기의 분석 이력을 열 수 없습니다."); })
+      .finally(() => { if (mounted) setHistoryLoaded(true); });
+    return () => { mounted = false; };
+  }, [historyKey]);
+  function openRun(id: string) {
+    const run = runs.find(entry => entry.id === id);
+    if (!run) return;
+    setCurrentRun(run.id);
+    setResult(run.report);
+    setResultInput(run.input);
+    setPrevious(null);
+    setComparison("");
+    setLocalScan(false);
+    readingPath.current = "";
+    setPathLimit(25);
+    setFindingLimit(100);
+  }
   const pathsByEvidence = useMemo(() => {
     const index = new Map<string,number[]>();
     result?.paths.forEach((path,i)=>new Set<string>(path.evidence).forEach(key=>{
@@ -111,19 +152,36 @@ export default function Analyzer({
     }) || [];
   },[result]);
   async function load(fn: () => Promise<unknown>, local = false, filename?: string) {
+    if (!historyLoaded || busy) return;
     setBusy(true);
     setError("");
     try {
       const raw = await fn();
-      if (raw !== null) {
+      if (raw != null) {
         const next=analyzerReport(raw);
         setPrevious(result?.title===next.title ? result : null);
+        setComparison(result?.title === next.title ? currentRun : "");
         setResult(next);
-        setResultInput({
-          target: local ? analysisTarget : filename || "분석 JSON",
+        const meta = local ? (raw as { xdocsInput?: { project?: string; values?: string; engines?: Record<string, string> } }).xdocsInput : undefined;
+        const input: RunInput = {
+          target: local ? [analysisTarget, meta?.project].filter(Boolean).join(" · ") : filename || "분석 JSON",
+          mode: local ? mode : "json",
+          ...(meta?.values ? { values: meta.values } : {}),
+          ...(meta?.engines ? { engines: Object.entries(meta.engines).map(([name, version]) => [name, version].filter(Boolean).join(" ")) } : {}),
           ...(local && helm ? { helm: [release, namespace].filter(Boolean).join(" / ") } : {}),
           ...(local && mode === "helm-network" ? { renderVersion: to } : {}),
-        });
+        };
+        setResultInput(input);
+        const stored = { ...next, rowSources: [], paths: next.paths.map(path => ({ ...path, sources: [] })) };
+        const run = { id: crypto.randomUUID(), at: new Date().toISOString(), report: stored, input };
+        const archive = [run, ...runs].slice(0, 6);
+        while (archive.length > 1 && new Blob([JSON.stringify(archive)]).size > 12_000_000) archive.pop();
+        setCurrentRun(run.id);
+        setRuns(archive);
+        if (!archive.some(entry => entry.id === currentRun)) setComparison("");
+        setHistoryError("");
+        try { await writePageRecovery("analysis", historyKey, archive); }
+        catch { setHistoryError("이 기기에 분석 이력을 저장하지 못했습니다."); }
         setLocalScan(local);
         const index=next.paths.findIndex(p=>JSON.stringify(p.nodes)===readingPath.current);
         setPathLimit(25);
@@ -151,7 +209,7 @@ export default function Analyzer({
         {result && <button type="button" className="button small" aria-expanded={optionsOpen}
           onClick={() => setOptionsOpen(!optionsOpen)}>분석 옵션 {optionsOpen ? "접기" : "열기"}</button>}
       </header>
-      <fieldset hidden={!optionsOpen} disabled={busy || readonly}>
+      <fieldset hidden={!optionsOpen} disabled={busy || readonly || !historyLoaded}>
         <legend>프로젝트 분석</legend>
         <div className="analyzer-analysis-fields">
         <label>
@@ -266,6 +324,17 @@ export default function Analyzer({
         </label>
       </fieldset>
       {error && <p role="alert">{error}</p>}
+      {historyError && <p role="status">{historyError}</p>}
+      {runs.length > 0 && <details className="analyzer-history"><summary>이 기기의 분석 이력 · {runs.length}건</summary>
+        <label>열어 볼 분석<select value={currentRun} disabled={busy} onChange={event => openRun(event.target.value)}>
+          {runs.map(run => <option value={run.id} key={run.id}>{new Date(run.at).toLocaleString()} · {run.input.target} · {run.report.version || run.report.title}</option>)}
+        </select></label>
+        <label>비교 기준<select value={comparison} disabled={busy} onChange={event => {
+          setComparison(event.target.value);
+          setPrevious(runs.find(run => run.id === event.target.value)?.report ?? null);
+        }}><option value="">비교 안 함</option>{runs.filter(run => run.id !== currentRun && run.report.title === result?.title).map(run =>
+          <option value={run.id} key={run.id}>{new Date(run.at).toLocaleString()} · {run.input.target} · {run.report.version}</option>)}</select></label>
+      </details>}
       {result && (
         <>
           <h3 ref={reportHeading} tabIndex={-1}>
@@ -277,6 +346,8 @@ export default function Analyzer({
               <dt>Kubernetes 버전</dt><dd>{result.version || resultInput.renderVersion}</dd>
             </div>}
             {resultInput.helm && <div><dt>Helm 릴리스 / 네임스페이스</dt><dd>{resultInput.helm}</dd></div>}
+            {resultInput.values && <div><dt>Helm values</dt><dd>{resultInput.values}</dd></div>}
+            {!!resultInput.engines?.length && <div><dt>엔진</dt><dd>{resultInput.engines.join(" · ")}</dd></div>}
           </dl>}
           {previous && <details><summary>직전 분석과 변경 비교</summary>
             {(["추가","해소"] as const).map(label=>{

@@ -8,6 +8,7 @@ import {coordinates,workbook as readWorkbook,architecture as readArchitecture,ty
 import {decode as decodeXcode, fresh as freshXcode, pack as packXcode, replaceSession} from "./xcode-session";
 import { LicensePage } from "./LicensePage";
 import Analyzer from "./Analyzer";
+import { clearPageRecovery, readPageRecovery, recoveryKey, writePageRecovery, type PageDraft } from "./page-recovery";
 import {readAnalyzerSettings,writeAnalyzerSettings,analyzerMarker} from "../shared/analyzer.mjs";
 import Builder from "./Builder";
 import {
@@ -54,6 +55,7 @@ import {
   replaceInfrastructure,
 } from "../shared/infrastructure.mjs";
 import SheetTable from "./SheetTable";
+import SheetImportPreview, { type SheetImport } from "./SheetImportPreview";
 import {
   decodeWorkbook,
   encodeWorkbook,
@@ -161,7 +163,10 @@ export default function App() {
     "saved" | "pending" | "saving" | "error"
   >("saved");
   const [error, setError] = useState("");
+  const [recoverableDraft, setRecoverableDraft] = useState<PageDraft>();
+  const [draftProtected, setDraftProtected] = useState(false);
   const [sheetFailures, setSheetFailures] = useState<{id:string; name:string; reason:string}[]>([]);
+  const [sheetImport, setSheetImport] = useState<SheetImport>();
   useEffect(() => setSheetFailures([]), [workspace?.root]);
   const [notice, setNotice] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
@@ -201,6 +206,7 @@ export default function App() {
   const architectureParent = useRef<string | undefined>(undefined);
   const current = useRef<Note | null>(null);
   const draft = useRef("");
+  const ownedRecovery = useRef("");
   const saving = useRef<Promise<boolean> | null>(null);
   const closeGuard = useRef<(() => Promise<boolean>) | null>(null);
   const registerCloseGuard = useCallback(
@@ -390,6 +396,7 @@ export default function App() {
     setBody((note?.body || "").replace(parentHeader, ""));
     setStatus("saved");
     setError("");
+    setDraftProtected(false);
   }
   const update = useCallback((full: Note) => {
     const note = isDesktop
@@ -422,6 +429,7 @@ export default function App() {
     const note = current.current;
     if (!note || draft.current === note.body) return true;
     const nextBody = draft.current;
+    const savedDraftKey = workspaceRoot.current ? recoveryKey(workspaceRoot.current, note.id) : undefined;
     setStatus("saving");
     const task = (async () => {
       try {
@@ -434,10 +442,25 @@ export default function App() {
         update(saved);
         setStatus(draft.current === saved.body ? "saved" : "pending");
         setError("");
+        setDraftProtected(false);
+        if (savedDraftKey && ownedRecovery.current === savedDraftKey) {
+          await clearPageRecovery("drafts", savedDraftKey).catch(() => {});
+          ownedRecovery.current = "";
+        }
         return true;
       } catch (e) {
         setStatus("error");
         setError(String(e instanceof Error ? e.message : e));
+        if (savedDraftKey) {
+          try {
+            const previous = await readPageRecovery<PageDraft>("drafts", savedDraftKey);
+            if (!previous || ownedRecovery.current === savedDraftKey || previous.body === nextBody) {
+              await writePageRecovery("drafts", savedDraftKey, { body: draft.current, revision: note.revision });
+              ownedRecovery.current = savedDraftKey;
+              setDraftProtected(true);
+            }
+          } catch { setDraftProtected(false); }
+        }
         return false;
       }
     })();
@@ -447,6 +470,19 @@ export default function App() {
     if (ok && draft.current !== current.current?.body) return flush();
     return ok;
   }, [update]);
+  useEffect(() => {
+    setRecoverableDraft(undefined);
+    const note = current.current;
+    if (!workspace?.root || !active || loadingNote || !note || note.id !== active) return;
+    const key = recoveryKey(workspace.root, active);
+    let currentSelection = true;
+    void readPageRecovery<PageDraft>("drafts", key).then(saved => {
+      if (!currentSelection || typeof saved?.body !== "string" || draft.current !== current.current?.body) return;
+      if (saved.body === current.current.body) void clearPageRecovery("drafts", key).catch(() => {});
+      else setRecoverableDraft(saved);
+    }).catch(() => {});
+    return () => { currentSelection = false; };
+  }, [workspace?.root, active, loadingNote]);
   useEffect(() => {
     api
       .load()
@@ -825,6 +861,7 @@ export default function App() {
         ? await api.importSheetDirectory?.()
         : await api.importSpreadsheet?.();
       if (result) {
+        if ("preview" in result) { setSheetImport(result.preview); return; }
         setWorkspace(await api.refresh());
         if (result.note) {
           select(result.note);
@@ -885,6 +922,34 @@ export default function App() {
       update(n);
       select(n);
       setNotice("변경 내용을 별도 파일로 보존했습니다.");
+    });
+  }
+  async function useRecoveredDraft(asCopy: boolean) {
+    const note = current.current;
+    if (!recoverableDraft || !note || !workspace?.root || readonly) return;
+    const key = recoveryKey(workspace.root, note.id);
+    if (!asCopy) {
+      if (note.revision !== recoverableDraft.revision || draft.current !== note.body) return;
+      ownedRecovery.current = key;
+      changeBody(recoverableDraft.body);
+      setRecoverableDraft(undefined);
+      setDraftProtected(true);
+      return;
+    }
+    await action(async () => {
+      const copy = await api.create(note.title + " 복구 사본", recoverableDraft.body);
+      await clearPageRecovery("drafts", key).catch(() => {});
+      setRecoverableDraft(undefined);
+      update(copy);
+      select(copy);
+      setNotice("초안을 별도 페이지로 복구했습니다.");
+    });
+  }
+  async function discardRecoveredDraft() {
+    if (!workspace?.root) return;
+    await action(async () => {
+      await clearPageRecovery("drafts", recoveryKey(workspace.root, active));
+      setRecoverableDraft(undefined);
     });
   }
   function changeBody(value: string) {
@@ -1410,6 +1475,7 @@ export default function App() {
         {error && (
           <div className="error-banner" role="alert">
             <span>{error}</span>
+            {status === "error" && draftProtected && <small>이 기기에 복구용 초안을 저장했습니다.</small>}
             {status === "error" && (
               <button onClick={conflictCopy}>
                 <Copy size={14} />
@@ -1421,6 +1487,22 @@ export default function App() {
             </button>
           </div>
         )}
+        {recoverableDraft && current.current && <section className="page-draft-recovery" aria-label="저장되지 않은 초안 복구">
+          <p>이 기기에 저장 실패 당시 초안이 있습니다.</p>
+          <details><summary>초안과 최근 저장본 보기</summary>
+            <div className="draft-comparison">
+              <div><strong>최근 저장본</strong><pre>{current.current.body}</pre></div>
+              <div><strong>복구 초안</strong><pre>{recoverableDraft.body}</pre></div>
+            </div>
+          </details>
+          <div className="row">
+            {current.current.revision === recoverableDraft.revision && draft.current === current.current.body && <button type="button" disabled={readonly || busy} onClick={() => void useRecoveredDraft(false)}>초안 이어서 편집</button>}
+            <button type="button" disabled={readonly || busy} onClick={() => void useRecoveredDraft(true)}>복구 사본 만들기</button>
+            <button type="button" disabled={busy} onClick={() => {
+              if (confirm("이 기기에 보관한 복구 초안을 지울까요?")) void discardRecoveredDraft();
+            }}>복구 기록 지우기</button>
+          </div>
+        </section>}
         {workspace && (
           <div className="view-tabs">
             <button
@@ -1755,7 +1837,8 @@ export default function App() {
                 />
               ) : analyzer ? (
                 <Analyzer
-                  key={active}
+                  key={recoveryKey(workspace?.root || "", active)}
+                  historyKey={recoveryKey(workspace?.root || "", active)}
                   readonly={readonly}
                   settings={readAnalyzerSettings(body)}
                   onSettings={(settings) =>
@@ -2478,6 +2561,15 @@ export default function App() {
           </section>
         </div>
       )}
+      {sheetImport && <SheetImportPreview source={sheetImport} close={result => {
+        setSheetImport(undefined);
+        if (!result) return;
+        update(result.note);
+        select(result.note);
+        setView("note");
+        setEdit(false);
+        setNotice(result.warnings.join(" ") || "시트를 가져왔습니다.");
+      }} />}
     </div>
   );
 }

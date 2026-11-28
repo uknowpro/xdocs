@@ -31,6 +31,19 @@ test("sheet notes preserve fenced text and literal replacement tokens", () => {
   assert.deepEqual(decodeWorkbook(body), book);
   assert.deepEqual(decodeWorkbook(replaceWorkbook(body, book)), book);
 });
+test("delimited import applies selected encoding, separator and header without converting identifiers", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "xdocs-delimited-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const file = path.join(root, "고객.CSV");
+  const text = Buffer.from("\ufeff고객;코드\r\n\"서울; 본사\";00123\r\n", "utf16le");
+  await writeFile(file, text);
+  const { workbook } = await importSpreadsheet(file, { encoding: "utf-16le", delimiter: ";", header: true });
+  const [sheet] = workbook.sheets;
+  assert.equal(sheet.name, "고객");
+  assert.equal(sheet.firstRowHeader, true);
+  assert.deepEqual(sheet.rows, [["고객", "코드"], ["서울; 본사", "00123"]]);
+  assert.deepEqual(await readFile(file), text);
+});
 test("XLSX worker imports visible sheets, blanks, merged values and cached formula results without changing source", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "xdocs-sheets-"));
   t.after(() => rm(root, { recursive: true, force: true }));

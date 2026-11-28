@@ -18,6 +18,7 @@ import {
   type Checkpoint, type QueuedPrompt,
 } from "./xcode-checkpoint";
 import {
+  connectionFailureDetails,
   diagnosticFailure,
   testXcodeConnection,
   type Probe,
@@ -498,6 +499,10 @@ export default function Xcode({
   const nextPreview = nextWaiting?.prompt.trim().split(/\r?\n/, 1)[0] || "첨부 메시지";
   const queuedFailure = Boolean(interrupted && waiting.some(item => item.id === interrupted.id));
   const queueRows = waiting.filter(item => item.id !== run.activeItem || item.id === priorityItem);
+  const target = interrupted || s;
+  const connectionDiagnostic = !busy && error ? connectionFailureDetails(error, target.endpoint, target.model) : undefined;
+  const [copiedDiagnostic, setCopiedDiagnostic] = useState("");
+  useEffect(() => setCopiedDiagnostic(""), [error]);
   const nextOnStop = !readonly && phase !== "연결 진단" && nextWaiting && !targetChanged(nextWaiting);
   const needsConnection = /HTTP (401|403|404|407)|인증서|프록시|API 주소|모델명|토큰을 확인/.test(error);
   const errorIssue = /사용량 또는 요청 한도|HTTP 429/.test(error) ? "사용량 또는 요청 한도에 도달함" :
@@ -1264,7 +1269,7 @@ export default function Xcode({
               placeholder={savedProfile?.hasKey ? "이 기기에 저장된 토큰 사용" : undefined}
               onChange={(e) => setKey(e.target.value)}
             />
-            <small className="token-status" aria-live="polite">{tokenNeedsApproval ? "새 주소에서 사용 승인 필요" : key ? "이번 세션에서만 사용" : savedProfile?.hasKey ? "이 기기에 저장됨" : linkedProfile?.hasKey ? "저장된 토큰은 기존 주소와 모델에 연결되어 있습니다." : "저장된 토큰 없음"}</small>
+            <small className="token-status" aria-live="polite">{tokenNeedsApproval ? "입력한 토큰을 유지했습니다. 새 서버에서 사용할지 확인하세요." : key ? "이번 세션에서만 사용" : savedProfile?.hasKey ? "이 기기에 저장됨" : linkedProfile?.hasKey ? "기존 토큰은 저장된 연결에 남아 있습니다. 편집 중인 연결에는 적용되지 않습니다." : "저장된 토큰 없음"}</small>
           </label>
           <label>
             모델명
@@ -1705,6 +1710,21 @@ export default function Xcode({
           phase={phase}
           pending={pending}
           error={error}
+          errorActions={connectionDiagnostic && <details className="chat-connection-error">
+            <summary>연결 진단</summary>
+            <p>{connectionDiagnostic.stage}{connectionDiagnostic.status && " · HTTP " + connectionDiagnostic.status}</p>
+            {connectionDiagnostic.address && <code>{connectionDiagnostic.address}</code>}
+            <div className="row">
+              <button type="button" onClick={openQueueConnection}>연결 설정 열기</button>
+              <button type="button" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(connectionDiagnostic.copy);
+                  setCopiedDiagnostic("연결 진단을 복사했습니다.");
+                } catch { setCopiedDiagnostic("연결 진단을 복사할 수 없습니다."); }
+              }}>진단 요약 복사</button>
+            </div>
+            {copiedDiagnostic && <small role="status">{copiedDiagnostic}</small>}
+          </details>}
           busy={busy}
           readonly={readonly}
           applyHarness={h => {

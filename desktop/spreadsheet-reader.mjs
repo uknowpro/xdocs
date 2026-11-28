@@ -49,21 +49,23 @@ async function inspectZip(file) {
     });
   });
 }
-export async function readSpreadsheet(file) {
+export async function readSpreadsheet(file, options) {
   if ((await stat(file)).size > 25 * 1024 * 1024)
     throw Error("파일은 25 MB 이하만 지원합니다.");
   const ext = path.extname(file).toLowerCase();
   let sheets = [],
     warnings = [];
   if ([".csv", ".tsv", ".txt"].includes(ext)) {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(
-      await readFile(file),
-    );
+    const encoding = options?.encoding ?? "utf-8";
+    if (!["utf-8", "utf-16le", "euc-kr", "windows-1252"].includes(encoding))
+      throw Error("지원하지 않는 문자 인코딩입니다.");
+    const text = new TextDecoder(encoding, { fatal: true }).decode(await readFile(file));
     sheets = [
       {
         id: randomUUID(),
-        name: path.basename(file, ext).slice(0, 100),
-        rows: parseDelimited(text, ext === ".csv" ? "," : "\t"),
+        name: path.basename(file, path.extname(file)).slice(0, 100),
+        rows: parseDelimited(text, options?.delimiter ?? (ext === ".csv" ? "," : "\t")),
+        ...(options?.header ? { firstRowHeader: true } : {}),
       },
     ];
   } else if ([".xlsx", ".xlsm"].includes(ext)) {

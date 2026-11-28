@@ -1,7 +1,7 @@
 import { helmOrigins, traceSources } from "./analyzer-source.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,6 +69,12 @@ export async function analyzeDirectory(
   )
     throw Error("릴리스와 네임스페이스 이름을 확인하세요.");
   const values = valuesFile ? ["--values", valuesFile] : [];
+  const versions = await readFile(path.join(toolsDirectory, "versions.json"), "utf8").then(JSON.parse).catch(() => ({}));
+  const withInput = (report) => ({ ...report, xdocsInput: {
+    project: path.basename(directory), values: path.basename(valuesFile || ""),
+    engines: Object.fromEntries((mode === "network" ? ["netspector"] : mode === "helm-network" ? ["helm", "netspector"] :
+      mode.startsWith("helm") ? ["kubewiser", "helm"] : ["kubewiser"]).map(name => [name, versions[name] || ""])),
+  } });
   if (mode === "helm-network") {
     const dir = await mkdtemp(path.join(tmpdir(), "xdocs-chart-"));
     try {
@@ -83,13 +89,13 @@ export async function analyzeDirectory(
         ...values,
       ]);
       await writeFile(path.join(dir, "rendered.yaml"), yaml, { mode: 0o600 });
-      return traceSources(JSON.parse(await run("netspector", ["scan", dir, "--format", "json"])), directory, helmOrigins(yaml));
+      return withInput(await traceSources(JSON.parse(await run("netspector", ["scan", dir, "--format", "json"])), directory, helmOrigins(yaml)));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   }
   if (mode === "network")
-    return traceSources(JSON.parse(await run("netspector", ["scan", directory, "--format", "json"])), directory);
+    return withInput(await traceSources(JSON.parse(await run("netspector", ["scan", directory, "--format", "json"])), directory));
   if (mode === "helm-upgrade") {
     const scan = async (version) =>
       JSON.parse(
@@ -108,13 +114,13 @@ export async function analyzeDirectory(
           directory,
         ]),
       );
-    return {
+    return withInput({
       kind: "helm-upgrade",
       from,
       to,
       before: (await scan(from)).report,
       report: (await scan(to)).report,
-    };
+    });
   }
   const args =
     mode === "upgrade"
@@ -143,5 +149,5 @@ export async function analyzeDirectory(
           directory,
         ];
   const result = JSON.parse(await run("kubewiser", args));
-  return (mode === "manifest" || mode === "upgrade") ? traceSources(result, directory) : result;
+  return withInput((mode === "manifest" || mode === "upgrade") ? await traceSources(result, directory) : result);
 }

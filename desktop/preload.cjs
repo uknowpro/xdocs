@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("xdocs", {
   checkTerraform: model => ipcRenderer.invoke("architecture:validate",model),
   exportArchitecture: (model, format, ids) =>
     ipcRenderer.invoke("architecture:export", { model, format, ids }),
+  exportTerraformPatch: (model, baseline, names) => ipcRenderer.invoke("architecture:patch", model, baseline, names),
   analyzerSource: (source) => ipcRenderer.invoke("analyzer:source", source),
   analyzerNotices: () => ipcRenderer.invoke("analyzer:notices"),
   analyzeDirectory: request => ipcRenderer.invoke("analyzer:directory",request),
@@ -71,6 +72,8 @@ contextBridge.exposeInMainWorld("xdocs", {
   saveBuilderProfile:data=>ipcRenderer.invoke("builder:profile-save",data),
   builderModel: request => ipcRenderer.invoke("builder:model",request),
   importSpreadsheet: () => ipcRenderer.invoke("sheet:import"),
+  previewSpreadsheet: (id, options) => ipcRenderer.invoke("sheet:preview", id, options),
+  finishSpreadsheetPreview: (id, save) => ipcRenderer.invoke("sheet:preview-finish", id, save),
   openAttachment: (relative) => ipcRenderer.invoke("asset:open", relative),
   importMarkdown: () => ipcRenderer.invoke("note:import"),
   documentPermissions: (id, principal, readOnly) =>

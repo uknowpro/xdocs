@@ -1,25 +1,27 @@
 import { useLayoutEffect, type RefObject } from "react";
 
 // Reserve room for controls before the pane and the footer immediately below it.
-export function usePaneHeight(ref: RefObject<HTMLElement | null>) {
+export function usePaneHeight(ref: RefObject<HTMLElement | null>, {
+  minimum = 180, gutter = 12, property = "--remaining-height", layout = "", reserveNext = true,
+}: { minimum?: number; gutter?: number; property?: string; layout?: string; reserveNext?: boolean } = {}) {
   useLayoutEffect(() => {
     const pane = ref.current;
     const main = pane?.closest("main");
     if (!pane || !main) return;
-    const footer = pane.nextElementSibling;
+    const footer = reserveNext ? pane.nextElementSibling : null;
     function measure() {
       if (!main || !pane) return;
       const top = pane.getBoundingClientRect().top + main.scrollTop;
-      const reserve = footer
+      const reserve = footer && footer.getClientRects().length
         ? footer.getBoundingClientRect().height +
           parseFloat(getComputedStyle(footer).marginTop || "0")
         : 0;
       const height = Math.floor(
-        main.getBoundingClientRect().bottom - top - reserve - 12,
+        main.getBoundingClientRect().bottom - top - reserve - gutter,
       );
       pane.style.setProperty(
-        "--remaining-height",
-        Math.max(180, height) + "px",
+        property,
+        Math.max(minimum, height) + "px",
       );
     }
     const observer = new ResizeObserver(measure);
@@ -52,5 +54,5 @@ export function usePaneHeight(ref: RefObject<HTMLElement | null>) {
       observer.disconnect();
       structure.disconnect();
     };
-  }, [ref]);
+  }, [ref, minimum, gutter, property, layout, reserveNext]);
 }

@@ -133,6 +133,9 @@ try {
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},csv(temp));
   await page.getByRole("button", { name: "새로 만들기", exact: true }).click();
   await page.getByRole("button",{name:"Excel·CSV 시트 가져오기"}).click();
+  const importPreview = page.getByRole("dialog", { name: "시트 가져오기 미리보기" });
+  await expect(importPreview.getByRole("cell", { name: "서울, 본사" })).toBeVisible();
+  await importPreview.getByRole("button", { name: "미리본 시트 가져오기" }).click();
   const cell=page.getByRole("textbox",{name:"고객 B2",exact:true});
   await cell.waitFor();
   assert.equal(await cell.inputValue(),"서울, 본사");

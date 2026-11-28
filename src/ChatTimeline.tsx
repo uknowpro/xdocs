@@ -3,7 +3,7 @@ import {noteBlocks,type WorkspaceOrigin,type TextInput} from "./workspace-input"
 import type {Note} from "./types";
 import type {NoteApplication} from "./xcode-checkpoint";
 import AnswerSources,{answerCitations,SourcePanel,type Citation} from "./AnswerSources";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, Check, Copy, History, Terminal, Search, MoreHorizontal } from "lucide-react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
@@ -69,6 +69,7 @@ export default function ChatTimeline({
   phase,
   busy,
   error,
+  errorActions,
   readonly,
   applyHarness, onQuote, applyAnswer,reviewInput,openOriginal,openHistory,workspacePages, folders, defaultFolder, savePage,focusTurn,appliedRecord,
 }: {
@@ -79,6 +80,7 @@ export default function ChatTimeline({
   phase: string;
   busy: boolean;
   error: string;
+  errorActions?: ReactNode;
   readonly: boolean;
   applyHarness: (h: Harness) => void;
   onQuote:(text:string)=>void;
@@ -341,7 +343,7 @@ export default function ChatTimeline({
             {preview && <pre>{preview}</pre>}
           </div>
         )}
-        {error && <p role="alert">{error}</p>}
+        {error && <div className="chat-error"><p role="alert">{error}</p>{errorActions}</div>}
         {copyError && <p role="alert">{copyError}</p>}
       </div>
       {source && <SourcePanel hit={source} close={()=>setSource(undefined)} openOriginal={source.file.workspace?()=>openOriginal(source.file.workspace!,source.place):undefined}/>}

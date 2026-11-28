@@ -79,3 +79,32 @@ export function diagnosticFailure(error: unknown) {
   if (/HTTP 407\b/.test(detail)) return "인증 · 사내 프록시 인증과 접근 권한을 확인하세요.";
   return detail;
 }
+
+export function connectionFailureDetails(message: string, endpoint: string, model: string) {
+  const status = /\bHTTP (\d{3})\b/.exec(message)?.[1];
+  const code = /\((ERR_[A-Z0-9_]{1,60})\)/.exec(message)?.[1];
+  const stage = /인증서/.test(message) ? "TLS 인증서" :
+    /프록시/.test(message) ? "프록시" :
+    /DNS|서버 주소를 찾을 수 없/.test(message) ? "DNS 확인" :
+    /서버 응답 시간이 초과/.test(message) ? "응답 대기" :
+    /다른 경로로 이동/.test(message) ? "리디렉션" :
+    /SSE 응답|스트림/.test(message) ? "응답 스트림" :
+    /모델 연결이 중단|서버에 연결할 수 없|서버에 도달할 수 없/.test(message) ? "서버 연결" :
+    status ? "HTTP 응답" : /Chat Completions.*주소|서버 주소를 먼저 확인/.test(message) ? "API 주소 확인" : "";
+  if (!stage) return;
+  let target: URL | undefined;
+  try { target = chatCompletionsEndpoint(endpoint); } catch { /* Invalid input stays out of the report. */ }
+  return {
+    address: target?.href,
+    stage,
+    status,
+    copy: [
+      "xcode 연결 진단",
+      "단계 · " + stage,
+      target && "서버 · " + target.origin,
+      model.trim() && "모델 · " + model.trim(),
+      status && "HTTP " + status,
+      code && "오류 코드 · " + code,
+    ].filter(Boolean).join("\n"),
+  };
+}

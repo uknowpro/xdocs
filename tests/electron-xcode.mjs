@@ -197,6 +197,14 @@ try {
   assert.equal(calls.length, 0);
   const baseAddress = endpoint.replace(/\/chat\/completions$/, "");
   await page.getByLabel("API 주소").fill(baseAddress);
+  const draftToken = page.getByLabel("API 토큰 (선택)");
+  await draftToken.fill("pending-token-fixture");
+  await apiAddress.fill(differentPath);
+  await expect(draftToken).toHaveValue("pending-token-fixture");
+  await expect(page.locator(".token-status")).toContainText("입력한 토큰을 유지했습니다");
+  await apiAddress.fill(baseAddress);
+  await expect(draftToken).toHaveValue("pending-token-fixture");
+  await draftToken.fill("");
   await expect(page.getByText("실제 요청 주소 · " + endpoint, { exact: true })).toBeVisible();
   const draft = page.getByLabel("xcode 메시지");
   await draft.fill("작성 중인 메시지");
@@ -561,6 +569,13 @@ try {
     await expect(alert).not.toContainText("Error invoking remote method");
     await expect(input).toHaveValue("connection-error-" + mode);
   }
+  const diagnostic = page.locator(".chat-connection-error");
+  await diagnostic.getByText("연결 진단", { exact: true }).click();
+  await expect(diagnostic).toContainText("HTTP 404");
+  await expect(diagnostic).toContainText(endpoint);
+  await diagnostic.getByRole("button", { name: "연결 설정 열기", exact: true }).click();
+  await expect(apiAddress).toBeVisible();
+  await settingButton("설정 취소").click();
   caseMode = "redirect";
   const beforeRedirect = calls.length;
   await input.fill("redirected-endpoint");

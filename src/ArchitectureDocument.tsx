@@ -27,6 +27,8 @@ import {
 import { canPlace, reassignPlacement } from "../shared/placement-edit.mjs";
 import { diffLines } from "diff";
 import IacDiff from "./IacDiff";
+import TerraformRefresh, { TerraformPatchPanel } from "./TerraformRefresh";
+import { usePaneHeight } from "./usePaneHeight";
 import NetworkLayout from "./NetworkLayout";
 import { AwsDrawing, type Drawing } from "./AwsDrawing";
 import { backupDrawing, blankDrawing } from "../shared/aws-drawing.mjs";
@@ -574,6 +576,17 @@ export default function ArchitectureDocument({
         focusAttributes.map(attr => `.arch-workspace [${attr}="${CSS.escape(n.id)}"]`)).join(",")
     : "";
   const openingModel = useRef(model);
+  const [incomingTerraform, setIncomingTerraform] = useState<ArchitectureModel>();
+  const [readingTerraform, setReadingTerraform] = useState(false);
+  const [patchPanel, setPatchPanel] = useState(false);
+  async function readUpdatedTerraform() {
+    if (!api.importArchitecture || readingTerraform) return;
+    setReadingTerraform(true);
+    setError("");
+    try { setIncomingTerraform(await api.importArchitecture(true) ?? undefined); }
+    catch (cause) { setError(String(cause)); }
+    finally { setReadingTerraform(false); }
+  }
   const targetNode = focused && model.nodes.find(n => n.id === focused.target);
   const targetAddress = targetNode && terraformAddress(targetNode);
   const sites = focused?.sites.filter(s => {
@@ -693,10 +706,10 @@ export default function ArchitectureDocument({
   }
   const fileNames = Object.keys(result.files),
     activeFile = fileNames.includes(file) ? file : fileNames[0];
-  function change(next: ArchitectureModel) {
+  function change(next: ArchitectureModel, confirmedRefresh = false) {
     if (readonly) return;
     try {
-      for (const id of model.presentation?.locked || []) {
+      for (const id of confirmedRefresh ? [] : model.presentation?.locked || []) {
         const before = model.nodes.find((n) => n.id === id),
           after = next.nodes.find((n) => n.id === id);
         if (!before) continue;
@@ -720,6 +733,7 @@ export default function ArchitectureDocument({
       redo.current = [];
       onChange(next);
       setError("");
+      return true;
     } catch (e) {
       undo.current.pop();
       setError(String(e));
@@ -819,29 +833,7 @@ export default function ArchitectureDocument({
   }
   const section = useRef<HTMLElement>(null);
   const workspacePane = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const pane = workspacePane.current;
-    const main = pane?.closest<HTMLElement>(".main");
-    if (!pane || !main) return;
-
-    function resize() {
-      if (!pane || !main) return;
-      const top = pane.getBoundingClientRect().top + main.scrollTop;
-      const remaining = Math.floor(main.getBoundingClientRect().bottom - top - 8);
-      pane.style.setProperty("--canvas-height", Math.max(220, remaining) + "px");
-    }
-
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(main);
-    // Headers, toolbars and the stacked mobile palette can wrap independently.
-    for (let node: Element | null = pane; node && node !== main; node = node.parentElement) {
-      for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
-        observer.observe(sibling);
-      }
-    }
-    return () => observer.disconnect();
-  }, [tab]);
+  usePaneHeight(workspacePane, { minimum: 220, gutter: 8, property: "--canvas-height", layout: tab, reserveNext: false });
 
   const [detail, setDetail] = useState<"auto" | "open" | "closed">("auto");
   const [navigationView, setNavigationView] =
@@ -1158,6 +1150,13 @@ export default function ArchitectureDocument({
       </header>
       {error && <p role="alert">{error}</p>}
       {status && <p role="status">{status}</p>}
+      {incomingTerraform && <TerraformRefresh current={model} incoming={incomingTerraform}
+        cancel={() => setIncomingTerraform(undefined)} apply={next => {
+          if (change(next, true)) {
+            setIncomingTerraform(undefined);
+            setStatus("Terraform 원문을 갱신했습니다. 도면 배치는 유지했습니다.");
+          }
+        }} />}
       {tab === "drawing" && (
         <AwsDrawing
           data={model.drawing || blankDrawing()}
@@ -2119,7 +2118,12 @@ export default function ArchitectureDocument({
               <Download size={15} />
               코드 ZIP 내보내기
             </button>
+            {!readonly && api.importArchitecture && model.sources.length > 0 && <button type="button" className="button"
+              disabled={readingTerraform || Boolean(incomingTerraform)} onClick={() => void readUpdatedTerraform()}>Terraform 폴더 다시 가져오기</button>}
+            {model.sources.length > 0 && <button type="button" className="button" aria-expanded={patchPanel}
+              onClick={() => setPatchPanel(!patchPanel)}>Terraform 변경분 추출</button>}
           </div>
+          {patchPanel && <TerraformPatchPanel model={model} baseline={openingModel.current} />}
           {result.errors.map((e, i) => (
             <p role="alert" key={i}>
               {e}

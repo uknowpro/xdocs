@@ -24,6 +24,65 @@ test("consecutive Analyzer imports expose added and removed evidence",async({pag
   await page.getByText("직전 분석과 변경 비교").click();
   const diff=page.locator("details").filter({has:page.getByText("직전 분석과 변경 비교",{exact:true})});
   await expect(diff).toContainText("/old");await expect(diff).toContainText("/new");
+  await page.reload();
+  await page.locator(".page-tree").getByRole("button", { name: "새 Analyzer", exact: true }).click();
+  await expect(page.locator(".analyzer-path").first()).toContainText("/new");
+  await page.getByText("이 기기의 분석 이력 · 2건", { exact: true }).click();
+  await expect(page.getByLabel("열어 볼 분석").locator("option")).toHaveCount(2);
+  await page.getByLabel("열어 볼 분석").selectOption({ index: 1 });
+  await expect(page.locator(".analyzer-path").first()).toContainText("/old");
+});
+
+test("sheet history undoes a header toggle and range paste separately", async ({ page }) => {
+  await page.goto("/");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("새로 만들기").click();
+  await button("새 시트 테이블").click();
+  const cell = page.getByLabel("시트 1 A1", { exact: true });
+  await cell.click();
+  await cell.evaluate(element => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "코드\t이름\r\n001\t항목");
+    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }));
+  });
+  const second = page.getByLabel("시트 1 A2", { exact: true });
+  await expect(second).toHaveValue("001");
+  const header = page.getByRole("checkbox", { name: "첫 행을 헤더로 사용" });
+  await header.check();
+  await header.press("Control+z");
+  await expect(header).not.toBeChecked();
+  await expect(cell).toBeFocused();
+  await cell.press("Control+z");
+  await expect(second).toHaveValue("");
+  await cell.press("Control+Shift+z");
+  await expect(second).toHaveValue("001");
+  await cell.press("Control+Shift+z");
+  await expect(header).toBeChecked();
+});
+
+test("a failed save survives reload and recovers as a copy after an external edit", async ({ page }) => {
+  await page.goto("/");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("편집하기").click();
+  await button("Markdown 원문").click();
+  await page.evaluate(async () => {
+    const { api } = await import("/src/api.ts");
+    const workspace = await api.load();
+    const note = workspace.notes[0];
+    await api.save({ id: note.id, revision: note.revision, body: "# 외부 변경\n\n저장된 원본" });
+  });
+  const local = "# 로컬 초안\n\n저장 실패에도 남아야 하는 문장";
+  await page.getByRole("textbox", { name: "노트 본문" }).fill(local);
+  await expect(page.getByText("이 기기에 복구용 초안을 저장했습니다.")).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
+  await page.reload();
+  const recovery = page.getByRole("region", { name: "저장되지 않은 초안 복구" });
+  await recovery.getByText("초안과 최근 저장본 보기").click();
+  await expect(recovery).toContainText("저장 실패에도 남아야 하는 문장");
+  await expect(recovery).toContainText("저장된 원본");
+  await expect(recovery.getByRole("button", { name: "초안 이어서 편집" })).toHaveCount(0);
+  await recovery.getByRole("button", { name: "복구 사본 만들기" }).click();
+  await expect(page.locator(".markdown")).toContainText("저장 실패에도 남아야 하는 문장");
 });
 
 test("folder quick actions, block editing, trash confirmation and session switching",async ({page})=>{

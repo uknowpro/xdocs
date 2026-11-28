@@ -1,9 +1,9 @@
 import { Worker } from "node:worker_threads";
-export function importSpreadsheet(file) {
+export function importSpreadsheet(file, options) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(
       new URL("./spreadsheet-worker.mjs", import.meta.url),
-      { workerData: { file }, resourceLimits: { maxOldGenerationSizeMb: 256 } },
+      { workerData: { file, options }, resourceLimits: { maxOldGenerationSizeMb: 256 } },
     );
     let settled = false;
     const finish = (error, result) => {

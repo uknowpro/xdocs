@@ -73,6 +73,8 @@ export default function XcodeDefaults() {
   const profile = reusable && matches(reusable) ? draft.profile : "";
 
   const origin = serverOrigin(draft.endpoint);
+  const connectionChanged = Boolean(saved && (saved.endpoint !== draft.endpoint || saved.model !== draft.model || saved.profile !== draft.profile));
+  const savedToken = profiles.some(item => item.name === saved?.profile && item.hasKey);
   const tokenNeedsApproval = Boolean(key.trim() && origin && origin !== keyOrigin);
   async function testConnection() {
     if (testing || busy || tokenNeedsApproval) return;
@@ -226,7 +228,9 @@ export default function XcodeDefaults() {
               }
             />
             <small className="token-status" aria-live="polite">
-              {tokenNeedsApproval ? "새 주소에서 사용 승인 필요" : key.trim() ? "저장 시 이 기기에 보관" : profile && selected?.hasKey ? "이 기기에 저장됨" : "저장된 토큰 없음"}
+              {tokenNeedsApproval ? "입력한 토큰을 유지했습니다. 새 서버에서 사용하려면 아래에서 확인하세요." :
+                key.trim() ? "저장 시 이 기기에 보관" : profile && selected?.hasKey ? "이 기기에 저장됨" :
+                connectionChanged && savedToken ? "기존 토큰은 저장된 연결에 남아 있습니다. 편집 중인 연결에는 적용되지 않습니다." : "저장된 토큰 없음"}
             </small>
           </label>
           {tokenNeedsApproval && <button type="button" className="button small" onClick={() => setKeyOrigin(origin)}>
@@ -246,6 +250,9 @@ export default function XcodeDefaults() {
                 기본 연결 해제
               </button>
             )}
+            {saved && connectionChanged && <button type="button" className="button" onClick={() => update(saved)} disabled={busy || testing}>
+              저장된 연결로 되돌리기
+            </button>}
           </div>
           {status && <p role="status">{status}</p>}
           {error && <p role="alert">{error}</p>}

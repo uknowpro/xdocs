@@ -11,6 +11,27 @@ async function fitsWidth(page: Page, selector: string) {
   expect(overflowing).toEqual([]);
 }
 
+test("200 percent layout keeps sheet controls and session settings reachable", async ({ browser }) => {
+  const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 960, height: 540 } });
+  try {
+    const page = await context.newPage();
+    await page.goto("http://127.0.0.1:5173/");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button("새로 만들기").click();
+    await button("새 시트 테이블").click();
+    await expect(page.getByRole("checkbox", { name: "첫 행을 헤더로 사용" })).toBeInViewport();
+    await expect.poll(() => page.locator(".sheet-scroll").evaluate(el => el.clientHeight)).toBeGreaterThan(140);
+    await fitsWidth(page, ".main, .sheet-toolbar, .sheet-grid-settings");
+    await button("새로 만들기").click();
+    await button("xcode 세션 만들기").click();
+    await button("세션 설정 펼치기").click();
+    await page.getByLabel("모델명", { exact: true }).fill("long-organization-model-id-with-a-suffix-that-must-fit-in-the-session-header");
+    await button("설정 저장").click();
+    await expect(page.getByLabel("xcode 메시지")).toBeInViewport();
+    await fitsWidth(page, ".main, .chat-header, .chat-composer");
+  } finally { await context.close(); }
+});
+
 test("laptop sidebar stays reachable, remembers its width state and gives the tree one scroll area", async ({
   page,
 }) => {
