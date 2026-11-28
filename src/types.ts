@@ -96,6 +96,8 @@ export interface NoteAPI {
   analyzerNotices?(): Promise<{ name: string; text: string }[]>;
   analyzeDirectory?(request: { mode:string;from:string;to:string;namespace:string;release:string;customValues:boolean;include?:string;exclude?:string }):Promise<unknown>;
   analyzeOverlay?(before:string,after:string):Promise<AnalyzerOverlayReport|null>;
+  openOfficeLocal?():Promise<boolean>;
+  localDocumentInput?(data:{name:string;bytes:Uint8Array;mode:"pages"|"ocr";first:number;last:number;language:string}):Promise<import("./xcode-session").InputFile>;
   xcodeAttachment?(data:{name:string;bytes:Uint8Array}):Promise<Attachment>;
   restoreBackupCopy?():Promise<{folder:string;count:number}|null>;
   backupWorkspace?():Promise<{folder:string;count:number}|null>;
@@ -106,6 +108,7 @@ export interface NoteAPI {
   xcodeChat?(request:{id:string;profile:string;endpoint:string;model:string;key:string;effort?:string;messages:unknown[]}):Promise<string>;
   xcodeCancel?(id:string):Promise<void>;
   onXcodeDelta?(callback:(chunk:{id:string;token:string})=>void):()=>void;
+  saveOfficeBatch?(files:{filename:string;bytes:Uint8Array}[]):Promise<{savedAt:string;files:string[]}|null>;
   saveOfficeCopy?(data:{filename:string;bytes:Uint8Array}):Promise<{filename:string;savedAt:string}|null>;
   chooseWordForm?(path:string):Promise<{name:string;bytes:Uint8Array}|null>;
   renderWordTemplate?(bytes:Uint8Array, context:unknown):Promise<Uint8Array|null>;

@@ -1,3 +1,4 @@
+import { localDocumentInput } from "./document-input-tools.mjs";
 import { localToolHistory } from "./local-tool-history.mjs";
 import {wordRenderer} from "./docxtpl.mjs";
 import {wordSelections} from "./word-selection.mjs";
@@ -379,6 +380,39 @@ app.whenReady().then(async () => {
     if (result.canceled) return null;
     return importArchitecture(result.filePaths, project === true);
   });
+  register("office:open-local",async () => {
+    mustVault();
+    const choice=await dialog.showOpenDialog(window,{title:"설치된 앱에서 원본 문서 열기",properties:["openFile"],
+      filters:[{name:"Office 및 PDF",extensions:["doc","docx","xls","xlsx","pdf"]}]});
+    if(choice.canceled || !choice.filePaths.length) return false;
+    const file=choice.filePaths[0];
+    if(!/\.(?:docx?|xlsx?|pdf)$/i.test(file) || !(await stat(file)).isFile())throw Error("Office 또는 PDF 원본을 선택하세요.");
+    const error=await shell.openPath(file);
+    if(error)throw Error("이 형식을 열 수 있는 로컬 앱을 확인해 주세요.");
+    return true;
+  });
+  register("office:save-batch",async files=>{
+    mustVault();
+    if(!Array.isArray(files) || !files.length || files.length>12 ||
+      files.some(file=>!file || typeof file.filename!=="string" || !/\.(docx|xlsx)$/i.test(file.filename) ||
+       !(file.bytes instanceof Uint8Array) || file.bytes.byteLength>16*1024*1024) ||
+      files.reduce((size,{bytes})=>size+bytes.byteLength,0)>64*1024*1024)
+      throw Error("일괄 작성본 12개, 전체 64MB 이내를 선택하세요.");
+    const destination=await dialog.showOpenDialog(window,{title:"작성본 사본을 저장할 상위 폴더",properties:["openDirectory"]});
+    if(destination.canceled || !destination.filePaths.length)return null;
+    const root=await mkdtemp(path.join(destination.filePaths[0],"xdocs-office-"));
+    const names=files.map(({filename},index)=>{
+      const ext=path.extname(filename).toLowerCase();
+      return String(index+1).padStart(2,"0")+"-"+path.basename(filename,path.extname(filename)).replace(/[<>:"/\\|?*\r\n]/g,"-").slice(0,100)+ext;
+    });
+    try {
+      for(const [index,{bytes}] of files.entries())await writeFile(path.join(root,names[index]),bytes,{flag:"wx",mode:0o600});
+      return {savedAt:new Date().toISOString(),files:names};
+    } catch(error) {
+      await rm(root,{recursive:true,force:true});
+      throw error;
+    }
+  });
   register("office:save-copy",async ({filename,bytes})=>{
     mustVault();
     if(typeof filename!=="string" || !/\.(docx|xlsx)$/i.test(filename) || !(bytes instanceof Uint8Array) || bytes.byteLength>32*1024*1024)
@@ -515,11 +549,17 @@ app.whenReady().then(async () => {
   });
   const renderDocx = wordRenderer(path.join(app.getPath("userData"),"word-python"), async root => {
     const result = await dialog.showMessageBox(window,{
-      type:"question", buttons:["취소","설치하고 계속"], defaultId:0,cancelId:0,
+      type:"question", buttons:["취소","로컬 휠로 설치","PyPI에서 설치"], defaultId:0,cancelId:0,
       message:"고급 Word 양식에 python-docx-template가 필요합니다.",
-      detail:"이 기기의 Python 3로 앱 전용 환경을 만들고 PyPI에서 docxtpl 0.20.2와 의존성을 다운로드합니다. 설치 위치: "+root
+      detail:"Python 3로 앱 전용 환경을 만듭니다. 로컬 설치는 신뢰하는 docxtpl 0.20.2와 의존성 .whl 파일이 있는 폴더를 사용합니다. 설치 위치: "+root
     });
-    return result.response===1;
+    if(result.response===2) return {network:true};
+    if(result.response!==1) return null;
+    const source=await dialog.showOpenDialog(window,{title:"docxtpl과 의존성 휠 폴더 선택",properties:["openDirectory"]});
+    if(source.canceled || !source.filePaths.length) return null;
+    const wheels=await realpath(source.filePaths[0]);
+    if(!(await stat(wheels)).isDirectory()) throw Error("로컬 휠 폴더를 선택하세요.");
+    return {wheels};
   });
   register("word:choose-form", async suggested => {
     if (typeof suggested !== "string" || !path.isAbsolute(suggested) || !/\.docx$/i.test(suggested)) throw Error("Word 양식 경로를 확인하세요.");
@@ -552,7 +592,7 @@ app.whenReady().then(async () => {
     if (response === 1) trustedEndpoints.add(address);
     return response === 1;
   });
-  register("xcode:attachment",async ({name,bytes})=>{
+  async function saveChatAttachment({name,bytes}) {
     const store = mustVault();
     const ext=path.extname(path.basename(name)).toLowerCase();
     if (![".png",".jpg",".jpeg",".webp",".gif",".pdf"].includes(ext) || !(bytes instanceof Uint8Array) || bytes.byteLength>12*1024*1024)
@@ -563,6 +603,14 @@ app.whenReady().then(async () => {
       await writeFile(file,bytes,{mode:0o600});
       return {...await store.addAttachment(file),name:path.basename(name)};
     } finally {await rm(folder,{recursive:true,force:true});}
+  }
+  register("xcode:attachment",saveChatAttachment);
+  register("xcode:document-input",async request=>{
+    mustVault();
+    const result=await localDocumentInput(request);
+    if(result.kind==="pdf")return saveChatAttachment(result);
+    const {name,text,sources}=result;
+    return {name,text,sources};
   });
   register("xcode:append", async ({scope,page,turn})=>{
     const store=mustVault();

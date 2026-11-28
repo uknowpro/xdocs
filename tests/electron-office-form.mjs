@@ -1,7 +1,7 @@
 import { _electron, expect } from "@playwright/test";
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { createServer } from "node:http";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -89,6 +89,27 @@ try {
   await expect.poll(async () => (await readFile(saved).catch(()=>Buffer.alloc(0))).length).toBeGreaterThan(0);
   const xml=strFromU8(unzipSync(await readFile(saved))["word/document.xml"]);
   assert.match(xml,/>730</);assert.match(xml,/>Enter owner</);assert.doesNotMatch(xml,/>Kim</);assert.match(xml,/Code ____/);
+  const batchRoot=path.join(root,"batch");await mkdir(batchRoot);
+  await app.evaluate(({dialog},dest)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[dest]});},batchRoot);
+  await preview.getByText("같은 필드를 여러 양식에 적용",{exact:true}).click();
+  await preview.getByLabel("일괄 작성할 원본 양식").setInputFiles([
+    {name:"report-one.docx",mimeType:"application/octet-stream",buffer:Buffer.from(source)},
+    {name:"report-two.docx",mimeType:"application/octet-stream",buffer:Buffer.from(source)},
+  ]);
+  await expect(preview.getByText(/report-two.docx · 제안/)).toBeVisible();
+  await preview.getByRole("button",{name:"선택한 작성본 일괄 저장",exact:true}).click();
+  await expect(preview.getByText(/2개 작성본을 확인하고 저장/)).toBeVisible();
+  const [batchFolder]=await readdir(batchRoot);
+  const copies=await readdir(path.join(batchRoot,batchFolder));
+  assert.equal(copies.length,2);
+  for(const filename of copies){
+    const output=strFromU8(unzipSync(await readFile(path.join(batchRoot,batchFolder,filename)))["word/document.xml"]);
+    assert.match(output,/>730</);assert.doesNotMatch(output,/>Kim</);
+  }
+  await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async(_w,options)=>{
+    if(options.defaultPath!==file)throw Error("Unexpected suggested template");
+    return {canceled:false,filePaths:[file]};
+  };},formPath);
   await preview.getByRole("button",{name:"닫기",exact:true}).click();
   await button("저장 전 미리보기").click();
   await expect(preview.getByLabel("amount 검토 사유")).toHaveValue("예산 시트에서 확인");
@@ -107,7 +128,7 @@ try {
   templateSheet.getCell("A1").value="{{forecast}}";
   templateSheet.getCell("A2").value="{{excluded}}";
   templateSheet.getCell("A3").value={formula:"SUM(A1:A2)",result:0};
-  await panel.getByLabel("원본 양식").setInputFiles({
+  await panel.getByLabel("원본 양식",{exact:true}).setInputFiles({
     name:"draft.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from(await excelTemplate.xlsx.writeBuffer()),
   });
   await panel.locator(".office-source-field").filter({hasText:"forecast"}).getByPlaceholder("확인 필요").fill("1200");
@@ -144,7 +165,7 @@ try {
   await expect(preview.locator(".office-preview-fields > section").filter({hasText:"excluded"}).getByLabel("반영",{exact:true})).not.toBeChecked();
   templateSheet.getCell("A2").value="고정 제목";
   templateSheet.getCell("A4").value="{{newfield}}";
-  await panel.getByLabel("원본 양식").setInputFiles({
+  await panel.getByLabel("원본 양식",{exact:true}).setInputFiles({
     name:"draft.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from(await excelTemplate.xlsx.writeBuffer()),
   });
   const delta=panel.getByLabel("원본 양식 변경");

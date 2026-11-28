@@ -42,6 +42,13 @@ with open(sys.argv[2], encoding="utf-8") as f: context=json.load(f)
 doc.render(context, jinja_env=env, autoescape=True)
 doc.save(sys.argv[3])
 `;
+const docxtplVersion="0.20.2";
+export function wordInstallArgs(choice) {
+  const base=["-I","-m","pip","--isolated","install","--only-binary=:all:"];
+  if(choice?.wheels) return [...base,"--no-index","--no-deps","--no-cache-dir","--find-links",choice.wheels,
+    "docxtpl=="+docxtplVersion,"python-docx","Jinja2","lxml","MarkupSafe","typing-extensions"];
+  return [...base,"--index-url","https://pypi.org/simple","docxtpl=="+docxtplVersion];
+}
 export function wordRenderer(root, consent) {
   const python = join(
     root,
@@ -51,7 +58,8 @@ export function wordRenderer(root, consent) {
     execute(python, ["-I", "-c", "from docxtpl import DocxTemplate"]);
   let installing;
   async function install() {
-    if (!(await consent(root))) return false;
+    const choice=await consent(root);
+    if(!choice) return false;
     await mkdir(root, { recursive: true });
     try {
       if (process.platform === "win32")
@@ -63,21 +71,7 @@ export function wordRenderer(root, consent) {
           error.message,
       );
     }
-    await execute(
-      python,
-      [
-        "-I",
-        "-m",
-        "pip",
-        "--isolated",
-        "install",
-        "--only-binary=:all:",
-        "--index-url",
-        "https://pypi.org/simple",
-        "docxtpl==0.20.2",
-      ],
-      150000,
-    );
+    await execute(python,wordInstallArgs(choice),150000);
     await check();
     return true;
   }

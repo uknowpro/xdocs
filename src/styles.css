@@ -3705,3 +3705,18 @@ textarea {
 @media (max-width: 620px) {
   .harness-case-row { grid-template-columns: 1fr; }
 }
+.office-template-review {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-block: 6px;
+}
+.office-template-review > summary,.office-manual-evidence > summary { cursor:pointer; }
+.office-template-review > ol { max-height:230px; overflow:auto; padding-inline-start:24px; }
+.office-template-review ol p { margin:2px 0 8px; }
+.office-mapping-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.office-mapping-row label { display:flex; align-items:center; gap:6px; }
+.office-repeat-table { overflow:auto; max-height:190px; }
+.office-repeat-table table { width:100%; min-width:200px; border-collapse:collapse; }
+.office-repeat-table :is(td,th) { padding:4px 6px; border-block-end:1px solid var(--line); text-align:start; }
+.office-manual-evidence { margin-block:4px; }

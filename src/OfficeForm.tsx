@@ -17,10 +17,13 @@ import { resolveCitation } from "./AnswerSources";
 import type { InputFile } from "./xcode-session";
 import { api } from "./api";
 import { formInstruction, inspectForm } from "./office-form";
+import OfficeBatch from "./OfficeBatch";
+import OfficeTemplateReview from "./OfficeTemplateReview";
 
 type Form = Awaited<ReturnType<typeof inspectForm>>;
 export default function OfficeForm({
   form,
+  scope,
   setForm,
   review,
   disabled,
@@ -31,6 +34,7 @@ export default function OfficeForm({
   close,
 }: {
   form?: Form;
+  scope:string;
   sessionKey: string;
   setForm: (value?: Form) => void;
   review?: { text: string; id: string; files?: InputFile[] };
@@ -510,6 +514,11 @@ export default function OfficeForm({
             onChange={(e) => void load(e.target.files?.[0])}
           />
         </label>
+        {api.openOfficeLocal && <details className="office-template-review">
+          <summary>원본을 읽을 수 없을 때</summary>
+          <button type="button" onClick={()=>void api.openOfficeLocal!().catch(error=>setNotice(String(error)))}>연결된 앱에서 원본 열기</button>
+          <small>Office의 원본 권한으로 열고 허용되는 내용을 가져오세요.</small>
+        </details>}
         {form &&
           originalChange &&
           (() => {
@@ -558,6 +567,8 @@ export default function OfficeForm({
                 최근 답변으로 채우기
               </button>
             </div>
+            <OfficeTemplateReview key={form.identity} scope={scope} form={form}
+              apply={updated=>{setPreview(undefined);setForm(updated);}} values={form.advanced ? advancedValues : values}/>
             <label className="office-source-filter">
               <input
                 type="checkbox"
@@ -660,6 +671,16 @@ export default function OfficeForm({
                             </small>
                           )}
                           {evidence(id)}
+                          <details className="office-manual-evidence">
+                            <summary>근거 위치 지정</summary>
+                            <label>근거 위치 · {label}<input value={(sources[id] || []).join(" | ")} maxLength={800}
+                              placeholder="자료.xlsx#시트!B2"
+                              onChange={event=>{
+                                setPreview(undefined);
+                                setSources({...sources,[id]:event.target.value.split(/\s*\|\s*/).slice(0,12)});
+                                if(!reviewFiles.length)setReviewFiles(answerFiles);
+                              }}/></label>
+                          </details>
                         </div>
                       ));
                     if (!inputs.length) return null;
@@ -802,6 +823,8 @@ export default function OfficeForm({
                     )}
                   </section>
                 )}
+                <OfficeBatch key={form.identity+JSON.stringify(preview.filter(field=>field.included && field.value!==undefined && field.value!=="").map(field=>field.id))}
+                  form={form} review={preview} sessionKey={sessionKey} disabled={disabled || working}/>
                 <footer>
                   <button
                     onClick={() =>

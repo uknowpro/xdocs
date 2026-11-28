@@ -11,6 +11,7 @@ import type {WorkspaceAccess} from "./workspace-input";
 import { usePaneHeight } from "./usePaneHeight";
 import {formInstruction, inspectForm, templateFiles} from "./office-form";
 import OfficeForm from "./OfficeForm";
+import LocalDocumentInput from "./LocalDocumentInput";
 import SessionSettingsJson from "./SessionSettingsJson";
 import ChatTimeline from "./ChatTimeline";
 import ConnectionProbeHistory from "./ConnectionProbeHistory";
@@ -213,7 +214,7 @@ export default function Xcode({
     });
   const setError = (error: string) => run.patch({ error });
   const formHarness = ["Word 양식 작성안", "Excel 양식 입력안"].includes(s.harness.name);
-  const [documentPanel, setDocumentPanel] = useState<"form" | "word" | null>(formHarness ? "form" : null);
+  const [documentPanel, setDocumentPanel] = useState<"form" | "word" | "pages" | "ocr" | null>(formHarness ? "form" : null);
   useEffect(() => setDocumentPanel(formHarness || run.snapshot().formReview ? "form" : null), [formHarness, s.harness.name]);
   const sessionSettingsId = useId();
   const queueMenuId = useId();
@@ -1356,8 +1357,10 @@ export default function Xcode({
           </button>
         </fieldset>
       )}
+      {(documentPanel==="pages" || documentPanel==="ocr") && <LocalDocumentInput key={documentPanel} mode={documentPanel} disabled={busy || readonly}
+        close={()=>setDocumentPanel(null)} add={input=>setFiles(files=>[...files,input])}/>}
       {run.snapshot().form && documentPanel!=="form" && !readonly && <button className="application-resume" onClick={()=>setDocumentPanel("form")}>Office 검토 초안 열기</button>}
-      <div hidden={documentPanel !== "form"}><OfficeForm sessionKey={checkpointKey} form={run.snapshot().form} review={run.snapshot().formReview} setForm={form=>run.patch({form,formReview:undefined})} close={()=>setDocumentPanel(null)} disabled={busy||readonly} answer={lastAnswer(s.turns.at(-1))?.text||""}
+      <div hidden={documentPanel !== "form"}><OfficeForm scope={scope} sessionKey={checkpointKey} form={run.snapshot().form} review={run.snapshot().formReview} setForm={form=>run.patch({form,formReview:undefined})} close={()=>setDocumentPanel(null)} disabled={busy||readonly} answer={lastAnswer(s.turns.at(-1))?.text||""}
         answerFiles={[...(s.turns.at(-1)?.sourceHistory || []).flatMap(([ti,fi])=>s.turns[ti]?.files[fi] || []),...(s.turns.at(-1)?.files || [])]} prepare={text=>setPrompt([prompt,text].filter(Boolean).join("\n\n"))}/></div>
       {local && api.wordCapture && <div hidden={documentPanel !== "word"}>
         <WordSelection close={()=>setDocumentPanel(null)} disabled={busy || readonly}
@@ -2124,6 +2127,10 @@ export default function Xcode({
                 attachmentMenu.current?.hidePopover();
                 attachmentPicker.current?.click();
               }}>파일 첨부</button>
+              {api.localDocumentInput && <>
+                <button disabled={busy || readonly} onClick={()=>{attachmentMenu.current?.hidePopover();setDocumentPanel("pages");}}>PDF 페이지 첨부</button>
+                <button disabled={busy || readonly} onClick={()=>{attachmentMenu.current?.hidePopover();setDocumentPanel("ocr");}}>로컬 OCR 첨부</button>
+              </>}
               <button disabled={busy || readonly} onClick={() => {
                 attachmentMenu.current?.hidePopover();
                 setDocumentPanel("form");

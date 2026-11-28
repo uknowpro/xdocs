@@ -1,3 +1,4 @@
+import {explicitExcelCells} from "./office-ranges";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 
 const children = (el: Document | Element, name: string) =>
@@ -11,6 +12,7 @@ export function formInstruction(form: OfficeTemplate) {
   return form.name + " 양식을 첨부 근거로 채우세요. 최종 답변은 JSON 객체로 반환하세요. values는 필드별 값, sources는 필드마다 파일명#시트!셀 또는 파일명#문단 번호 형식의 문자열이나 배열, conflicts는 상충하는 필드별 근거 설명입니다. 누락·충돌 값은 생략하세요. 반복 행은 배열로 반환하세요. 양식 필드: " + schema;
 }
 export type FormField = { id: string; label: string; original:string };
+export type LayoutSection={place:string;text:string};
 export async function inspectForm(file: File) {
   if (file.size > 8 * 1024 * 1024) throw Error("8MB 이하 양식을 선택하세요.");
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -34,8 +36,17 @@ export async function inspectForm(file: File) {
     return doc;
   }
   const word = /\.docx$/i.test(file.name);
-  const fields = new Map<string, FormField>(),
-    descriptions: string[] = [];
+  if(Object.keys(parts).some(entry=>entry.startsWith("_xmlsignatures/")))
+    throw Error("전자 서명이 적용된 문서입니다. 연결된 앱에서 원본을 열어 주세요.");
+  const fields = new Map<string, FormField>(), additional = new Map<string,FormField>(),
+    descriptions: string[] = [], layout:LayoutSection[]=[];
+  const wordParts=Object.keys(parts).filter(p=>/^word\/(document|header\d+|footer\d+)\.xml$/.test(p));
+  if(word && parts["word/settings.xml"] && children(xml("word/settings.xml"),"documentProtection").some(element=>
+    ["1","on","true"].includes(element.getAttributeNS(element.namespaceURI,"enforcement") || "")))
+    throw Error("편집 제한이 적용된 Word 문서입니다. 연결된 Office 앱에서 원본을 열어 권한을 확인하세요.");
+  function layoutItem(place:string,text:string) {
+    if(layout.length<100 && text.trim())layout.push({place,text:text.trim().slice(0,420)});
+  }
   let advanced = false;
   const indexedCells=new WeakMap<Document,Map<string,Element>>();
   function cellAt(doc:Document,address:string){
@@ -50,8 +61,11 @@ export async function inspectForm(file: File) {
       if (write)
         output[path] = strToU8(new XMLSerializer().serializeToString(doc));
     }
-    function field(id: string,label:string,original="") {
-      if(!write && !checks) fields.set(id,{id,label,original});
+    function field(id: string,label:string,original="", optional=false) {
+      if(!write && !checks) {
+        if(optional){if(additional.size<120)additional.set(id,{id,label,original});}
+        else fields.set(id,{id,label,original});
+      }
       if (fields.size > 1500)
         throw Error("양식 입력란은 1,500개까지 지원합니다.");
       return Object.hasOwn(values, id) && values[id] !== ""
@@ -59,9 +73,7 @@ export async function inspectForm(file: File) {
         : undefined;
     }
     if (word) {
-      for (const path of Object.keys(parts).filter((p) =>
-        /^word\/(document|header\d+|footer\d+)\.xml$/.test(p),
-      )) {
+      for (const path of wordParts) {
         const doc = xml(path);
         for (const [i, control] of children(doc, "sdt").entries()) {
           const pr = children(control, "sdtPr")[0];
@@ -78,6 +90,7 @@ export async function inspectForm(file: File) {
             children(pr, "showingPlcHdr")[0]?.remove();
           }
         }
+        let previousText="";
         for (const [paragraphIndex, p] of children(doc, "p").entries()) {
           const nodes = children(p, "t").filter(
             (n) =>
@@ -85,7 +98,25 @@ export async function inspectForm(file: File) {
           );
           const original = nodes.map((n) => n.textContent || "");
           const text = original.join("");
-          if (!write && !checks && text.trim()) descriptions.push(text);
+          const location=(path==="word/document.xml" ? "본문" : path.includes("/header")?"머리글":"바닥글")+" · 문단 "+(paragraphIndex+1);
+          if (!write && !checks && text.trim()) {
+            descriptions.push(text);layoutItem(location,text);
+          }
+          const nested=Array.from((function*(){for(let parent=p.parentElement;parent;parent=parent.parentElement)yield parent.localName;})());
+          if(!text.trim() && !children(p,"drawing").length && !children(p,"fldChar").length &&
+            !children(p,"instrText").length && !children(p,"br").length && !children(p,"object").length &&
+            !nested.some(name=>["sdt","tc","txbxContent"].includes(name))) {
+            const id=path+"#paragraph"+paragraphIndex;
+            const value=field(id,location+(previousText?" · "+previousText.slice(0,56):""),"",true);
+            if(checks && value!==undefined) checks.push({path,location,expected:String(value),
+              read:out=>children(children(out,"p")[paragraphIndex],"t").map(run=>run.textContent || "").join("")});
+            if(write && value!==undefined) {
+              const run=doc.createElementNS(p.namespaceURI,"w:r");
+              const target=doc.createElementNS(p.namespaceURI,"w:t");
+              target.textContent=String(value);run.append(target);p.append(run);
+            }
+          }
+          if(text.trim())previousText=text;
           if (/{[%#]|{{/.test(text.replace(marker, ""))) advanced = true;
           const spans = [...text.matchAll(marker), ...text.matchAll(/_{3,}/g)].sort((a,b) => b.index! - a.index!);
           if(checks && spans.length){
@@ -126,6 +157,11 @@ export async function inspectForm(file: File) {
             });
           }
         }
+        if(!write && !checks) for(const [i,table] of children(doc,"tbl").entries()) {
+          const rows=children(table,"tr");
+          layoutItem("표 "+(i+1)+" · "+rows.length+"행",Array.from(rows[0]?.children || []).filter(cell=>cell.localName==="tc")
+            .map(cell=>cell.textContent?.trim()).filter(Boolean).join(" | "));
+        }
         for (const [i, cell] of children(doc, "tc").entries()) {
           if (
             children(cell, "t").some((n) => n.textContent?.trim()) ||
@@ -159,7 +195,7 @@ export async function inspectForm(file: File) {
             (s) => s.textContent || "",
           )
         : [];
-      for (const sheet of children(book, "sheet")) {
+      for (const [sheetIndex,sheet] of children(book, "sheet").entries()) {
         if (
           sheet.getAttribute("state") &&
           sheet.getAttribute("state") !== "visible"
@@ -180,6 +216,21 @@ export async function inspectForm(file: File) {
         if (!/^xl\/worksheets\/[^/]+\.xml$/.test(path)) continue;
         const doc = xml(path);
         if (children(doc, "sheetProtection").length) continue;
+        const relationshipFile=path.replace(/([^/]+)$/, "_rels/$1.rels");
+        const tableDocuments:Document[]=[];
+        if(parts[relationshipFile]) for(const relation of children(xml(relationshipFile),"Relationship")) {
+          if(!relation.getAttribute("Type")?.endsWith("/table") || relation.getAttribute("TargetMode")==="External")continue;
+          const target=new URL(relation.getAttribute("Target") || "", "https://local/"+path).pathname.slice(1);
+          if(/^xl\/tables\/[^/]+\.xml$/.test(target) && parts[target]) tableDocuments.push(xml(target));
+        }
+        const sheetsFields=explicitExcelCells(book,sheet,sheetIndex,tableDocuments);
+        const sheetName=sheet.getAttribute("name") || "시트";
+        if(!write && !checks) {
+          const used=children(doc,"dimension")[0]?.getAttribute("ref");
+          layoutItem(sheetName,(used || "셀 범위")+" · 이름·표 필드 "+sheetsFields.size+"개");
+          for(const table of tableDocuments)layoutItem(sheetName+" · "+(table.documentElement.getAttribute("displayName") || "표"),
+            (table.documentElement.getAttribute("ref") || "")+" "+children(table,"tableColumn").map(col=>col.getAttribute("name")).join(" | "));
+        }
         const merged = children(doc, "mergeCell").map((n) =>
           (n.getAttribute("ref") || "").split(":"),
         );
@@ -187,9 +238,27 @@ export async function inspectForm(file: File) {
         const colNum = (s: string) =>
           [...column(s)].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
         const rowNum = (s: string) => Number(s.replace(/[A-Z]/g, ""));
-        for (const row of children(doc, "row")) {
+        const sheetData=children(doc,"sheetData")[0];
+        const rows=new Map(children(doc,"row").map(row=>[Number(row.getAttribute("r")),row]));
+        const namedRows=new Map<number,string[]>();
+        for(const address of sheetsFields.keys()) {
+          const index=rowNum(address);
+          const existing=namedRows.get(index);
+          if(existing)existing.push(address);else namedRows.set(index,[address]);
+        }
+        const order=[...new Set([...rows.keys(),...namedRows.keys()])].sort((a,b)=>a-b);
+        for (const [index,rowIndex] of order.entries()) {
+          const knownRow=rows.get(rowIndex);
+          const row=knownRow || doc.createElementNS(sheetData?.namespaceURI || doc.documentElement.namespaceURI,"row");
+          if(!knownRow)row.setAttribute("r",String(rowIndex));
+          const existing=children(row,"c");
+          const addresses=new Set(existing.map(cell=>cell.getAttribute("r")));
+          const extra=(namedRows.get(rowIndex) || []).filter(address=>!addresses.has(address)).map(address=>{
+            const cell=doc.createElementNS(row.namespaceURI,"c");cell.setAttribute("r",address);return cell;
+          });
+          const sorted=[...existing,...extra].sort((a,b)=>colNum(a.getAttribute("r") || "")-colNum(b.getAttribute("r") || ""));
           let previous = "";
-          for (const c of children(row, "c")) {
+          for (const c of sorted) {
             const addr = c.getAttribute("r") || "",
               raw = children(c, "v")[0]?.textContent || "",
               type = c.getAttribute("t");
@@ -201,7 +270,7 @@ export async function inspectForm(file: File) {
                   : raw;
             if (children(c, "f").length) continue;
             const placeholder = [...text.matchAll(marker)][0];
-            if (text.trim() && placeholder?.[0] !== text) {
+            if (text.trim() && placeholder?.[0] !== text && !sheetsFields.has(addr)) {
               previous = text;
               continue;
             }
@@ -219,8 +288,8 @@ export async function inspectForm(file: File) {
             )
               continue;
             const id = sheet.getAttribute("name") + "!" + addr;
-            const val = field(id, placeholder?.[1] || previous || id,text);
-            if(checks){
+            const val = field(id, sheetsFields.get(addr) || placeholder?.[1] || previous || id,text);
+            if(checks && (c.parentElement || val!==undefined)){
               const expected=val===undefined?type=== "b"?String(raw==="1"):text:String(val);
               checks.push({path,location:id,expected,read:(out,archive)=>{
                 const saved=cellAt(out,addr);
@@ -232,6 +301,13 @@ export async function inspectForm(file: File) {
               }});
             }
             if (!write || val === undefined) continue;
+            if(!c.parentElement) {
+              row.insertBefore(c,existing.find(cell=>colNum(cell.getAttribute("r") || "")>colNum(addr)) || null);
+              if(!row.parentElement && sheetData) {
+                const next=order.slice(index+1).map(position=>rows.get(position)).find(Boolean);
+                sheetData.insertBefore(row,next || null);
+              }
+            }
             c.replaceChildren();
             if (typeof val === "number" || typeof val === "boolean") {
               c.setAttribute("t", typeof val === "boolean" ? "b" : "n");
@@ -317,7 +393,7 @@ export async function inspectForm(file: File) {
     return {total,formulaCount,copied,issues,structureOnly:false};
   }
   process({}, false);
-  if (!advanced && !fields.size)
+  if (!advanced && !fields.size && !additional.size)
     throw Error(
       "입력란을 찾지 못했습니다. Word에는 {{ 필드명 }} 또는 항목명 옆의 빈 표 셀을, Excel에는 자리표시자나 서식 있는 빈 셀을 사용하세요.",
     );
@@ -327,8 +403,13 @@ export async function inspectForm(file: File) {
     advanced,
     identity: Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join(""),
     fields: [...fields.values()],
+    baseFields:[...fields.values()],
+    candidates:[...additional.values()],
+    layout,
     excerpt: descriptions.join("\n").slice(0, 30000),
     verify,
-    render: (values: Record<string, Scalar>) => zipSync(process(values, true)),
+    render: (values: Record<string, Scalar>) => zipSync(process(
+      Object.fromEntries(Object.entries(values).filter(([key])=>fields.has(key) || additional.has(key))),true)),
+
   };
 }

@@ -3,10 +3,13 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 
 const tools={
+  "xcode:document-input":{label:"PDF 페이지 선택·로컬 OCR",availability:"Poppler 또는 Tesseract 설치 필요"},
+  "office:open-local":{label:"원본을 연결된 앱에서 열기",availability:"설치된 Office 또는 PDF 앱"},
   "word:choose-form":{label:"Word 양식 선택", availability:"파일 선택"},
   "word:capture":{label:"Word 선택 영역 가져오기", availability:"Windows Word에서 내보낸 선택 영역"},
   "word:propose":{label:"Word 변경 제안 저장", availability:"가져온 Word 선택 영역"},
   "word:render-template":{label:"Word 고급 양식 렌더링", availability:"Python과 docxtpl 설치 필요"},
+  "office:save-batch":{label:"Office 작성본 일괄 저장",availability:"폴더 선택"},
   "office:save-copy":{label:"Office 결과 사본 내보내기", availability:"파일 저장 위치 선택"},
   "xcode:attachment":{label:"이미지·PDF 첨부 저장", availability:"선택한 첨부 파일"},
   "xcode:skills":{label:".claude 스킬 확인", availability:"사용자·로컬 워크스페이스의 스킬 폴더"},
