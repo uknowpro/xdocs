@@ -56,6 +56,8 @@ import {
 } from "../shared/infrastructure.mjs";
 import SheetTable from "./SheetTable";
 import SheetImportPreview, { type SheetImport } from "./SheetImportPreview";
+import MarkdownFolderPreview, { type MarkdownFolderImport } from "./MarkdownFolderPreview";
+import SheetFolderReview, { type FolderReview } from "./SheetFolderReview";
 import { PanelResize, usePanelWidth } from "./PanelResize";
 import {
   decodeWorkbook,
@@ -199,6 +201,8 @@ export default function App() {
   const [draftProtected, setDraftProtected] = useState(false);
   const [sheetFailures, setSheetFailures] = useState<{id:string; name:string; reason:string}[]>([]);
   const [sheetImport, setSheetImport] = useState<SheetImport>();
+  const [markdownFolder, setMarkdownFolder] = useState<MarkdownFolderImport>();
+  const [sheetFolderReview, setSheetFolderReview] = useState<FolderReview>();
   useEffect(() => setSheetFailures([]), [workspace?.root]);
   const [notice, setNotice] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
@@ -894,6 +898,7 @@ export default function App() {
         : await api.importSpreadsheet?.();
       if (result) {
         if ("preview" in result) { setSheetImport(result.preview); return; }
+        if ("folderReview" in result && result.folderReview) { setSheetFolderReview(result.folderReview); return; }
         setWorkspace(await api.refresh());
         if (result.note) {
           select(result.note);
@@ -920,6 +925,13 @@ export default function App() {
         select(w.notes.find((n) => n.id === imported[0].id));
         setNotice(`${imported.length}개 노트를 가져왔습니다.`);
       }
+    });
+  }
+  async function openMarkdownFolder() {
+    if (!(await flush()) || !api.previewMarkdownFolder) return;
+    await action(async () => {
+      const preview = await api.previewMarkdownFolder!();
+      if (preview) setMarkdownFolder(preview);
     });
   }
   async function exportNote(format: "md" | "html" | "pdf") {
@@ -1306,6 +1318,10 @@ export default function App() {
               Excel·CSV 시트 가져오기
             </button>
           )}
+          {api.previewMarkdownFolder && !shared && <button type="button" className="nav-item"
+            disabled={!workspace || readonly || busy} onClick={() => void openMarkdownFolder()}>
+            <FolderOpen size={16} /> Markdown 폴더 가져오기
+          </button>}
         </div>
         <button
           className={`nav-item ${view === "graph" ? "active" : ""}`}
@@ -1404,6 +1420,26 @@ export default function App() {
           }
           onRename={(note) => nameFolder(undefined, note)}
           onMove={placePage}
+          onTag={async (ids, tag) => {
+            if (workspace?.role === "reader" || !(await flush())) throw Error("현재 페이지를 먼저 저장하세요.");
+            const scope = workspaceRoot.current;
+            const failed:string[] = [];
+            let savedCount = 0;
+            for (const id of ids) {
+              const item = notes.find(note => note.id === id);
+              try {
+                if (!item || item.role === "reader" || workspaceRoot.current !== scope) throw Error("페이지를 편집할 수 없습니다.");
+                const note = api.readNote ? await api.readNote(id) : (await api.refresh()).notes.find(note => note.id === id);
+                if (!note || note.role === "reader" || workspaceRoot.current !== scope) throw Error("페이지를 다시 열어 주세요.");
+                if ([...note.body.matchAll(/(?:^|\s)#([^\s#]+)/g)].some(match => match[1] === tag)) { savedCount++; continue; }
+                const saved = await api.save({ id, revision:note.revision, body:note.body.trimEnd() + "\n\n#" + tag + "\n" });
+                update(saved);
+                if (current.current?.id === id && draft.current === current.current.body) select(saved);
+                savedCount++;
+              } catch { failed.push(item?.title || id); }
+            }
+            return { saved:savedCount, failed };
+          }}
           key={workspace?.root}
           notes={notes}
           active={view === "note" ? active : ""}
@@ -2527,6 +2563,8 @@ export default function App() {
                 <Upload size={15} />
                 Markdown / HTML 가져오기
               </button>
+              {api.previewMarkdownFolder && !shared && <button type="button" className="button"
+                disabled={!workspace || readonly || busy} onClick={() => { setSettings(false); void openMarkdownFolder(); }}>Markdown 폴더 가져오기</button>}
             </>}
             {settingsSection === "about" && <>
             <div className="license-setting">
@@ -2623,6 +2661,27 @@ export default function App() {
         setView("note");
         setEdit(false);
         setNotice(result.warnings.join(" ") || "시트를 가져왔습니다.");
+      }} />}
+      {markdownFolder && <MarkdownFolderPreview preview={markdownFolder} close={imported => {
+        setMarkdownFolder(undefined);
+        if (!imported?.length) return;
+        void action(async () => {
+          const next = await api.refresh();
+          setWorkspace(next);
+          select(next.notes.find(note => note.id === imported[0].id) || imported[0]);
+          setView("note");
+          setEdit(false);
+          setNotice(`${imported.length}개 페이지를 가져왔습니다.`);
+        });
+      }} />}
+      {sheetFolderReview && <SheetFolderReview review={sheetFolderReview} close={result => {
+        setSheetFolderReview(undefined);
+        if (!result) return;
+        void action(async () => {
+          setWorkspace(await api.refresh());
+          if (result.note) { select(result.note); setView("note"); setEdit(false); }
+          setNotice([`${result.saved}개 페이지 갱신`, ...result.messages].join(" · "));
+        });
       }} />}
     </div>
   );

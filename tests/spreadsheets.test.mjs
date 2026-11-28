@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import ExcelJS from "exceljs";
 import { readSpreadsheet } from "../desktop/spreadsheet-reader.mjs";
-import { importSpreadsheet } from "../desktop/spreadsheet-import.mjs";
+import { exportSpreadsheet, importSpreadsheet } from "../desktop/spreadsheet-import.mjs";
 import {
   toTSV,
   parseDelimited,
@@ -43,6 +43,20 @@ test("delimited import applies selected encoding, separator and header without c
   assert.equal(sheet.firstRowHeader, true);
   assert.deepEqual(sheet.rows, [["고객", "코드"], ["서울; 본사", "00123"]]);
   assert.deepEqual(await readFile(file), text);
+});
+test("XLSX output restores tabs, frozen headers and literal cell text", async () => {
+  const bytes = await exportSpreadsheet({ version:1, sheets:[
+    { id:"first", name:"내역/서울", firstRowHeader:true, rows:[["코드","설명"],["00123","=SUM(A1:A2)"],["여러\n줄",""]] },
+    { id:"second", name:"내역:서울", rows:[["다른 탭"]] },
+  ] });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(Buffer.from(bytes));
+  assert.deepEqual(workbook.worksheets.map(tab => tab.name), ["내역-서울","내역-서울 (2)"]);
+  const first = workbook.worksheets[0];
+  assert.equal(first.views[0].ySplit, 1);
+  assert.equal(first.getCell("A2").value, "00123");
+  assert.equal(first.getCell("B2").value, "=SUM(A1:A2)");
+  assert.equal(first.getCell("A3").value, "여러\n줄");
 });
 test("XLSX worker imports visible sheets, blanks, merged values and cached formula results without changing source", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "xdocs-sheets-"));

@@ -14,7 +14,7 @@ export default function CompactActions({ label, children }: { label: string; chi
   }, []);
   function close() {
     setExpanded(false);
-    summary.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() => summary.current?.focus({ preventScroll: true }));
   }
   return <details className="compact-actions" data-narrow={narrow} open={!narrow || expanded}
     onToggle={event => { if (narrow) setExpanded(event.currentTarget.open); }}

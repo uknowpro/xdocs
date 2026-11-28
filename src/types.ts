@@ -147,8 +147,13 @@ export interface NoteAPI {
     import("./InfrastructureDocument").InfrastructureSnapshot | null
   >;
   retrySheetFile?(id: string): Promise<{ note: Note; warnings: string[] } | null>;
-  importSheetDirectory?(): Promise<{ note?: Note; warnings: string[]; failed: {id:string; name:string; reason:string}[] } | null>;
+  importSheetDirectory?(): Promise<{ note?: Note; warnings: string[]; failed: {id:string; name:string; reason:string}[]; folderReview?: import("./SheetFolderReview").FolderReview } | null>;
+  checkSheetFolder?(id: string, key: string): Promise<import("./SheetFolderReview").FolderCheck[]>;
+  applySheetFolder?(id: string, mode: "cancel" | "clean" | "local"): Promise<{ note?: Note; saved:number; messages:string[] } | null>;
   importSpreadsheet?(): Promise<{ note: Note; warnings: string[] } | { preview: import("./SheetImportPreview").SheetImport } | null>;
+  exportSpreadsheet?(workbook: import("./SheetTable").SheetBook): Promise<boolean>;
+  previewMarkdownFolder?(): Promise<import("./MarkdownFolderPreview").MarkdownFolderImport | null>;
+  finishMarkdownFolder?(id: string, apply: boolean): Promise<Note[] | null>;
   previewSpreadsheet?(id: string, options: { encoding: string; delimiter: string; header: boolean }): Promise<{ rows: string[][]; count: number }>;
   finishSpreadsheetPreview?(id: string, action: "save" | "discard" | "fallback"): Promise<{ note: Note; warnings: string[] } | null>;
   openAttachment?(relative: string): Promise<void>;

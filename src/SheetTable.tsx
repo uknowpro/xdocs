@@ -2,6 +2,10 @@ import {coordinates} from "./workspace-input";
 import { usePaneHeight } from "./usePaneHeight";
 import { placePopup } from "./popup-position";
 import CompactActions from "./CompactActions";
+import SheetExport from "./SheetExport";
+import SheetSchema from "./SheetSchema";
+import { sheetRowAt, sheetRowOffsets } from "./sheet-row-layout";
+import { readSheetView, saveSheetView, sheetRowsInView, summarizeCells, type SheetView, type SortOrder } from "./sheet-view";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Plus, Copy, Search, X, ChevronLeft, ChevronRight, FileText, Trash2 } from "lucide-react";
 import {
@@ -32,6 +36,7 @@ type SheetEdit = {
   afterSelection: Selection;
   size: number;
 };
+type PasteReview = { sheet: string; expected: string; startColumn: number; rows: number[]; cells: string[][]; overwritten: number; blanks: number; newRows: number; newColumns: number };
 const historyLimit = 12_000_000;
 
 export default function SheetTable({
@@ -47,7 +52,6 @@ export default function SheetTable({
   readonly?: boolean;
 }) {
   const [active, setActive] = useState(workbook.sheets[0].id),
-    [page, setPage] = useState(0),
     [message, setMessage] = useState("");
   const [anchor, setAnchor] = useState<[number, number]>([0, 0]),
     [end, setEnd] = useState<[number, number]>([0, 0]);
@@ -56,19 +60,80 @@ export default function SheetTable({
   const columns = Math.max(4, ...sheet.rows.map((r) => r.length)),
     rowCount = Math.max(1, sheet.rows.length);
   const headerRows = sheet.firstRowHeader ? 1 : 0;
-  const dataRowCount = Math.max(0, sheet.rows.length - headerRows);
-  const firstDataIndex = page * 100 + headerRows;
-  const minR = Math.min(anchor[0], end[0]),
-    maxR = Math.max(anchor[0], end[0]),
-    minC = Math.min(anchor[1], end[1]),
+  const [viewPreferences, setViewPreferences] = useState<Record<string, SheetView>>({});
+  const [ignoredFilter, setIgnoredFilter] = useState(false);
+  const [pasteReview, setPasteReview] = useState<PasteReview>();
+  const [clearBlankCells, setClearBlankCells] = useState(false);
+  const [includeHiddenRows, setIncludeHiddenRows] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
+  const [frozenOrder, setFrozenOrder] = useState<number[] | undefined>(undefined);
+  const preferences = useMemo(() => viewPreferences[sheet.id] ?? readSheetView(sheet.id), [sheet.id, viewPreferences]);
+  const filter = ignoredFilter ? undefined : preferences.filter;
+  const bodyRows = useMemo(() => frozenOrder ?? sheetRowsInView(sheet.rows, headerRows, preferences.sort, filter),
+    [sheet.rows, headerRows, preferences.sort, filter, frozenOrder]);
+  const orderedRows = useMemo(() => headerRows ? [0, ...bodyRows] : bodyRows, [headerRows, bodyRows]);
+  const rowRanks = useMemo(() => new Map(orderedRows.map((r, index) => [r, index])), [orderedRows]);
+  const dataRowCount = sheet.rows.length ? bodyRows.length : 0;
+  const rowOffsets = useMemo(() => sheetRowOffsets(sheet.rows, bodyRows), [sheet.rows, bodyRows]);
+  const [view, setView] = useState({ top: 0, height: 400, left: 0, width: 800 });
+  const firstVisible = sheetRowAt(rowOffsets, view.top);
+  const firstRendered = Math.max(0, firstVisible - 8);
+  const lastRendered = Math.min(rowOffsets.length - 1, sheetRowAt(rowOffsets, view.top + view.height) + 9);
+  const startRank = rowRanks.get(anchor[0]) ?? 0, endRank = rowRanks.get(end[0]) ?? startRank;
+  const selectedRows = useMemo(() => orderedRows.slice(Math.min(startRank, endRank), Math.max(startRank, endRank) + 1),
+    [orderedRows, startRank, endRank]);
+  const selectedRowSet = useMemo(() => new Set(selectedRows), [selectedRows]);
+  const minC = Math.min(anchor[1], end[1]),
     maxC = Math.max(anchor[1], end[1]);
-  const selection = () =>
-    Array.from({ length: maxR - minR + 1 }, (_, r) =>
+  const selection = (includeHidden = false) => {
+    let rows = selectedRows;
+    if (includeHidden && filter && selectedRows.length) {
+      const first = orderedRows.length === selectedRows.length ? 0 : Math.min(...selectedRows);
+      const last = orderedRows.length === selectedRows.length ? rowCount - 1 : Math.max(...selectedRows);
+      rows = Array.from({ length:last-first+1 }, (_, i) => first+i);
+    }
+    return rows.map(r =>
       Array.from(
         { length: maxC - minC + 1 },
-        (_, c) => sheet.rows[r + minR]?.[c + minC] || "",
+        (_, c) => sheet.rows[r]?.[c + minC] || "",
       ),
     );
+  };
+  const summary = showSummary ? summarizeCells(selection()) : undefined;
+  const formatNumber = (value: number) => Number.isFinite(value) ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(value) : "표시 범위 초과";
+  const columnWidths = Array.from({ length: columns }, (_, c) => preferences.widths[c] ?? 145);
+  const widthOffsets = [41];
+  for (const width of columnWidths) widthOffsets.push(widthOffsets.at(-1)! + width);
+  const requestedPins = Math.min(preferences.pinned, columns);
+  let pinned = requestedPins;
+  while (pinned > 0 && widthOffsets[pinned] > Math.max(0, view.width - 100)) pinned--;
+  const pinWidth = pinned ? widthOffsets[pinned] : 0;
+  const firstColumn = Math.max(pinned, sheetRowAt(widthOffsets, view.left + pinWidth) - 2);
+  const lastColumn = Math.min(columns, sheetRowAt(widthOffsets, view.left + view.width) + 3);
+  const dataColumns = [
+    ...Array.from({ length: pinned }, (_, column) => column),
+    ...Array.from({ length: Math.max(0, lastColumn - firstColumn) }, (_, column) => firstColumn + column),
+  ];
+  const layoutColumns: { column: number; span?: number }[] = [];
+  let nextColumn = 0;
+  for (const column of dataColumns) {
+    if (column > nextColumn) layoutColumns.push({ column: nextColumn, span: column - nextColumn });
+    layoutColumns.push({ column });
+    nextColumn = column + 1;
+  }
+  if (nextColumn < columns) layoutColumns.push({ column: nextColumn, span: columns - nextColumn });
+  const [viewColumn, setViewColumn] = useState(0);
+  const settingsColumn = Math.min(viewColumn, columns - 1);
+  function updatePreferences(next: SheetView, reset = false) {
+    setViewPreferences(values => ({ ...values, [sheet.id]: next }));
+    try { saveSheetView(sheet.id, next); }
+    catch { setMessage("시트 보기 설정을 이 기기에 저장하지 못했습니다."); }
+    if (reset) {
+      setIgnoredFilter(false);
+      setFrozenOrder(undefined);
+      resetViewport();
+    }
+  }
   const history = useRef<{ sheet: string; expected: string; undo: SheetEdit[]; redo: SheetEdit[] } | undefined>(undefined);
   function commit(next: SheetBook) {
     try {
@@ -109,6 +174,7 @@ export default function SheetTable({
   }
   function updateCell(r: number, c: number, value: string) {
     if ((sheet.rows[r]?.[c] || "") === value) return;
+    if ((preferences.sort || filter) && !frozenOrder) setFrozenOrder(bodyRows);
     const rows = sheet.rows.slice();
     while (rows.length <= r) rows.push([]);
     rows[r] = rows[r].slice();
@@ -118,21 +184,44 @@ export default function SheetTable({
   }
   function paste(text: string) {
     try {
-      const input: string[][] = parseDelimited(text),
-        rows = sheet.rows.slice();
-      input.forEach((row, r) => {
-        const target = r + anchor[0];
-        while (rows.length <= target) rows.push([]);
-        rows[target] = rows[target].slice();
-        row.forEach((value, c) => {
-          while (rows[target].length <= c + anchor[1]) rows[target].push("");
-          rows[target][c + anchor[1]] = value;
-        });
-      });
-      editSheet({ ...sheet, rows });
+      const cells: string[][] = parseDelimited(text);
+      let added = rowCount;
+      const rows = cells.map((_, i) => orderedRows[startRank + i] ?? added++);
+      let overwritten = 0, blanks = 0;
+      cells.forEach((row, r) => row.forEach((value, c) => {
+        const existing = sheet.rows[rows[r]]?.[c + anchor[1]];
+        if (existing && existing !== value) value ? overwritten++ : blanks++;
+      }));
+      const newRows = added - rowCount;
+      const newColumns = Math.max(0, ...cells.map(row => row.length + anchor[1] - columns));
+      const next: PasteReview = { sheet:sheet.id, expected:JSON.stringify(sheet), startColumn:anchor[1], rows, cells, overwritten, blanks, newRows, newColumns };
+      if (overwritten || blanks || newRows || newColumns) {
+        setClearBlankCells(false);
+        setPasteReview(next);
+      } else applyPaste(next, false);
     } catch (e) {
       setMessage(String(e));
     }
+  }
+  function applyPaste(review: PasteReview, clearBlanks: boolean) {
+    if (readonly || review.sheet !== sheet.id || review.expected !== JSON.stringify(sheet)) {
+      setPasteReview(undefined);
+      setMessage("시트 내용이 바뀌었습니다. 대상 셀을 확인하고 다시 붙여넣으세요.");
+      return;
+    }
+    const rows = sheet.rows.slice();
+    review.cells.forEach((row, r) => {
+      const target = review.rows[r];
+      while (rows.length <= target) rows.push([]);
+      rows[target] = rows[target].slice();
+      row.forEach((value, offset) => {
+        const column = review.startColumn + offset;
+        if (!value && !clearBlanks && rows[target][column]) return;
+        while (rows[target].length <= column) rows[target].push("");
+        rows[target][column] = value;
+      });
+    });
+    if (editSheet({ ...sheet, rows })) setPasteReview(undefined);
   }
   function rename() {
     const name = prompt("시트 이름", sheet.name)?.trim();
@@ -158,7 +247,9 @@ export default function SheetTable({
       ],
     });
     setActive(id);
-    setPage(0);
+    setIgnoredFilter(false);
+    setFrozenOrder(undefined);
+    resetViewport();
     setAnchor([0, 0]);
     setEnd([0, 0]);
   }
@@ -172,6 +263,52 @@ export default function SheetTable({
   const pointer = useRef<number | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   usePaneHeight(viewport);
+  function measureViewport() {
+    const el = viewport.current;
+    if (!el) return;
+    const next = { top: el.scrollTop, height: el.clientHeight, left: el.scrollLeft, width: el.clientWidth };
+    setView(old => old.top === next.top && old.height === next.height && old.left === next.left && old.width === next.width ? old : next);
+  }
+  function resetViewport() {
+    viewport.current?.scrollTo(0, 0);
+    measureViewport();
+  }
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const observer = new ResizeObserver(measureViewport);
+    observer.observe(el);
+    measureViewport();
+    return () => observer.disconnect();
+  }, []);
+  const [reveal, setReveal] = useState<{ row: number; column: number; focus: boolean }>();
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!reveal || !el) return;
+    const headerHeight = el.querySelector("thead")?.getBoundingClientRect().height || 33;
+    if (reveal.row >= headerRows) {
+      const position = rowRanks.get(reveal.row);
+      if (position === undefined) return;
+      const row = position - headerRows;
+      const start = rowOffsets[row], end = rowOffsets[row + 1];
+      if (start !== undefined && end !== undefined) {
+        if (start < el.scrollTop) el.scrollTop = start;
+        else if (end + headerHeight > el.scrollTop + el.clientHeight)
+          el.scrollTop = end + headerHeight - el.clientHeight;
+      }
+    }
+    if (reveal.column >= pinned) {
+      const start = widthOffsets[reveal.column], end = widthOffsets[reveal.column + 1];
+      if (start < el.scrollLeft + pinWidth) el.scrollLeft = start - pinWidth;
+      else if (end > el.scrollLeft + el.clientWidth) el.scrollLeft = end - el.clientWidth;
+    }
+    measureViewport();
+    const cell = el.querySelector<HTMLTextAreaElement>(`textarea[data-row="${reveal.row}"][data-column="${reveal.column}"]`);
+    if (!cell) return;
+    cell.scrollIntoView({ block: "nearest", inline: "nearest", container: "nearest" } as ScrollIntoViewOptions);
+    if (reveal.focus) cell.focus({ preventScroll: true });
+    setReveal(undefined);
+  }, [reveal, rowOffsets, rowRanks, firstRendered, lastRendered, headerRows, firstColumn, lastColumn, pinned, pinWidth]);
   const frame = useRef<number | null>(null);
   const position = useRef<{x:number; y:number} | null>(null);
 
@@ -184,7 +321,7 @@ export default function SheetTable({
   useEffect(() => {
     window.addEventListener("blur", stopDrag);
     return () => { window.removeEventListener("blur", stopDrag); stopDrag(); };
-  }, [sheet.id, page]);
+  }, [sheet.id]);
 
   function updateDrag(scroll: boolean) {
     const el = viewport.current;
@@ -203,7 +340,7 @@ export default function SheetTable({
       return 0;
     }
     const dx = step(x, left, right), dy = step(y, top, bottom);
-    if (scroll) el.scrollBy(dx, dy);
+    if (scroll) { el.scrollBy(dx, dy); measureViewport(); }
     const hitX = Math.max(left + 1, Math.min(x, right - 1));
     const header = el.querySelector("thead th");
     const topCell = header && (el.scrollTop > 0 || !sheet.firstRowHeader)
@@ -211,10 +348,10 @@ export default function SheetTable({
     const hitY = Math.min(bottom - 1, Math.max(topCell + 1, y));
     const table = el.querySelector("table");
     if (table) {
-      const rows = table.tBodies[0].rows;
       const headerHit = sheet.firstRowHeader && header && hitY < header.getBoundingClientRect().bottom;
-      const row = headerHit ? table.tHead?.rows[0] :
-        Array.from(rows).find(tr => tr.getBoundingClientRect().bottom > hitY) || rows[rows.length - 1];
+      const rows = Array.from(table.tBodies[0].rows).filter(row => row.dataset.row !== undefined);
+      const hitBody = rows.find(tr => tr.getBoundingClientRect().bottom > hitY) || rows.at(-1);
+      const row = headerHit ? table.tHead?.rows[0] : hitBody;
       if (row) {
         // A rounded corner or an overlay scrollbar can cover the cell under the pointer.
         const cells = row.cells;
@@ -248,13 +385,9 @@ export default function SheetTable({
     return cells;
   },[sheet.rows,query,finding]);
   function revealCell(r:number,c:number,focus=false) {
-    setPage(Math.floor(Math.max(0,r-headerRows)/100));
+    if (!rowRanks.has(r) && preferences.filter) setIgnoredFilter(true);
     setAnchor([r,c]); setEnd([r,c]); axisAnchor.current=null;
-    requestAnimationFrame(()=>{
-      const cell=viewport.current?.querySelector<HTMLTextAreaElement>(`textarea[data-row="${r}"][data-column="${c}"]`);
-      cell?.scrollIntoView({block:"nearest",inline:"nearest"});
-      if (focus) cell?.focus({preventScroll:true});
-    });
+    setReveal({ row:r, column:c, focus });
   }
   useLayoutEffect(()=>{
     if(!focusRange) return;
@@ -263,11 +396,10 @@ export default function SheetTable({
     const start=coordinates(first), finish=coordinates(last||first);
     if(!target || !start || !finish)return;
     setActive(target.id);
-    setPage(Math.floor(Math.max(0,start[1]-1-Number(Boolean(target.firstRowHeader)))/100));
+    setIgnoredFilter(true);
+    setFrozenOrder(undefined);
     setAnchor([start[1]-1,start[0]-1]);setEnd([finish[1]-1,finish[0]-1]);
-    const frame=requestAnimationFrame(()=>viewport.current?.querySelector(
-      `textarea[data-row="${start[1]-1}"][data-column="${start[0]-1}"]`)?.scrollIntoView({block:"nearest",inline:"nearest"}));
-    return ()=>cancelAnimationFrame(frame);
+    setReveal({ row:start[1]-1, column:start[0]-1, focus:false });
   },[focusRange]);
   function stepMatch(step:number) {
     if (!matches.length) return;
@@ -296,21 +428,16 @@ export default function SheetTable({
     if (r<0 || r>=rowCount || c<0 || c>=columns) {setInvalidAddress(true); return;}
     setInvalidAddress(false); setHit(-1); revealCell(r,c,true);
   }
-  function changePage(next: number) {
-    setPage(next);
-    setAnchor([next * 100 + headerRows, 0]);
-    setEnd([next * 100 + headerRows, 0]);
-  }
   const axisAnchor = useRef<{axis:"row"|"column"; index:number} | null>(null);
   function selectAxis(axis:"row"|"column", index:number, extend:boolean) {
     const first = extend && axisAnchor.current?.axis === axis ? axisAnchor.current.index : index;
     axisAnchor.current = {axis,index:first};
-    setAnchor(axis === "row" ? [first,0] : [0,first]);
-    setEnd(axis === "row" ? [index,columns-1] : [rowCount-1,index]);
+    setAnchor(axis === "row" ? [first,0] : [orderedRows[0] ?? 0,first]);
+    setEnd(axis === "row" ? [index,columns-1] : [orderedRows.at(-1) ?? 0,index]);
   }
   const menuRef = useRef<HTMLDivElement>(null);
   const [rowMenu, setRowMenu] = useState<{
-    row: number; first: number; last: number; x: number; y: number; trigger: HTMLElement;
+    row: number; selected: number[]; x: number; y: number; trigger: HTMLElement;
   } | null>(null);
   useLayoutEffect(() => {
     const menu = menuRef.current;
@@ -323,9 +450,11 @@ export default function SheetTable({
     return () => { window.removeEventListener("resize", close); close(); };
   }, [rowMenu]);
 
-  function deleteRows(first: number, last: number) {
-    if (readonly || first < headerRows || last >= sheet.rows.length) return;
-    const next = { ...sheet, rows: sheet.rows.slice(0, first).concat(sheet.rows.slice(last + 1)) };
+  function deleteRows(removed: number[]) {
+    if (readonly || !removed.length || removed.some(row => row < headerRows || row >= sheet.rows.length)) return;
+    const targets = new Set(removed);
+    const next = { ...sheet, rows: sheet.rows.filter((_, row) => !targets.has(row)) };
+    const first = Math.min(...removed);
     const pos: Cell = [Math.min(first, Math.max(0, next.rows.length - 1)), minC];
     const target = { anchor: pos, end: pos };
     if (editSheet(next, target)) restoreSelection(next, target);
@@ -335,13 +464,13 @@ export default function SheetTable({
     const lastColumn = Math.max(4, ...next.rows.map(row => row.length)) - 1;
     const clamp = ([r, c]: Cell): Cell => [Math.min(r, lastRow), Math.min(c, lastColumn)];
     const [row, column] = clamp(selection.anchor);
-    setPage(Math.floor(Math.max(0, row - Number(Boolean(next.firstRowHeader))) / 100));
+    setFrozenOrder(undefined);
     setAnchor([row, column]);
     setEnd(clamp(selection.end));
     axisAnchor.current = null;
     setRowMenu(null);
-    requestAnimationFrame(() => viewport.current?.querySelector<HTMLTextAreaElement>(
-      `textarea[data-row="${row}"][data-column="${column}"]`)?.focus());
+    if (filter && !sheetRowsInView(next.rows, Number(Boolean(next.firstRowHeader)), preferences.sort, filter).includes(row)) setIgnoredFilter(true);
+    setReveal({ row, column, focus:true });
   }
   function stepHistory(redo: boolean) {
     const h = history.current;
@@ -366,32 +495,36 @@ export default function SheetTable({
   function renderRow(r: number, header = false) {
     const Cell = header ? "th" : "td";
     return (
-      <tr key={r} onContextMenu={e => {
+      <tr key={r} data-row={r} aria-rowindex={header ? 1 : (rowRanks.get(r) ?? 0) + 2 - headerRows} onContextMenu={e => {
         if (readonly || header || r >= sheet.rows.length) return;
         const cell = (e.target as Element).closest("td,th") as HTMLTableCellElement | null;
         if (!cell) return;
         e.preventDefault();
         stopDrag();
-        const column = cell.cellIndex - 1;
-        const inside = r >= minR && r <= maxR && (column < 0 || (column >= minC && column <= maxC));
+        const column = cell.querySelector("textarea")?.dataset.column;
+        if (column === undefined && cell.cellIndex > 0) return;
+        const index = Number(column ?? -1);
+        const inside = selectedRowSet.has(r) && (index < 0 || (index >= minC && index <= maxC));
         if (!inside) {
-          if (column < 0) selectAxis("row", r, false);
-          else { axisAnchor.current = null; setAnchor([r,column]); setEnd([r,column]); }
+          if (index < 0) selectAxis("row", r, false);
+          else { axisAnchor.current = null; setAnchor([r,index]); setEnd([r,index]); }
         }
         const bounds = cell.getBoundingClientRect();
         const keyboard = e.clientX === 0 && e.clientY === 0;
         const trigger = cell.querySelector<HTMLElement>("textarea,button") || cell;
-        setRowMenu({row:r, first:inside ? Math.max(headerRows,minR) : r,
-          last:inside ? Math.min(maxR,sheet.rows.length - 1) : r,
+        setRowMenu({row:r, selected:inside ? selectedRows.filter(row => row >= headerRows && row < sheet.rows.length) : [r],
           x:keyboard ? bounds.left : e.clientX, y:keyboard ? bounds.bottom : e.clientY, trigger});
       }}>
-        {header ? <th aria-hidden="true" /> : <th scope="row">{axisButton("row",r,String(r + 1 - headerRows))}</th>}
-        {Array.from({ length: columns }, (_, c) => (
+        {header ? <th aria-hidden="true" data-pin={pinned > 0 || undefined} style={pinned ? {insetInlineStart:0} : undefined} /> :
+          <th scope="row" data-pin={pinned > 0 || undefined} style={pinned ? {insetInlineStart:0} : undefined}>{axisButton("row",r,String(r + 1 - headerRows))}</th>}
+        {layoutColumns.map(({ column: c, span }) => span ? <td key={"spacer:" + c} colSpan={span} aria-hidden="true" className="sheet-column-spacer" /> : (
           <Cell
             scope={header ? "col" : undefined}
             key={c}
+            data-pin={c < pinned || undefined}
+            style={c < pinned ? { insetInlineStart: widthOffsets[c] } : undefined}
             className={
-              r >= minR && r <= maxR && c >= minC && c <= maxC ? "selected" : ""
+              selectedRowSet.has(r) && c >= minC && c <= maxC ? "selected" : ""
             }
           >
             {header && <button type="button" className="sheet-column-select" aria-label={letter(c)+"열 선택"} onClick={e=>selectAxis("column",c,e.shiftKey)}>▾</button>}
@@ -402,7 +535,7 @@ export default function SheetTable({
               value={sheet.rows[r]?.[c] || ""}
               readOnly={readonly}
               onDoubleClick={e => { editing.current = e.currentTarget; }}
-              onBlur={() => { editing.current = null; }}
+              onBlur={() => { editing.current = null; setFrozenOrder(undefined); }}
               onKeyDown={(e) => {
                 if (e.key === "F2") {
                   e.preventDefault();
@@ -425,34 +558,26 @@ export default function SheetTable({
                 if (e.altKey || e.ctrlKey || e.metaKey ||
                     (!extend && !["Tab", "ArrowDown", "ArrowUp"].includes(e.key))) return;
                 e.preventDefault();
-                let nr = r,
+                let rank = rowRanks.get(r) ?? 0,
                   nc = c;
                 if (extend) {
-                  nr = end[0] + Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+                  rank = endRank + Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
                   nc = Math.max(0, Math.min(columns - 1, end[1] + Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft")));
                 } else if (e.key === "Tab") {
                   nc += e.shiftKey ? -1 : 1;
                   if (nc >= columns) {
                     nc = 0;
-                    nr++;
+                    rank++;
                   }
                   if (nc < 0) {
                     nc = columns - 1;
-                    nr--;
+                    rank--;
                   }
-                } else nr += e.key === "ArrowDown" ? 1 : -1;
-                nr = Math.max(0, Math.min(rowCount - 1, nr));
+                } else rank += e.key === "ArrowDown" ? 1 : -1;
+                const nr = orderedRows[Math.max(0, Math.min(orderedRows.length - 1, rank))] ?? r;
                 if (!extend) setAnchor([nr, nc]);
                 setEnd([nr, nc]);
-                setPage(Math.floor(Math.max(0, nr - headerRows) / 100));
-                const book = e.currentTarget.closest(".sheet-book");
-                requestAnimationFrame(() =>
-                  book
-                    ?.querySelector<HTMLTextAreaElement>(
-                      `textarea[data-row="${nr}"][data-column="${nc}"]`,
-                    )
-                    ?.focus(),
-                );
+                setReveal({ row:nr, column:nc, focus:true });
               }}
               data-row={r}
               data-column={c}
@@ -477,7 +602,7 @@ export default function SheetTable({
           className="button"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(toTSV(selection()));
+              await navigator.clipboard.writeText(toTSV(selection(includeHiddenRows)));
               setMessage("");
             } catch {
               setMessage("클립보드에 복사하지 못했습니다.");
@@ -502,14 +627,11 @@ export default function SheetTable({
           <button
             className="button"
             onClick={() => {
-              const range =
-                sheet.name +
-                "!" +
-                letter(minC) +
-                (minR + 1) +
-                ":" +
-                letter(maxC) +
-                (maxR + 1);
+              if (!selectedRows.length) return;
+              const first = selectedRows[0];
+              const isContiguous = selectedRows.every((row, i) => row === first + i);
+              const range = isContiguous ? `${sheet.name}!${letter(minC)}${first + 1}:${letter(maxC)}${selectedRows.at(-1)! + 1}` :
+                `${sheet.name} · 선택한 ${selectedRows.length}행`;
               onNote(
                 range,
                 "# " +
@@ -517,7 +639,7 @@ export default function SheetTable({
                   "\n\n" +
                   sheetMarkdown({
                     ...sheet,
-                    firstRowHeader: !!sheet.firstRowHeader && minR === 0,
+                    firstRowHeader: !!sheet.firstRowHeader && first === 0,
                     rows: selection(),
                   }) +
                   "\n",
@@ -545,7 +667,9 @@ export default function SheetTable({
                     ...workbook,
                     sheets: workbook.sheets.filter((s) => s.id !== sheet.id),
                   });
-                  setPage(0);
+                  resetViewport();
+                  setIgnoredFilter(false);
+                  setFrozenOrder(undefined);
                   setAnchor([0, 0]);
                   setEnd([0, 0]);
                 }
@@ -572,6 +696,15 @@ export default function SheetTable({
         <button type="button" aria-label="시트 찾기 닫기" onClick={()=>{setFinding(false);revealCell(...anchor,true);}}><X size={14}/></button>
       </div>}
       {message && <p role="status">{message}</p>}
+      {pasteReview && pasteReview.sheet === sheet.id && <section className="sheet-paste-review" aria-label="붙여넣기 확인">
+        <strong>붙여넣기 확인</strong>
+        <p>{pasteReview.rows.length}행 · 최대 {Math.max(...pasteReview.cells.map(row => row.length))}열 · 기존 값 {pasteReview.overwritten}개 변경</p>
+        {!!(pasteReview.newRows || pasteReview.newColumns) && <p>추가할 영역 · {pasteReview.newRows}행 · {pasteReview.newColumns}열</p>}
+        {pasteReview.blanks > 0 && <label><input type="checkbox" checked={clearBlankCells} onChange={event => setClearBlankCells(event.target.checked)}/>
+          빈 셀로 기존 값 {pasteReview.blanks}개 지우기</label>}
+        <div className="row"><button type="button" onClick={() => setPasteReview(undefined)}>취소</button>
+          <button type="button" onClick={() => applyPaste(pasteReview, clearBlankCells)}>선택 범위에 붙여넣기</button></div>
+      </section>}
       <div className="sheet-grid-settings">
         <span>
           <strong>{sheet.name}</strong> · {sheet.rows.length.toLocaleString()}행
@@ -583,23 +716,61 @@ export default function SheetTable({
             disabled={readonly}
             onChange={(e) => {
               const checked = e.target.checked;
-              if (editSheet({ ...sheet, firstRowHeader: checked }))
-                setPage(Math.max(0, Math.min(page, Math.floor((rowCount - Number(checked) - 1) / 100))));
+              if (editSheet({ ...sheet, firstRowHeader: checked })) measureViewport();
             }}
           />
           첫 행을 헤더로 사용
         </label>
+        <div className="sheet-view-tools">
+      <details className="sheet-view-options"><summary>정렬·필터·열 설정</summary>
+        <div className="sheet-view-fields">
+          <label>설정할 열<select value={settingsColumn} onChange={event => setViewColumn(Number(event.target.value))}>
+            {columnWidths.map((_, c) => <option key={c} value={c}>{letter(c)}{sheet.firstRowHeader && sheet.rows[0]?.[c] ? ` · ${sheet.rows[0][c]}` : ""}</option>)}
+          </select></label>
+          <label>열 너비<input type="number" min={72} max={420} step={1} key={sheet.id + ":" + settingsColumn + ":" + columnWidths[settingsColumn]}
+            defaultValue={columnWidths[settingsColumn]} onBlur={event => {
+              const width = Math.max(72, Math.min(420, Math.round(Number(event.target.value) || 145)));
+              if (width !== columnWidths[settingsColumn]) updatePreferences({ ...preferences, widths:{...preferences.widths,[settingsColumn]:width} });
+              else event.target.value = String(width);
+            }} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
+          <label>열 고정<select aria-label="고정할 열 범위" value={requestedPins}
+            onChange={event => updatePreferences({ ...preferences, pinned:Number(event.target.value) })}>
+            <option value="0">고정 없음</option>{columnWidths.map((_, c) => <option key={c} value={c+1}>{letter(c)}열까지</option>)}
+          </select></label>
+          <label>정렬<select value={preferences.sort?.column === settingsColumn ? preferences.sort.order : "source"}
+            onChange={event => {
+              const order = event.target.value as SortOrder;
+              updatePreferences({ ...preferences, sort: order === "source" ? undefined : { column:settingsColumn, order } }, true);
+            }}><option value="source">원본 순서</option><option value="asc">오름차순</option><option value="desc">내림차순</option></select></label>
+          <label>필터<select value={preferences.filter?.column === settingsColumn ? preferences.filter.kind : "all"} onChange={event => {
+            const kind = event.target.value as "all" | NonNullable<SheetView["filter"]>["kind"];
+            updatePreferences({ ...preferences, filter: kind === "all" ? undefined : { column:settingsColumn, kind, text:"" } }, true);
+          }}><option value="all">모두 표시</option><option value="contains">텍스트 포함</option><option value="empty">빈 값</option><option value="filled">값 있음</option></select></label>
+          {preferences.filter?.kind === "contains" && preferences.filter.column === settingsColumn && <label>포함할 텍스트
+            <input value={preferences.filter.text} onChange={event => updatePreferences({ ...preferences, filter: { ...preferences.filter!, text:event.target.value } }, true)} />
+          </label>}
+        </div>
+        {pinned !== requestedPins && <small>창 너비에 맞춰 앞 {pinned}개 열을 고정합니다.</small>}
+      </details>
+      {ignoredFilter && preferences.filter && <button type="button" className="button small" onClick={() => {
+        resetViewport(); setIgnoredFilter(false);
+      }}>저장한 필터 다시 적용</button>}
+      {filter && <label className="sheet-filter-copy"><input type="checkbox" checked={includeHiddenRows} onChange={event => setIncludeHiddenRows(event.target.checked)}/>복사할 때 숨긴 행 포함</label>}
+      <SheetSchema key={sheet.id} rows={sheet.rows} hasHeader={Boolean(sheet.firstRowHeader)} columns={columns} letter={letter}
+        openCell={(row,column) => revealCell(row,column,true)} />
+        </div>
       </div>
       <div
         className="sheet-scroll"
         ref={viewport}
+        onScroll={measureViewport}
         onCopy={(e) => {
           e.preventDefault();
           const input = e.target;
-          const text = minR === maxR && minC === maxC && input instanceof HTMLTextAreaElement &&
+          const text = selectedRows.length === 1 && minC === maxC && input instanceof HTMLTextAreaElement &&
             input.selectionStart !== input.selectionEnd
             ? input.value.slice(input.selectionStart, input.selectionEnd)
-            : toTSV(selection());
+            : toTSV(selection(includeHiddenRows));
           e.clipboardData.setData("text/plain", text);
         }}
         onPaste={(e) => {
@@ -611,6 +782,9 @@ export default function SheetTable({
         <table
           className="sheet-grid"
           aria-label={sheet.name}
+          aria-rowcount={rowOffsets.length}
+          aria-colcount={columns + 1}
+          style={{ width: widthOffsets.at(-1), tableLayout: "fixed" }}
           onPointerDown={(e) => {
             const cell = (e.target as Element).closest("textarea");
             if (!cell || e.button !== 0 || (editing.current === cell && !e.shiftKey)) return;
@@ -624,7 +798,7 @@ export default function SheetTable({
             setEnd(pos);
             if (e.pointerType === "mouse") {
               pointer.current = e.pointerId;
-              cell.setPointerCapture(e.pointerId);
+              e.currentTarget.setPointerCapture(e.pointerId);
             }
           }}
           onPointerMove={(e) => {
@@ -643,21 +817,24 @@ export default function SheetTable({
           }}
           onPointerCancel={stopDrag}
         >
+          <colgroup><col style={{width:41}} />{columnWidths.map((width, c) => <col key={c} style={{width}} />)}</colgroup>
           <thead>
             {sheet.firstRowHeader ? renderRow(0, true) : (
-            <tr>
-              <th></th>
-              {Array.from({ length: columns }, (_, c) => (
-                <th key={c}>{axisButton("column",c,letter(c))}</th>
+            <tr aria-rowindex={1}>
+              <th data-pin={pinned > 0 || undefined} style={pinned ? {insetInlineStart:0} : undefined}></th>
+              {layoutColumns.map(({ column: c, span }) => span ? <td key={"spacer:" + c} colSpan={span} aria-hidden="true" className="sheet-column-spacer" /> : (
+                <th key={c} data-pin={c < pinned || undefined} style={c < pinned ? {insetInlineStart:widthOffsets[c]} : undefined}>
+                  {axisButton("column",c,letter(c))}
+                </th>
               ))}
             </tr>
             )}
           </thead>
           <tbody>
-            {Array.from(
-              { length: Math.min(100, Math.max(0, rowCount - firstDataIndex)) },
-              (_, offset) => renderRow(firstDataIndex + offset),
-            )}
+            {firstRendered > 0 && <tr className="sheet-row-spacer" aria-hidden="true"><td colSpan={columns + 1} style={{height:rowOffsets[firstRendered]}} /></tr>}
+            {bodyRows.slice(firstRendered,lastRendered).map(row => renderRow(row))}
+            {lastRendered < rowOffsets.length - 1 && <tr className="sheet-row-spacer" aria-hidden="true"><td colSpan={columns + 1}
+              style={{height:rowOffsets[rowOffsets.length - 1] - rowOffsets[lastRendered]}} /></tr>}
           </tbody>
         </table>
       </div>
@@ -673,12 +850,12 @@ export default function SheetTable({
         aria-label="행 작업" role="group" onToggle={e => {
           if (!e.currentTarget.matches(":popover-open")) setRowMenu(null);
         }}>
-        <button type="button" onClick={() => deleteRows(rowMenu.row, rowMenu.row)}>
+        <button type="button" onClick={() => deleteRows([rowMenu.row])}>
           <Trash2 size={14}/> {rowMenu.row + 1 - headerRows}행 삭제
         </button>
-        {rowMenu.last > rowMenu.first && <button type="button"
-          onClick={() => deleteRows(rowMenu.first, rowMenu.last)}>
-          <Trash2 size={14}/> 선택한 {rowMenu.last - rowMenu.first + 1}개 행 삭제
+        {rowMenu.selected.length > 1 && <button type="button"
+          onClick={() => deleteRows(rowMenu.selected)}>
+          <Trash2 size={14}/> 선택한 {rowMenu.selected.length}개 행 삭제
         </button>}
       </div>}
       <div className="sheet-footer">
@@ -690,7 +867,9 @@ export default function SheetTable({
               aria-selected={s.id === sheet.id}
               onClick={() => {
                 setActive(s.id);
-                setPage(0);
+                setIgnoredFilter(false);
+                setFrozenOrder(undefined);
+                resetViewport();
                 setAnchor([0, 0]);
                 setEnd([0, 0]);
               }}
@@ -705,23 +884,15 @@ export default function SheetTable({
           )}
         </div>
         <div className="sheet-pages">
-          <button
-            aria-label="이전 100행"
-            disabled={!page}
-            onClick={() => changePage(page - 1)}
-          >
-            <ChevronLeft size={16} />
-          </button>
           <span>
-            {dataRowCount ? `${page * 100 + 1}–${Math.min(dataRowCount, (page + 1) * 100)}` : "0행"}
+            {dataRowCount ? `${firstVisible + 1} / ${dataRowCount.toLocaleString()}행` : "0행"}
           </span>
-          <button
-            aria-label="다음 100행"
-            disabled={(page + 1) * 100 >= dataRowCount}
-            onClick={() => changePage(page + 1)}
-          >
-            <ChevronRight size={16} />
-          </button>
+          <SheetExport key={sheet.id} book={workbook} current={sheet.id} visibleRows={orderedRows} filtered={Boolean(filter || preferences.sort)} />
+          <details className="sheet-summary" onToggle={event => setShowSummary(event.currentTarget.open)}>
+            <summary>선택 집계</summary>
+            {summary && <p>{summary.count.toLocaleString()}셀 · 빈 셀 {summary.blanks.toLocaleString()}개 · 숫자 {summary.numberCount.toLocaleString()}개
+              {summary.average !== undefined && <> · 합계 {formatNumber(summary.sum)} · 평균 {formatNumber(summary.average)}</>}</p>}
+          </details>
           {!readonly && (
             <button
               onClick={() => {

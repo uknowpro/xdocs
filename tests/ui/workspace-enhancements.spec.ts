@@ -85,6 +85,65 @@ test("a failed save survives reload and recovers as a copy after an external edi
   await expect(page.locator(".markdown")).toContainText("저장 실패에도 남아야 하는 문장");
 });
 
+test("sheet view keeps source coordinates and paste preserves blank destination values by default", async ({ page }) => {
+  await page.goto("/");
+  const button = (name:string) => page.getByRole("button", { name,exact:true });
+  await button("새로 만들기").click();
+  await button("새 시트 테이블").click();
+  const field = (address:string) => page.getByLabel(`시트 1 ${address}`, {exact:true});
+  const paste = (address:string,text:string) => field(address).evaluate((element,content) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain",content);
+    element.dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData}));
+  },text);
+  await field("A1").click();
+  await paste("A1","항목\t수량\n가\t20\n나\t11\n다\t4");
+  await page.getByRole("checkbox", { name:"첫 행을 헤더로 사용" }).check();
+  await page.getByText("정렬·필터·열 설정", {exact:true}).click();
+  await page.getByLabel("설정할 열").selectOption("1");
+  const sort = page.getByRole("combobox", {name:"정렬",exact:true});
+  const filter = page.getByRole("combobox", {name:"필터",exact:true});
+  await sort.selectOption("asc");
+  const ids = () => page.locator(".sheet-grid tbody tr[data-row]").evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.row));
+  await expect.poll(async () => (await ids()).slice(0,3)).toEqual(["3","2","1"]);
+  await filter.selectOption("contains");
+  await page.getByLabel("포함할 텍스트").fill("20");
+  await expect.poll(ids).toEqual(["1"]);
+  await field("A2").click();
+  await paste("A2","새 값\t");
+  const confirm = page.getByRole("region", { name:"붙여넣기 확인" });
+  await expect(confirm).toContainText("기존 값 1개 변경");
+  await expect(field("A2")).toHaveValue("가");
+  await confirm.getByRole("button", { name:"선택 범위에 붙여넣기" }).click();
+  await expect(field("A2")).toHaveValue("새 값");
+  await expect(field("B2")).toHaveValue("20");
+  await filter.selectOption("all");
+  await sort.selectOption("source");
+  await expect.poll(async () => (await ids()).slice(0,3)).toEqual(["1","2","3"]);
+});
+
+test("multiple page moves are undone together", async ({ page }) => {
+  await page.goto("/");
+  const button = (name:string) => page.getByRole("button", {name,exact:true});
+  await button("개인 보관함 새 폴더").click();
+  await page.getByLabel("폴더 이름", {exact:true}).fill("정리 대상");
+  await button("만들기").click();
+  const tree = page.getByRole("navigation", { name:"보관함 페이지" });
+  await tree.getByRole("button", {name:"여러 페이지 선택",exact:true}).click();
+  await tree.getByRole("button", {name:"UI 디자인 원칙",exact:true}).click();
+  await tree.getByRole("button", {name:"주간 아이디어",exact:true}).click();
+  await tree.getByLabel("이동할 폴더").selectOption({ label:"정리 대상" });
+  await tree.getByRole("button", {name:"선택한 페이지 이동",exact:true}).click();
+  const indentation = (label:string) => tree.getByRole("button", { name:label,exact:true }).evaluate(node =>
+    (node.closest(".page-row")?.parentElement as HTMLElement).style.paddingLeft,
+  );
+  await expect.poll(() => indentation("UI 디자인 원칙")).toBe("12px");
+  await expect.poll(() => indentation("주간 아이디어")).toBe("12px");
+  await tree.press("Control+z");
+  await expect.poll(() => indentation("UI 디자인 원칙")).toBe("0px");
+  await expect.poll(() => indentation("주간 아이디어")).toBe("0px");
+});
+
 test("folder quick actions, block editing, trash confirmation and session switching",async ({page})=>{
   await page.goto("/");
   const btn=(name:string)=>page.getByRole("button",{name,exact:true});
@@ -242,6 +301,7 @@ test("sheet search and address navigation cross page boundaries",async({page})=>
     data.setData("text/plain",Array.from({length:205},(_,i)=>i===0?"헤더":i===2||i===203?"일치":"행"+i).join("\n"));
     el.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
   });
+  await button("선택 범위에 붙여넣기").click();
   await page.getByLabel("첫 행을 헤더로 사용").check();
   await start.press("Control+f");
   const input=page.getByLabel("찾을 값");

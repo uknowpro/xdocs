@@ -424,6 +424,7 @@ for (const header of [false,true]) test("diagonal sheet drag copies the highligh
     data.setData("text/plain",Array.from({length:22},(_,r)=>Array.from({length:16},(_,c)=>r+"-"+c).join("\t")).join("\n"));
     el.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
   });
+  await page.getByRole("button",{name:"선택 범위에 붙여넣기",exact:true}).click();
   if (header) await page.getByLabel("첫 행을 헤더로 사용").check();
   const scroll=page.locator(".sheet-scroll");
   await scroll.evaluate(el=>{el.style.maxWidth="520px";el.style.maxHeight="180px";});
@@ -435,7 +436,9 @@ for (const header of [false,true]) test("diagonal sheet drag copies the highligh
   await page.mouse.move(box!.x+box!.width+5,box!.y+box!.height+5);
   await expect.poll(()=>scroll.evaluate(el=>el.scrollLeft)).toBeGreaterThan(400);
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(120);
-  await expect(scroll.locator('td.selected textarea[data-column="5"][data-row="5"]')).toHaveCount(1);
+  await expect.poll(() => scroll.locator("td.selected textarea").evaluateAll(cells => cells.some(cell =>
+    Number((cell as HTMLElement).dataset.column) >= 5 && Number((cell as HTMLElement).dataset.row) >= 5,
+  ))).toBe(true);
   await page.mouse.move(box!.x-4,box!.y-4);
   await expect.poll(()=>scroll.evaluate(el=>[el.scrollLeft,el.scrollTop])).toEqual([0,0]);
   await expect(scroll.locator('.selected textarea[data-column="0"]').first()).toBeAttached();

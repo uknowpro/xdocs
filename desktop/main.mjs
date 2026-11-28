@@ -22,10 +22,13 @@ import {
   infrastructureMarkdown,
 } from "../shared/infrastructure.mjs";
 import { importWithExcel } from "./excel-bridge.mjs";
-import { importSpreadsheet } from "./spreadsheet-import.mjs";
+import { exportSpreadsheet, importSpreadsheet } from "./spreadsheet-import.mjs";
+import { markdownFolderPreview, importMarkdownFolder } from "./markdown-folder.mjs";
+import { listSheetFolder, mergeSheetFolderWorkbook, openSheetFolder, sheetFileDigest } from "./sheet-folder.mjs";
 import {
   encodeWorkbook,
   decodeWorkbook,
+  replaceWorkbook,
   sheetMarkdown,
 } from "../shared/tabular.mjs";
 import { initializeUpdates } from "./updates.mjs";
@@ -587,6 +590,17 @@ app.whenReady().then(async () => {
     return runBuilderModel({...request,key});
   });
   let sheetPreview;
+  register("sheet:export", async (workbook) => {
+    mustVault();
+    const target = await dialog.showSaveDialog(window, {
+      defaultPath: "xdocs-시트.xlsx", filters: [{ name: "Excel Workbook", extensions: ["xlsx"] }],
+    });
+    if (target.canceled) return false;
+    if (!/\.xlsx$/i.test(target.filePath)) throw Error(".xlsx 파일로 저장하세요.");
+    const bytes = await exportSpreadsheet(workbook);
+    await writeFile(target.filePath, bytes);
+    return true;
+  });
   register("sheet:import", async () => {
     const store = mustVault();
     const result = await dialog.showOpenDialog(window, {
@@ -639,6 +653,7 @@ app.whenReady().then(async () => {
     } finally { preview.saving = false; }
   });
   const pendingSheetFiles = new Map();
+  let sheetFolderPlan;
   register("sheet:retry", async (id) => {
     const item = pendingSheetFiles.get(id);
     if (!item || item.store !== mustVault()) throw Error("이 워크스페이스에서 다시 가져올 파일이 없습니다.");
@@ -662,7 +677,9 @@ app.whenReady().then(async () => {
     const root = await realpath(choice.filePaths[0]);
     pendingSheetFiles.clear();
     const failed = [];
-    const folders = new Map();
+    const scope = store === orgVault ? organization.server + " / " + orgVault.workspace.id : store.root;
+    const registry = await openSheetFolder(app.getPath("userData"), scope, root);
+    const folders = registry.folders;
     const warnings = [];
     let count = 0,
       first;
@@ -677,6 +694,24 @@ app.whenReady().then(async () => {
         );
       }
       return folders.get(dir);
+    }
+    if (registry.files.size) {
+      const paths = await listSheetFolder(root);
+      const present = new Set(paths.map(file => path.relative(root,file)));
+      const removed = [...registry.files.keys()].filter(relative => !present.has(relative));
+      const entries = [];
+      for (const file of paths) {
+        const name = path.relative(root,file);
+        const tracked = registry.files.get(name);
+        try {
+          const checksum = await sheetFileDigest(root,file);
+          if (!tracked || tracked.checksum !== checksum) entries.push({ file,name,tracked,checksum });
+        } catch (cause) { warnings.push(name + " · " + cause.message); }
+      }
+      if (!entries.length && !removed.length) return { warnings:["원본 파일 변경이 없습니다.",...warnings],failed:[] };
+      sheetFolderPlan = { id:randomUUID(), root, store, registry, entries, removed, warnings, folder };
+      return { warnings:[], failed:[], folderReview: { id:sheetFolderPlan.id, name:path.basename(root), removed,
+        files:entries.map(entry => ({ name:entry.name, kind:entry.tracked ? "changed" : "added" })) } };
     }
     async function visit(dir) {
       const entries = await readdir(dir, { withFileTypes: true });
@@ -693,8 +728,10 @@ app.whenReady().then(async () => {
           ) {
             const label = path.relative(root, file);
             async function readFilePage(interactive) {
-              if (await realpath(file) !== file) throw Error("파일 경로가 변경되었습니다.");
-              return importSheetFiles(store, [file], await folder(dir), interactive);
+              const checksum = await sheetFileDigest(root,file);
+              const result = await importSheetFiles(store, [file], await folder(dir), interactive);
+              if (result?.note) await registry.record(label,result.note,checksum);
+              return result;
             }
             try {
               const result = await readFilePage(false);
@@ -718,6 +755,65 @@ app.whenReady().then(async () => {
       failed,
       warnings: [count + "개 파일을 페이지로 가져왔습니다.", ...warnings],
     };
+  });
+  async function prepareFolderFile(plan, entry, column) {
+    if (await sheetFileDigest(plan.root,entry.file) !== entry.checksum) throw Error("원본 파일이 변경되었습니다. 폴더를 다시 선택하세요.");
+    const { workbook } = await importSpreadsheet(entry.file);
+    if (!entry.tracked) return { workbook, baseline:workbook, conflicts:[] };
+    const note = await plan.store.readNote(entry.tracked.id);
+    const current = note && decodeWorkbook(note.body);
+    if (!current) throw Error("연결된 시트 페이지를 찾을 수 없습니다.");
+    return { ...mergeSheetFolderWorkbook(await plan.registry.baseline(entry.name),current,workbook,column), note };
+  }
+  register("sheet:folder-check", async (id,key) => {
+    const plan = sheetFolderPlan;
+    if (!plan || plan.id !== id || plan.store !== mustVault() || plan.busy) throw Error("가져올 폴더를 다시 선택하세요.");
+    if (typeof key !== "string" || !/^[A-Z]{0,2}$/i.test(key)) throw Error("고유 키 열을 A, B, AA 형식으로 입력하세요.");
+    const column = key ? [...key.toUpperCase()].reduce((n,c) => 26*n+c.charCodeAt(0)-64,0)-1 : undefined;
+    if (column !== undefined && column >= 256) throw Error("IV 이내의 열 주소를 입력하세요.");
+    plan.busy = true;
+    try {
+      const checks = [];
+      for (const entry of plan.entries) {
+        try {
+          const result = await prepareFolderFile(plan,entry,column);
+          checks.push({ name:entry.name, revision:result.note?.revision, count:result.conflicts.length, conflicts:result.conflicts.slice(0,10) });
+        } catch (cause) { checks.push({name:entry.name,error:cause.message,count:0,conflicts:[]}); }
+      }
+      plan.checks = checks;
+      plan.column = column;
+      return checks;
+    } finally { plan.busy = false; }
+  });
+  register("sheet:folder-apply", async (id,mode) => {
+    const plan = sheetFolderPlan;
+    if (!plan || plan.id !== id || plan.store !== mustVault() || plan.busy) return null;
+    if (mode === "cancel") { sheetFolderPlan = undefined; return null; }
+    if (!["clean", "local"].includes(mode) || !plan.checks) throw Error("변경 검토를 먼저 실행하세요.");
+    plan.busy = true;
+    const messages = [...plan.warnings];
+    let note;
+    let saved = 0;
+    try {
+      for (const entry of plan.entries) {
+        const check = plan.checks.find(item => item.name === entry.name);
+        if (!check || check.error || (check.count && mode === "clean")) { messages.push(entry.name + " · 검토 필요"); continue; }
+        try {
+          const result = await prepareFolderFile(plan,entry,plan.column);
+          if (result.note?.revision !== check.revision || result.conflicts.length !== check.count) throw Error("검토 이후 내용이 변경되었습니다.");
+          const title = path.basename(entry.file,path.extname(entry.file));
+          const nextBody = result.note && replaceWorkbook(result.note.body,result.workbook);
+          const current = result.note ? nextBody === result.note.body ? result.note :
+            await plan.store.save({ id:result.note.id, revision:result.note.revision, body:nextBody }) :
+            await plan.store.create(title,withParent(await plan.folder(path.dirname(entry.file)),"# " + title + "\n\n" + encodeWorkbook(result.workbook) + "\n"));
+          await plan.registry.record(entry.name,current,entry.checksum,result.baseline);
+          note ??= current;
+          saved++;
+        } catch (cause) { messages.push(entry.name + " · " + cause.message); }
+      }
+      sheetFolderPlan = undefined;
+      return { note, saved, messages };
+    } finally { plan.busy = false; }
   });
   async function importSheetFiles(store, paths, parent, interactive = true) {
     const sheets = [],
@@ -803,6 +899,26 @@ app.whenReady().then(async () => {
     }
     const failure = await shell.openPath(path.join(store.root, relative));
     if (failure) throw Error(failure);
+  });
+  let pendingMarkdownFolder;
+  register("note:folder-preview", async () => {
+    const store = mustVault();
+    const selected = await dialog.showOpenDialog(window, { title:"Markdown 폴더 가져오기", properties:["openDirectory"] });
+    if (selected.canceled || !selected.filePaths[0]) return null;
+    const plan = await markdownFolderPreview(selected.filePaths[0]);
+    pendingMarkdownFolder = { id:randomUUID(), plan, store };
+    return { id:pendingMarkdownFolder.id, ...plan.report };
+  });
+  register("note:folder-import", async (id, apply) => {
+    const pending = pendingMarkdownFolder;
+    if (!pending || pending.id !== id || pending.store !== mustVault() || pending.busy) return null;
+    if (apply !== true) { pendingMarkdownFolder = undefined; return null; }
+    pending.busy = true;
+    try {
+      const notes = await importMarkdownFolder(pending.plan, pending.store);
+      if (pendingMarkdownFolder === pending) pendingMarkdownFolder = undefined;
+      return notes;
+    } finally { pending.busy = false; }
   });
   register("note:import", async () => {
     const store = mustVault();

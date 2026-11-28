@@ -130,6 +130,7 @@ export default function PageTree({
   onMove,
   onRename,
   onTrash,
+  onTag,
   onQuickCreate,
   runningPages,
   workspaceKey,
@@ -141,6 +142,7 @@ export default function PageTree({
   runningPages: SessionActivity[];
   onQuickCreate: (kind:"note"|"xcode",parent?: string, directory?: string) => void;
   onTrash: (name: string, notes: Note[], folder: boolean) => void;
+  onTag: (ids: string[], tag: string) => Promise<{ saved: number; failed: string[] }>;
   onRename: (note: Note) => void;
   onOpen: (id: string) => void;
   onMove: (id: string, expected: string, next: string) => Promise<boolean>;
@@ -210,6 +212,11 @@ export default function PageTree({
   }
   const [moving, setMoving] = useState(""),
     [message, setMessage] = useState("");
+  const [bulkEnabled, setBulkEnabled] = useState(false);
+  const [bulkPages, setBulkPages] = useState<Set<string>>(new Set());
+  const [bulkFolder, setBulkFolder] = useState("@");
+  const [bulkTag, setBulkTag] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
   const popup = useRef<HTMLDivElement>(null);
   const popupTrigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -239,37 +246,82 @@ export default function PageTree({
     };
   }, [moving]);
   const lock = useRef(false);
-  const history = useRef<{ undo: PageMove[]; redo: PageMove[] }>({ undo: [], redo: [] });
+  const history = useRef<{ undo: PageMove[][]; redo: PageMove[][] }>({ undo: [], redo: [] });
   function allowed(source: Entry, target: Entry) {
     for (let n: Entry | undefined = target; n; n = n.parent)
       if (n === source) return false;
     return true;
   }
-  async function savePosition(
-    id: string,
-    before: string,
-    after: string,
-    action: "move" | "undo" | "redo" = "move",
-  ) {
-    if (lock.current || readonly || before === after) return;
+  async function savePositions(moves: PageMove[], action: "move" | "undo" | "redo" = "move") {
+    if (lock.current || readonly) return false;
+    moves = moves.filter(move => move.before !== move.after);
+    if (!moves.length) return false;
     lock.current = true;
+    const applied: PageMove[] = [];
     try {
-      if (await onMove(id, before, after)) {
-        const { undo, redo } = history.current;
-        if (action === "undo") redo.push(undo.pop()!);
-        else if (action === "redo") undo.push(redo.pop()!);
-        else {
-          undo.push({ id, before, after });
-          redo.length = 0;
-        }
-        setMoving("");
-        setMessage("");
+      for (const original of action === "undo" ? moves.slice().reverse() : moves) {
+        const move = action === "undo" ? { id:original.id, before:original.after, after:original.before } : original;
+        if (!(await onMove(move.id, move.before, move.after))) throw Error("페이지 위치가 변경되었습니다. 현재 트리를 확인하세요.");
+        applied.push(move);
       }
+      const { undo, redo } = history.current;
+      if (action === "undo") redo.push(undo.pop()!);
+      else if (action === "redo") undo.push(redo.pop()!);
+      else { undo.push(moves); redo.length = 0; }
+      setMoving("");
+      setMessage("");
+      return true;
     } catch (err) {
-      setMessage(String(err));
+      let unreverted = 0;
+      for (const move of applied.reverse()) {
+        try { if (!(await onMove(move.id, move.after, move.before))) unreverted++; }
+        catch { unreverted++; }
+      }
+      setMessage(unreverted ? `${String(err)} ${unreverted}개 페이지를 되돌리지 못했습니다.` : String(err));
+      return false;
     } finally {
       lock.current = false;
     }
+  }
+  async function moveSelection() {
+    if (bulkBusy || readonly) return;
+    const dest = bulkFolder === "@" ? root : pages.get(bulkFolder);
+    if (!dest || dest.page?.role === "reader") return;
+    const selected = [...bulkPages].map(id => pages.get(id)).filter((entry): entry is Entry => Boolean(entry?.page && entry.page.role !== "reader"));
+    const top = selected.filter(entry => {
+      for (let parent = entry.parent; parent; parent = parent.parent)
+        if (parent.page && bulkPages.has(parent.page.id)) return false;
+      return true;
+    });
+    if (!top.length) return;
+    if (top.some(entry => !allowed(entry, dest))) { setMessage("선택한 폴더의 하위에는 이동할 수 없습니다."); return; }
+    setBulkBusy(true);
+    try {
+      const names = new Set(top.map(entry => entry.page!.id));
+      const last = dest.children.filter(entry => entry.page && !names.has(entry.page.id)).at(-1)?.page;
+      let prior = last && pageOrder(last);
+      const moves = top.map(entry => {
+        const note = entry.page!;
+        const order = orderBetween(prior, undefined);
+        prior = order;
+        return { id:note.id, before:note.body.match(parentHeader)?.[0] || "", after:withParent(dest.page?.id ?? "@", "", order) };
+      });
+      if (await savePositions(moves)) {
+        setBulkEnabled(false);
+        setBulkPages(new Set());
+      }
+    } catch (cause) { setMessage(String(cause)); }
+    finally { setBulkBusy(false); }
+  }
+  async function tagSelection() {
+    const tag = bulkTag.trim().replace(/^#/, "");
+    if (!/^[\p{L}\p{N}_-]{1,48}$/u.test(tag)) { setMessage("공백 없이 글자, 숫자, 밑줄, 하이픈으로 태그를 입력하세요."); return; }
+    setBulkBusy(true);
+    try {
+      const { saved, failed } = await onTag([...bulkPages], tag);
+      setMessage(`${saved}개 페이지에 태그를 반영했습니다.${failed.length ? " 실패 · " + failed.join(", ") : ""}`);
+    } catch (cause) { setMessage(String(cause)); }
+    finally { setBulkBusy(false); }
   }
   function place(source: Entry, dest: Entry, index: number) {
     if (!source.page || source.page.role === "reader" || !allowed(source, dest))
@@ -281,11 +333,7 @@ export default function PageTree({
         siblings[index - 1]?.page && pageOrder(siblings[index - 1].page),
         siblings[index]?.page && pageOrder(siblings[index].page),
       );
-      void savePosition(
-        source.page.id,
-        source.page.body.match(parentHeader)?.[0] || "",
-        withParent(parent, "", order),
-      );
+      void savePositions([{ id:source.page.id, before:source.page.body.match(parentHeader)?.[0] || "", after:withParent(parent, "", order) }]);
     } catch (err) {
       setMessage(String(err));
     }
@@ -319,8 +367,24 @@ export default function PageTree({
         const move = history.current[redo ? "redo" : "undo"].at(-1);
         if (!move) return;
         event.preventDefault();
-        if (!event.repeat) void savePosition(move.id, redo ? move.before : move.after, redo ? move.after : move.before, redo ? "redo" : "undo");
+        if (!event.repeat) void savePositions(move, redo ? "redo" : "undo");
       }}>
+      {!readonly && notes.length > 1 && <div className="tree-bulk">
+        <button type="button" aria-pressed={bulkEnabled} onClick={() => {
+          setBulkEnabled(!bulkEnabled); setBulkPages(new Set()); setBulkFolder("@");
+        }} disabled={bulkBusy}>{bulkEnabled ? "여러 페이지 선택 닫기" : "여러 페이지 선택"}</button>
+        {bulkEnabled && <div className="tree-bulk-controls">
+          <span aria-live="polite">{bulkPages.size}개 선택</span>
+          {[...bulkPages].some(id => { const note = pages.get(id)?.page; return note && isFolderPage(note); }) && <small>폴더를 이동하면 하위 페이지도 함께 이동합니다.</small>}
+          <label>이동할 폴더<select value={bulkFolder} disabled={bulkBusy} onChange={event => setBulkFolder(event.target.value)}>
+            <option value="@">개인 보관함</option>{[...pages.values()].filter(entry => entry.page && isFolderPage(entry.page) && entry.page.role !== "reader").map(entry =>
+              <option value={entry.page!.id} key={entry.key}>{displayPath(entry)}</option>)}
+          </select></label>
+          <button type="button" disabled={!bulkPages.size || bulkBusy} onClick={() => void moveSelection()}>선택한 페이지 이동</button>
+          <label>일괄 태그<input value={bulkTag} maxLength={49} disabled={bulkBusy} onChange={event => setBulkTag(event.target.value)} /></label>
+          <button type="button" disabled={!bulkPages.size || bulkBusy || !bulkTag.trim()} onClick={() => void tagSelection()}>선택한 페이지에 태그 추가</button>
+        </div>}
+      </div>}
       {rows
         .slice(current * limit, (current + 1) * limit)
         .map(({ entry: e, depth }) => {
@@ -448,9 +512,17 @@ export default function PageTree({
                   }
 
                   aria-current={n?.id === active ? "page" : undefined}
-                  onClick={() =>
-                    n && !isFolderPage(n) ? onOpen(n.id) : toggle(e.key)
-                  }
+                  aria-pressed={bulkEnabled && n && n.role !== "reader" ? bulkPages.has(n.id) : undefined}
+                  onClick={() => {
+                    if (bulkEnabled && n && n.role !== "reader" && !bulkBusy) {
+                      setBulkPages(items => {
+                        const updated = new Set(items);
+                        if (updated.has(n.id)) updated.delete(n.id); else updated.add(n.id);
+                        return updated;
+                      });
+                    } else if (n && !isFolderPage(n)) onOpen(n.id);
+                    else toggle(e.key);
+                  }}
                 >
                   <Icon size={15} />
                   <span>{e.name}</span>
