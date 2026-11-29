@@ -53,6 +53,13 @@ jobs:
       - name: Build Linux packages
         if: runner.os == 'Linux'
         run: npm run dist -- --publish never
+      - name: Match Windows installer names to updater metadata
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path 'release/*.exe','release/*.exe.blockmap' -File |
+            Where-Object { $_.Name.Contains(' ') } |
+            ForEach-Object { Rename-Item -LiteralPath $_.FullName -NewName ($_.Name -replace ' ', '-') -ErrorAction Stop }
       - name: Verify updater metadata and installers
         env:
           RELEASE_TAG: ${{ inputs.tag }}
