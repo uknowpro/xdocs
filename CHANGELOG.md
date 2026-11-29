@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.38
+
+- Keep favorite and recently opened pages in reach. Save page views, reuse folder templates, copy stable links to note blocks and restore selected changes from history.
+- Work with large sheets, review CSV and range imports before saving, refresh imported folders, and copy a selected range as TSV.
+- Open nested AWS, Azure and GCP designs, save diagram views, and exchange layouts with draw.io. Preview Terraform HCL, review plan differences and inspect imported modules and source locations.
+- Track network and Kubernetes upgrade evidence in Analyzer. Compare scans, scope projects and inspect Kustomize, Argo CD and Ansible definitions.
+- Review xcode queue position and request contents, combine harness roles, fill named parameters, test conditions locally and pin imported skills.
+- Reuse Word and Excel field mappings, check repeated rows and save verified copies in batches. Attach selected PDF pages or OCR text through locally installed tools.
+- Schedule incremental workspace backups and restore selected notes with their attachments. Review effective team permissions and retry individual sync conflicts.
+
 ## 0.5.37
 
 - Enter HTTP model URLs directly in xcode defaults, session settings, and JSON imports. xcode confirms the exact destination on its first request after launch.
