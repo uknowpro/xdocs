@@ -142,5 +142,7 @@
   "제목이 같은 페이지 ·": "Pages with the same title ·",
   "확인이 필요한 상대 링크 ·": "Relative links to review ·",
   "대상을 찾지 못한 링크는 원문을 유지합니다.": "Links with missing targets are kept as written.",
-  "폴더와 페이지 가져오기": "Import folders and pages"
+  "폴더와 페이지 가져오기": "Import folders and pages",
+  "추가 · {0}": "Added · {0}",
+  "변경 · {0}": "Changed · {0}"
 }

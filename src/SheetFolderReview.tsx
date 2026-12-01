@@ -32,7 +32,7 @@ export default function SheetFolderReview({ review, close }: {
   return <dialog ref={dialog} className="sheet-import-preview" aria-label={translate("시트 폴더 변경 검토")}
     onCancel={event => { event.preventDefault(); void finish(false); }}>
     <header><h2>{translate("시트 폴더 변경 검토")}</h2><p>{review.name}</p></header>
-    <ul>{review.files.map(file => <li key={file.name}>{file.kind === "added" ? translate("추가됨") : translate("변경됨")} · {file.name}</li>)}</ul>
+    <ul>{review.files.map(file => <li key={file.name}>{translate(file.kind === "added" ? "추가 · {0}" : "변경 · {0}", file.name)}</li>)}</ul>
     {review.removed.length > 0 && <details><summary>{translate("사라진 원본 ·") + " "}{review.removed.length}개</summary>
       <p>{translate("해당 파일의 기존 페이지를 보존합니다.")}</p><ul>{review.removed.map(file => <li key={file}>{file}</li>)}</ul>
     </details>}

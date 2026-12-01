@@ -4,7 +4,7 @@
 
 A local-first desktop workspace for linked notes, spreadsheets and infrastructure diagrams. Keep Markdown files in your own folder and search them through a SQLite index. You can work offline without an account.
 
-[Download xdocs v0.5.40](https://github.com/uknowpro/xdocs/releases/tag/v0.5.40) for Ubuntu, macOS or Windows. Installers are unsigned and the macOS build is unnotarized.
+[Download xdocs v0.5.41](https://github.com/uknowpro/xdocs/releases/tag/v0.5.41) for Ubuntu, macOS or Windows. Installers are unsigned and the macOS build is unnotarized.
 
 ![xdocs desktop demo showing notes, an AWS canvas, worksheet tabs, xcode, and a switch from English to Korean](docs/images/workspace-demo.gif)
 
