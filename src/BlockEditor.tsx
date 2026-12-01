@@ -3,6 +3,8 @@ import { blockMark } from "../shared/note-links.mjs";
 import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import HardBreak from "@tiptap/extension-hard-break";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { Markdown } from "@tiptap/markdown";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -18,6 +20,21 @@ import {
   ListTodo,
 } from "lucide-react";
 import type { Note } from "./types";
+
+// Explicit breaks survive Markdown parsing even when the lines between them are empty.
+const NoteHardBreak = HardBreak.extend({
+  renderMarkdown: () => "<br />",
+  markdownTokenizer: {
+    name: "br",
+    level: "inline",
+    start: text => text.search(/<br[ \t]*\/?>/i),
+    tokenize: text => {
+      const raw = /^<br[ \t]*\/?>/i.exec(text)?.[0];
+      if (raw) return { type: "br", raw };
+    },
+  },
+});
+
 export default function BlockEditor({
   value,
   onChange,
@@ -43,7 +60,8 @@ export default function BlockEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({ link: { openOnClick: false } }),
+      StarterKit.configure({ link: { openOnClick: false }, hardBreak: false }),
+      NoteHardBreak,
       Markdown,
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -52,6 +70,20 @@ export default function BlockEditor({
     content: value,
     contentType: "markdown",
     editorProps: {
+      clipboardTextParser: (text, context) => {
+        const { schema } = context.doc.type;
+        const marks = context.marks();
+        const lines = text.replace(/\r\n?/g, "\n");
+        const blocks = context.parent.type.name === "paragraph" ? [lines] : lines.split(/\n+/);
+        const paragraphs = blocks.map(block => {
+          const content = block.split("\n").flatMap((line, index) => [
+            ...(index ? [schema.nodes.hardBreak.create()] : []),
+            ...(line ? [schema.text(line, marks)] : []),
+          ]);
+          return schema.nodes.paragraph.create(null, content);
+        });
+        return Slice.maxOpen(Fragment.fromArray(paragraphs));
+      },
       attributes: {
         "aria-label": "블록 편집기",
         role: "textbox",

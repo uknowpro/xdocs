@@ -161,7 +161,8 @@ export default function App() {
   const [view, setView] = useState<"note" | "graph">("note");
   const [edit, setEdit] = useState(false);
   const [preferredEditor, setEditorMode] = useState<"source" | "blocks">("blocks");
-  const editorMode = /^---\s*$|<\/?[a-zA-Z]|!\[|^\[\^/m.test(body) ? "source" : preferredEditor;
+  const requiresSource = /^---\s*$|<(?!br[ \t]*\/?>)\/?[a-z]|!\[|^\[\^/im.test(body);
+  const editorMode = requiresSource ? "source" : preferredEditor;
   const [catalogFocus,setCatalogFocus] = useState<{id:string;template:string}>();
   const [architectureStart, setArchitectureStart] = useState(false);
   const [infrastructureStart, setInfrastructureStart] = useState(false);
@@ -1716,9 +1717,7 @@ export default function App() {
                         </button>
                         <button
                           className={editorMode === "blocks" ? "selected" : ""}
-                          disabled={/^---\s*$|<\/?[a-zA-Z]|!\[|^\[\^/m.test(
-                            body,
-                          )}
+                          disabled={requiresSource}
                           title="HTML·첨부 이미지·프런트매터 등 확장 문법은 원문 모드를 사용하세요"
                           onClick={() => setEditorMode("blocks")}
                         >
