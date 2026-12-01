@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.39
+
+- Tighten line and paragraph spacing in note editing and reading views.
+- Display note titles without Markdown escape characters while preserving literal backslashes, including Windows paths. Refresh existing sidebar titles from the saved notes.
+- Preserve line breaks and consecutive blank lines when pasting plain text into a note. Rich-text paste keeps supported formatting, including bold text, lists and links.
+
 ## 0.5.38
 
 - Keep favorite and recently opened pages in reach. Save page views, reuse folder templates, copy stable links to note blocks and restore selected changes from history.
