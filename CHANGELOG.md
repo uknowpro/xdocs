@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.40
+
+- Switch between Korean and English under Settings → General → App language. The selection applies immediately and is remembered on this device.
+- Localize the workspace, note editor, sheets, xinfra, Analyzer, Harness, xcode, and app-provided dialog labels.
+- Refresh the shared README demo to show the desktop in English and then switch to Korean.
+
 ## 0.5.39
 
 - Tighten line and paragraph spacing in note editing and reading views.

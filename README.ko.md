@@ -4,11 +4,11 @@
 
 **생각을 쓰고, 지식을 연결하는 로컬 노트 앱.**
 
-Markdown 파일은 내 폴더에, 검색·연결 정보는 SQLite에 저장합니다. 로그인 없이 오프라인에서 사용할 수 있습니다. 현재는 **v0.5.39 정식 릴리스**입니다.
+Markdown 파일은 내 폴더에, 검색·연결 정보는 SQLite에 저장합니다. 로그인 없이 오프라인에서 사용할 수 있습니다. 현재는 **v0.5.40 정식 릴리스**입니다.
 
-[설치 파일 다운로드](https://github.com/uknowpro/xdocs/releases/tag/v0.5.39) · Ubuntu, macOS, Windows용입니다. Windows 설치 파일은 서명되지 않았으며 macOS 빌드는 공증되지 않았습니다.
+[설치 파일 다운로드](https://github.com/uknowpro/xdocs/releases/tag/v0.5.40) · Ubuntu, macOS, Windows용입니다. Windows 설치 파일은 서명되지 않았으며 macOS 빌드는 공증되지 않았습니다.
 
-![xdocs 데스크톱 데모. 노트, AWS 네트워크 도면, 시트 탭과 xcode 세션](docs/images/workspace-demo.gif)
+![xdocs 데스크톱 데모. 노트, AWS 캔버스, 시트 탭, xcode, 영어에서 한국어로 전환](docs/images/workspace-demo.gif)
 
 **환경 설정 → 일반 → 앱 언어**에서 한국어와 영어를 선택할 수 있습니다. 선택은 이 기기에 저장됩니다.
 

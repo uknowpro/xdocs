@@ -363,5 +363,17 @@
   "최대 12쪽을 첨부합니다. 로컬 Poppler를 사용합니다.": "Attach up to 12 pages using local Poppler.",
   "로컬 Tesseract와 선택 언어를 사용합니다. 첨부 전 모델 서버로 전송하지 않습니다.": "Uses local Tesseract and the selected language. Files are sent to the model only after you attach them and send the message.",
   "문서 처리 중…": "Processing document…",
-  "첨부에 추가": "Add to attachments"
+  "첨부에 추가": "Add to attachments",
+  "한 번에 선택할 수 있는 텍스트는 2 MiB입니다.": "Select up to 2 MiB of text at a time.",
+  "선택한 파일을 UTF-8 텍스트로 읽을 수 없습니다.": "Could not read the selected file as UTF-8 text.",
+  "프로젝트 파일 선택": "Choose project files",
+  "프로젝트 폴더": "Project folder",
+  "프로젝트 경로 검색": "Search project paths",
+  "{0} 줄 범위": "Line range for {0}",
+  "전체 또는 10-25": "All lines or 10-25",
+  "{0} · 줄 범위를 1–{1} 사이로 지정하세요.": "{0} · Enter a line range between 1 and {1}.",
+  "파일 {0}개 첨부": "Attached {0} file(s)",
+  "텍스트 파일 {0}개": "{0} text file(s)",
+  "검색 결과 {0}개 중 100개 표시": "Showing 100 of {0} results",
+  "선택한 파일 {0}개 첨부": "Attach {0} selected file(s)"
 }

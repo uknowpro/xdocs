@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useState } from "react";
 import type { InputFile } from "./xcode-session";
 
@@ -20,7 +21,7 @@ export default function ProjectInputs({
       selection.includes(f.webkitRelativePath),
     );
     if (chosen.reduce((sum, f) => sum + f.size, 0) > 2 * 1024 * 1024) {
-      setMessage("한 번에 선택할 수 있는 텍스트는 2 MiB입니다.");
+      setMessage(translate("한 번에 선택할 수 있는 텍스트는 2 MiB입니다."));
       return;
     }
     setBusy(true);
@@ -39,7 +40,7 @@ export default function ProjectInputs({
             lines = text.split(/\r?\n/);
           if (!match || first < 1 || last < first || last > lines.length)
             throw Error(
-              name + " · 줄 범위를 1–" + lines.length + " 사이로 지정하세요.",
+              translate("{0} · 줄 범위를 1–{1} 사이로 지정하세요.", name, lines.length),
             );
           return {
             name: name + "#L" + first + "-L" + last,
@@ -49,11 +50,11 @@ export default function ProjectInputs({
       );
       onAdd(result);
       setSelection([]);
-      setMessage(result.length + "개 파일 첨부");
+      setMessage(translate("파일 {0}개 첨부", result.length));
     } catch (e) {
       setMessage(
         e instanceof TypeError
-          ? "선택한 파일을 UTF-8 텍스트로 읽을 수 없습니다."
+          ? translate("선택한 파일을 UTF-8 텍스트로 읽을 수 없습니다.")
           : String(e),
       );
     } finally {
@@ -62,10 +63,10 @@ export default function ProjectInputs({
   }
   return (
     <details>
-      <summary>프로젝트 파일 선택</summary>
+      <summary>{translate("프로젝트 파일 선택")}</summary>
       <fieldset disabled={busy}>
         <label>
-          프로젝트 폴더
+          {translate("프로젝트 폴더")}
           <input
             type="file"
             multiple
@@ -88,7 +89,7 @@ export default function ProjectInputs({
               setFiles(next);
               setSelection([]);
               setRanges({});
-              setMessage(next.length + "개 텍스트 파일");
+              setMessage(translate("텍스트 파일 {0}개", next.length));
               e.target.value = "";
             }}
           />
@@ -96,7 +97,7 @@ export default function ProjectInputs({
         {files.length > 0 && (
           <>
             <label>
-              프로젝트 경로 검색
+              {translate("프로젝트 경로 검색")}
               <input value={query} onChange={(e) => setQuery(e.target.value)} />
             </label>
             <div className="project-file-list">
@@ -119,9 +120,9 @@ export default function ProjectInputs({
             </div>
             {selection.map((name) => (
               <label key={name}>
-                {name} 줄 범위
+                {translate("{0} 줄 범위", name)}
                 <input
-                  placeholder="전체 또는 10-25"
+                  placeholder={translate("전체 또는 10-25")}
                   value={ranges[name] || ""}
                   onChange={(e) =>
                     setRanges({ ...ranges, [name]: e.target.value })
@@ -130,10 +131,10 @@ export default function ProjectInputs({
               </label>
             ))}
             {matches.length > 100 && (
-              <p>검색 결과 {matches.length}개 중 100개 표시</p>
+              <p>{translate("검색 결과 {0}개 중 100개 표시", matches.length)}</p>
             )}
             <button disabled={!selection.length} onClick={() => void attach()}>
-              선택한 파일 {selection.length}개 첨부
+              {translate("선택한 파일 {0}개 첨부", selection.length)}
             </button>
           </>
         )}

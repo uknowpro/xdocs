@@ -4,9 +4,9 @@
 
 A local-first desktop workspace for linked notes, spreadsheets and infrastructure diagrams. Keep Markdown files in your own folder and search them through a SQLite index. You can work offline without an account.
 
-[Download xdocs v0.5.39](https://github.com/uknowpro/xdocs/releases/tag/v0.5.39) for Ubuntu, macOS or Windows. Installers are unsigned and the macOS build is unnotarized.
+[Download xdocs v0.5.40](https://github.com/uknowpro/xdocs/releases/tag/v0.5.40) for Ubuntu, macOS or Windows. Installers are unsigned and the macOS build is unnotarized.
 
-![xdocs desktop demo showing notes, an AWS network diagram, worksheet tabs, and an xcode session](docs/images/workspace-demo.gif)
+![xdocs desktop demo showing notes, an AWS canvas, worksheet tabs, xcode, and a switch from English to Korean](docs/images/workspace-demo.gif)
 
 Switch between Korean and English in **Settings → General → App language**. The selection is kept on this device.
 
@@ -34,7 +34,7 @@ Choose a workspace folder when the desktop app opens. For a browser preview, run
 
 ## Updates and backups
 
-Keep your workspace outside the application directory. After updating, reopen the same folder to read your Markdown files. The SQLite index can be rebuilt from those files. Migration tests cover v0.1 workspaces and preservation of note IDs. Before upgrading, finish saving, close the app and back up the entire workspace. Schedule incremental backups and restore selected notes and their attachments from Preferences.
+Keep your workspace outside the application directory. After updating, reopen the same folder to read your Markdown files. The SQLite index can be rebuilt from those files. Migration tests cover v0.1 workspaces and preservation of note IDs. Before upgrading, finish saving, close the app and back up the entire workspace. Schedule incremental backups and restore selected notes and their attachments from Settings.
 
 ## Development
 
