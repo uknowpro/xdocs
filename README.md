@@ -6,11 +6,7 @@ A local-first desktop workspace for linked notes, spreadsheets and infrastructur
 
 [Download xdocs v0.5.39](https://github.com/uknowpro/xdocs/releases/tag/v0.5.39) for Ubuntu, macOS or Windows. Installers are unsigned and the macOS build is unnotarized.
 
-![A local xcode session reviewing a two-zone network](docs/images/xcode-chat.png)
-
-![Review original and proposed Office values before saving a copy](docs/images/xcode-office-review.png)
-
-![Filter the review history and compare the saved Office copy](docs/images/xcode-review-history.png)
+![xdocs desktop demo showing notes, an AWS network diagram, worksheet tabs, and an xcode session](docs/images/workspace-demo.gif)
 
 ## Inside a workspace
 
@@ -20,16 +16,6 @@ A local-first desktop workspace for linked notes, spreadsheets and infrastructur
 - **xcode and Harness.** Configure a Chat Completions URL, model ID and optional token, or import session settings as JSON. Run concurrent sessions, attach documents and apply role-based harnesses. Review values before saving a filled Word or Excel copy. Keep attachment drafts, queue or redirect follow-ups, search and branch conversations, and save answers as linked notes. Attach selected workspace data, jump to sources, and review or undo edits across existing notes. [Sessions](docs/xcode.md) · [Builder](docs/brainboard-builder.md)
 - **Analyzer.** Run bundled netspector, kubewiser and Helm locally. Review network paths by evidence file, revisit a selected path after a scan and compare Kubernetes upgrade findings. [Analyzer guide](docs/analyzer.md)
 - **Team workspaces.** Connect an organization server for SSO, offline sync, collaborative editing and document permissions. Compare conflicting versions and choose whether to preserve a local copy. [Server setup](docs/server.md)
-
-<details>
-<summary>Template catalog, Terraform inspector, session settings and sheets</summary>
-
-![Choose a cloud design with its name and create action pinned below the gallery](docs/images/architecture-catalog.png)
-![Terraform viewer and selected VPC properties](docs/images/xinfra-inspector.png)
-![Session connection settings](docs/images/xcode-settings.png)
-![Imported workbook in the desktop sheet editor](docs/images/sheets.png)
-
-</details>
 
 ## Run from source
 

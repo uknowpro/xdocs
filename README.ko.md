@@ -8,11 +8,7 @@ Markdown 파일은 내 폴더에, 검색·연결 정보는 SQLite에 저장합�
 
 [설치 파일 다운로드](https://github.com/uknowpro/xdocs/releases/tag/v0.5.39) · Ubuntu, macOS, Windows용입니다. Windows 설치 파일은 서명되지 않았으며 macOS 빌드는 공증되지 않았습니다.
 
-![xcode 세션에서 이중 AZ 네트워크를 검토하는 예시](docs/images/xcode-chat.png)
-
-![작성본 저장 전에 Word·Excel 양식의 원래 값과 제안 값을 검토](docs/images/xcode-office-review.png)
-
-![검토 이력을 필터링하고 저장한 Office 작성본 대조](docs/images/xcode-review-history.png)
+![xdocs 데스크톱 데모. 노트, AWS 네트워크 도면, 시트 탭과 xcode 세션](docs/images/workspace-demo.gif)
 
 ## 주요 기능
 
@@ -22,16 +18,6 @@ Markdown 파일은 내 폴더에, 검색·연결 정보는 SQLite에 저장합�
 - **xcode와 Harness** — Chat Completions 주소·모델명·토큰(선택)을 입력하거나 JSON 설정을 가져옵니다. 여러 세션을 동시에 실행하고 문서를 첨부하거나 직무별 하네스를 적용합니다. Word·Excel 양식은 값을 검토한 뒤 사본으로 저장합니다. 첨부 초안 복구, 후속 요청 대기·즉시 전환, 대화 검색·분기, 답변을 연결된 노트로 저장하기를 지원합니다. 워크스페이스 자료를 범위별로 첨부하고 원본에서 확인하거나, 여러 노트에 반영할 변경을 검토하고 되돌릴 수 있습니다. [세션](docs/xcode.md) · [Builder](docs/brainboard-builder.md)
 - **Analyzer** — 내장 netspector·kubewiser·Helm으로 로컬에서 분석합니다. 파일별 경로 근거를 보고, 재분석 뒤 같은 경로로 돌아가거나 Kubernetes 업그레이드 결과를 비교합니다. [Analyzer 사용법](docs/analyzer.md)
 - **조직 워크스페이스** — SSO, 오프라인 동기화, 공동 편집과 문서별 권한을 지원합니다. 충돌이 생기면 두 버전을 비교하고 내 변경을 사본으로 남길 수 있습니다. [서버 설정](docs/server.md)
-
-<details>
-<summary>템플릿 카탈로그, Terraform 속성, 세션 설정 및 시트 화면</summary>
-
-![선택한 설계와 생성 버튼이 하단에 고정된 템플릿 카탈로그](docs/images/architecture-catalog.png)
-![Terraform 뷰어와 VPC 속성 입력칸](docs/images/xinfra-inspector.png)
-![xcode 세션 연결 설정](docs/images/xcode-settings.png)
-![데스크톱에서 가져온 시트](docs/images/sheets.png)
-
-</details>
 
 ## 실행
 
