@@ -1,7 +1,13 @@
 const anchor=/^(.*)#(xdocs-block-[a-f0-9]{32})$/i;
 export const blockMark="\u2060";
 export const stripBlockMarkers=(text)=>text.replace(/\[\u2060\]\(#xdocs-block-[a-f0-9]{32}\)/g,"");
-export const noteHeading=(body)=>stripBlockMarkers(body.match(/^#\s+(.+)$/m)?.[1] || "").trim();
+// The block editor escapes literal Markdown punctuation when it saves a heading.
+export function noteHeading(body) {
+  const heading = stripBlockMarkers(body.match(/^#[ \t]+([^\r\n]+)$/m)?.[1] || "").trim();
+  if (!heading.includes("\\")) return heading;
+  return heading.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\\([\\`*_\[\]~])/g,
+    (match, _codeFence, escaped) => escaped ?? match);
+}
 export function noteLinkTarget(target) {
   const match=anchor.exec(target);
   return match ? {note:match[1],block:match[2].toLowerCase()} : {note:target};

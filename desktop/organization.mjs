@@ -506,7 +506,7 @@ export class OrganizationVault {
         : randomUUID();
     this.db
       .prepare("INSERT OR REPLACE INTO cached VALUES(?,?,?,?,?,?)")
-      .run(n.id, n.title, n.body, n.version, Number(n.deleted), rev);
+      .run(n.id, noteHeading(n.body).slice(0, 200) || n.title, n.body, n.version, Number(n.deleted), rev);
   }
   async sync() {
     if (this.inflight) return this.inflight;

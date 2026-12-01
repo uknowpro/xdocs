@@ -780,7 +780,7 @@ textarea {
   color: var(--ink);
   font-family: "SFMono-Regular", Consolas, "Noto Sans KR", monospace;
   font-size: 14px;
-  line-height: 1.95;
+  line-height: 1.65;
   padding: 4px;
 }
 .editor-hint {
@@ -1522,6 +1522,30 @@ textarea {
   gap: 14px;
   flex-wrap: wrap;
   margin-bottom: 20px;
+}
+.note-prose {
+  line-height: 1.65;
+}
+.note-prose h1 {
+  margin-bottom: 10px;
+}
+.note-prose h2 {
+  margin-block: 22px 8px;
+}
+.note-prose h3 {
+  margin-block: 16px 6px;
+}
+.note-prose p {
+  margin: 0 0 6px;
+}
+.note-prose h1 + p {
+  color: inherit;
+  padding-bottom: 0;
+  margin-bottom: 6px;
+  border-bottom: 0;
+}
+.note-prose li {
+  margin-block: 3px;
 }
 .rich-editor .tiptap {
   min-height: 440px;

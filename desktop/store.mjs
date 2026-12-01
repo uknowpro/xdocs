@@ -125,7 +125,7 @@ export class Vault {
   async refresh() {
     const previous = new Map(
       this.db
-        .prepare("SELECT id,path,revision FROM notes")
+        .prepare("SELECT id,title,path,revision FROM notes")
         .all()
         .map((n) => [n.id, n]),
     );
@@ -160,6 +160,7 @@ export class Vault {
             !old ||
             !indexedMetadata.has(n.id) ||
             old.revision !== n.revision ||
+            old.title !== n.title ||
             old.path !== n.path
           )
             this.index(n, Boolean(old));

@@ -240,7 +240,7 @@ export default function BlockEditor({
           ))}
         </div>
       )}
-      <EditorContent editor={editor} className="markdown rich-editor" />
+      <EditorContent editor={editor} className="markdown note-prose rich-editor" />
     </div>
   );
 }

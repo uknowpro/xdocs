@@ -124,7 +124,7 @@ export default function Markdown({
   },[jump,html]);
   return (
     <div
-      ref={container} className="markdown"
+      ref={container} className="markdown note-prose"
       onCopy={(e) => {
         const text = selectedTableTSV(e.currentTarget);
         if (text !== null) {

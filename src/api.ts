@@ -31,6 +31,9 @@ const read = (): Workspace => {
   if (raw) {
     const workspace: Workspace = JSON.parse(raw);
     if (workspace.name === "나의 보관함") workspace.name = "워크스페이스";
+    for (const note of workspace.notes) {
+      if (note.title.includes("\\")) note.title = noteHeading(note.body) || note.title;
+    }
     return workspace;
   }
   const notes = seeds.map(([title, body], i) => ({

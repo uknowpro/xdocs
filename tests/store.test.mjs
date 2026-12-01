@@ -39,6 +39,25 @@ test("Markdown files are canonical and survive SQLite index rebuild", async (t) 
   assert.equal(vault.search("안녕").length, 1);
   assert.equal(vault.search("%").length, 0);
 });
+test("refresh repairs previously escaped sidebar titles without rewriting a note", async (t) => {
+  const { root, vault } = await setup(t);
+  const storedTitle = String.raw`회의\_메모 \[초안\] C:\\Work`;
+  const note = await vault.create("회의", "# " + storedTitle + "\n\n본문");
+  const file = path.join(root, note.path);
+  const original = await readFile(file, "utf8");
+  vault.db.prepare("UPDATE notes SET title=? WHERE id=?").run(storedTitle, note.id);
+  vault.db.prepare("UPDATE notes_fts SET title=? WHERE id=?").run(storedTitle, note.id);
+
+  const refreshed = (await vault.refresh()).notes[0];
+  assert.equal(refreshed.title, String.raw`회의_메모 [초안] C:\Work`);
+  assert.equal(vault.search("[초안]")[0].id, note.id);
+  assert.equal(refreshed.revision, note.revision);
+  assert.equal(await readFile(file, "utf8"), original);
+
+  const codeTitle = "코드 `C:\\_Work`과 C:\\Work";
+  const code = await vault.create("코드", "# " + codeTitle);
+  assert.equal(code.title, codeTitle);
+});
 test("external changes cannot be overwritten", async (t) => {
   const { root, vault } = await setup(t);
   const note = await vault.create("원본");
