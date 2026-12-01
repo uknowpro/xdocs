@@ -95,3 +95,60 @@ test("Analyzer reports the source and versions from the analysis result", async 
   await expect(summary).toContainText("fixture-upgrade.json");
   await expect(summary).toContainText("1.29 → 1.31");
 });
+
+test("switches the app language without changing notes and remembers it on restart", async ({ page }) => {
+  await page.goto("/");
+  const html = page.locator("html");
+  const noteTitle = page.locator("main h1").first();
+  await expect(noteTitle).toBeVisible();
+  const originalTitle = await noteTitle.innerText();
+  await expect(html).toHaveAttribute("lang", "ko");
+
+  await page.getByRole("button", { name: "환경 설정", exact: true }).click();
+  await page.getByLabel("설정 검색").fill("language");
+  await page.getByRole("button", { name: "앱 언어", exact: true }).click();
+  const language = page.locator("#settings-language");
+  await expect(language).toBeFocused();
+  await language.selectOption("en");
+  await expect(html).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect(page.getByLabel("App language")).toHaveValue("en");
+  await page.getByRole("button", { name: "Close settings" }).click();
+  await expect(noteTitle).toHaveText(originalTitle);
+  await expect(page.getByRole("button", { name: "Knowledge graph" })).toBeVisible();
+
+  await page.reload();
+  await expect(html).toHaveAttribute("lang", "en");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Create xcode session", exact: true }).click();
+  await page.getByRole("button", { name: "Expand session settings" }).click();
+  await expect(page.getByLabel("Model name", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save settings", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("App language").selectOption("ko");
+  await expect(html).toHaveAttribute("lang", "ko");
+  await expect(page.getByLabel("앱 언어")).toHaveValue("ko");
+});
+
+test("English mode keeps sheet commands and cloud catalog filters usable", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("xdocs.language", "en"));
+  await page.goto("/");
+  const create = page.getByRole("button", { name: "Create", exact: true });
+
+  await create.click();
+  await page.getByRole("button", { name: "New sheet table" }).click();
+  await expect(page.getByRole("tab", { name: "Sheet 1" })).toBeVisible();
+  const header = page.getByLabel("Use first row as header");
+  await header.check();
+  await page.getByLabel("Sheet 1 A2", { exact: true }).click({ button: "right" });
+  await expect(page.getByRole("button", { name: "Delete row 1", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await create.click();
+  await page.getByRole("button", { name: "xinfra canvas", exact: true }).click();
+  const catalog = page.getByRole("dialog", { name: "Create xinfra canvas" });
+  await catalog.getByLabel("Provider", { exact: true }).selectOption({ label: "Multicloud" });
+  await expect(catalog.getByRole("group", { name: "Design templates" })).toBeVisible();
+  await expect(catalog.getByRole("button", { name: /Multi-account landing zone|Regional failover|Hybrid branch network/ }).first()).toBeVisible();
+});

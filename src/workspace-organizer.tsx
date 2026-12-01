@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useEffect,useRef,useState } from "react";
 import { Clock, Star, X } from "lucide-react";
 import type { Note } from "./types";
@@ -44,16 +45,16 @@ type Organizer=ReturnType<typeof useOrganizer>;
 export function WorkspacePointers({value,notes,open}: {value:Preferences;notes:Note[];open:(id:string)=>void}) {
   const byId=new Map(notes.map(note=>[note.id,note]));
   return <details className="workspace-pointers">
-    <summary>즐겨찾기·최근</summary>
+    <summary>{translate("즐겨찾기·최근")}</summary>
     {([
-      ["즐겨찾기",value.favorites,Star],
-      ["최근 페이지",value.recent,Clock],
+      [translate("즐겨찾기"),value.favorites,Star],
+      [translate("최근 페이지"),value.recent,Clock],
     ] as const).map(([label,ids,Icon])=>{
       const visible=ids.flatMap(id=>byId.has(id) ? [byId.get(id)!] : []);
       return <section key={label} aria-label={label}>
         <small>{label}</small>
         {visible.length ? visible.slice(0,8).map(note=><button className="nav-item" key={note.id} onClick={()=>open(note.id)}
-          title={note.title}><Icon size={13}/><span>{note.title}</span></button>) : <small>표시할 페이지가 없습니다.</small>}
+          title={note.title}><Icon size={13}/><span>{note.title}</span></button>) : <small>{translate("표시할 페이지가 없습니다.")}</small>}
       </section>;
     })}
   </details>;
@@ -86,7 +87,7 @@ export function WorkspaceViews({organizer,notes,active,close,open}: {
   });
   function update(change:Partial<Rule>) {setRule({...rule,...change});setLimit(30);}
   return <div className="overlay">
-    <section ref={dialog} className="dialog workspace-views" role="dialog" aria-modal="true" aria-label="워크스페이스 보기" onKeyDown={event=>{
+    <section ref={dialog} className="dialog workspace-views" role="dialog" aria-modal="true" aria-label={translate("워크스페이스 보기")} onKeyDown={event=>{
       if(event.key==="Escape"){event.stopPropagation();close();}
       if(event.key!=="Tab") return;
       const focusable=[...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),select:not(:disabled)")].filter(node=>node.getClientRects().length);
@@ -94,54 +95,54 @@ export function WorkspaceViews({organizer,notes,active,close,open}: {
       if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}
       if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
     }}>
-      <header><h2>워크스페이스 보기</h2><button aria-label="보기 닫기" onClick={close}><X size={16}/></button></header>
+      <header><h2>{translate("워크스페이스 보기")}</h2><button aria-label={translate("보기 닫기")} onClick={close}><X size={16}/></button></header>
       <div className="workspace-view-controls">
-        <label>저장된 보기<select value={selected} onChange={event=>{
+        <label>{translate("저장된 보기")}<select value={selected} onChange={event=>{
           const id=event.target.value, view=organizer.value.views.find(item=>item.id===id);
           setSelected(id);setRule(view || baseRule);setName(view?.name || "");setLimit(30);setDeleteView(false);
-        }}><option value="">새 보기</option>{organizer.value.views.map(view=><option key={view.id} value={view.id}>{view.name}</option>)}</select></label>
-        <label>페이지 종류<select value={rule.kind} onChange={event=>update({kind:event.target.value})}>
-          <option value="">전체</option>{Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        }}><option value="">{translate("새 보기")}</option>{organizer.value.views.map(view=><option key={view.id} value={view.id}>{view.name}</option>)}</select></label>
+        <label>{translate("페이지 종류")}<select value={rule.kind} onChange={event=>update({kind:event.target.value})}>
+          <option value="">{translate("전체")}</option>{Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
         </select></label>
-        <label>상태 필터<select value={rule.status} onChange={event=>update({status:event.target.value})}>
-          <option value="">전체</option>{states.map(item=><option key={item}>{item}</option>)}
+        <label>{translate("상태 필터")}<select value={rule.status} onChange={event=>update({status:event.target.value})}>
+          <option value="">{translate("전체")}</option>{states.map(item=><option key={item}>{item}</option>)}
         </select></label>
-        <label>태그·라벨 검색<input value={rule.label} maxLength={100} onChange={event=>update({label:event.target.value})}/></label>
+        <label>{translate("태그·라벨 검색")}<input value={rule.label} maxLength={100} onChange={event=>update({label:event.target.value})}/></label>
       </div>
       <div className="workspace-view-save">
-        <input aria-label="보기 이름" value={name} maxLength={60} onChange={event=>setName(event.target.value)} placeholder="보기 이름"/>
+        <input aria-label={translate("보기 이름")} value={name} maxLength={60} onChange={event=>setName(event.target.value)} placeholder={translate("보기 이름")}/>
         <button disabled={!name.trim()} onClick={()=>{
           const id=selected || crypto.randomUUID();
           organizer.saveView({...rule,id,name:name.trim()});setSelected(id);
-        }}>보기 저장</button>
-        {selected && <button onClick={()=>setDeleteView(!deleteView)}>{deleteView?"취소":"보기 삭제"}</button>}
-        {selected && deleteView && <button onClick={()=>{organizer.removeView(selected);setSelected("");setName("");setDeleteView(false);}}>삭제 확인</button>}
+        }}>{translate("보기 저장")}</button>
+        {selected && <button onClick={()=>setDeleteView(!deleteView)}>{deleteView?translate("취소"):translate("보기 삭제")}</button>}
+        {selected && deleteView && <button onClick={()=>{organizer.removeView(selected);setSelected("");setName("");setDeleteView(false);}}>{translate("삭제 확인")}</button>}
       </div>
       <div className="workspace-view-table">
-        <table><thead><tr><th>페이지</th><th>유형</th><th>상태</th><th>우선순위</th><th>담당</th><th>라벨</th></tr></thead>
+        <table><thead><tr><th>{translate("페이지")}</th><th>{translate("유형")}</th><th>{translate("상태")}</th><th>{translate("우선순위")}</th><th>{translate("담당")}</th><th>{translate("라벨")}</th></tr></thead>
           <tbody>{matches.slice(0,limit).map(note=>{
             const data=organizer.value.properties[note.id];
             return <tr key={note.id}><td><button onClick={()=>{close();open(note.id);}}>{note.title}</button>
-              <button title="속성 편집" aria-label={note.title+" 속성 편집"} onClick={()=>setPage(note.id)}>편집</button></td>
+              <button title={translate("속성 편집")} aria-label={note.title+(" " + translate("속성 편집"))} onClick={()=>setPage(note.id)}>{translate("편집")}</button></td>
               <td>{labels[pageKind(note)]}</td><td>{data?.status}</td><td>{data?.priority}</td><td>{data?.owner}</td><td>{data?.labels}</td></tr>;
           })}</tbody></table>
-        {!matches.length && <p>일치하는 페이지가 없습니다.</p>}
-        {matches.length>limit && <button onClick={()=>setLimit(limit+30)}>더 보기 ({limit}/{matches.length})</button>}
+        {!matches.length && <p>{translate("일치하는 페이지가 없습니다.")}</p>}
+        {matches.length>limit && <button onClick={()=>setLimit(limit+30)}>{translate("더 보기 (")}{limit}/{matches.length})</button>}
       </div>
       <details open className="workspace-page-properties">
-        <summary>페이지 속성 · 기기에 저장</summary>
+        <summary>{translate("페이지 속성 · 기기에 저장")}</summary>
         <div className="workspace-view-controls">
-          <label>속성을 편집할 페이지<select value={page} onChange={event=>setPage(event.target.value)}>
-            <option value="">페이지 선택</option>{list.map(note=><option key={note.id} value={note.id}>{note.title}</option>)}</select></label>
+          <label>{translate("속성을 편집할 페이지")}<select value={page} onChange={event=>setPage(event.target.value)}>
+            <option value="">{translate("페이지 선택")}</option>{list.map(note=><option key={note.id} value={note.id}>{note.title}</option>)}</select></label>
           {list.some(note=>note.id===page) && <>
-            <label>페이지 상태<select value={props.status || ""} onChange={event=>organizer.saveProperties(page,{...props,status:event.target.value})}>
-              <option value="">없음</option>{states.map(item=><option key={item}>{item}</option>)}
+            <label>{translate("페이지 상태")}<select value={props.status || ""} onChange={event=>organizer.saveProperties(page,{...props,status:event.target.value})}>
+              <option value="">{translate("없음")}</option>{states.map(item=><option key={item}>{item}</option>)}
             </select></label>
-            <label>우선순위<select value={props.priority || ""} onChange={event=>organizer.saveProperties(page,{...props,priority:event.target.value})}>
-              <option value="">없음</option>{priorities.map(item=><option key={item}>{item}</option>)}
+            <label>{translate("우선순위")}<select value={props.priority || ""} onChange={event=>organizer.saveProperties(page,{...props,priority:event.target.value})}>
+              <option value="">{translate("없음")}</option>{priorities.map(item=><option key={item}>{item}</option>)}
             </select></label>
-            <label>담당<input maxLength={80} value={props.owner || ""} onChange={event=>organizer.saveProperties(page,{...props,owner:event.target.value})}/></label>
-            <label>라벨<input maxLength={100} value={props.labels || ""} onChange={event=>organizer.saveProperties(page,{...props,labels:event.target.value})}/></label>
+            <label>{translate("담당")}<input maxLength={80} value={props.owner || ""} onChange={event=>organizer.saveProperties(page,{...props,owner:event.target.value})}/></label>
+            <label>{translate("라벨")}<input maxLength={100} value={props.labels || ""} onChange={event=>organizer.saveProperties(page,{...props,labels:event.target.value})}/></label>
           </>}
         </div>
       </details>

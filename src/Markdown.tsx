@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { selectedTableTSV } from "./tableClipboard";
 import { toTSV } from "../shared/tabular.mjs";
 import { api } from "./api";
@@ -80,7 +81,7 @@ export default function Markdown({
     renderer.table = (token) =>
       `<button class="text-button" data-copy-table="true">표 복사 (탭 구분)</button>${originalTable(token)}`;
     renderer.checkbox = ({ checked }) =>
-      `<span class="task-mark" role="img" aria-label="${checked ? "완료" : "미완료"}">${checked ? "☑" : "☐"}</span>`;
+      `<span class="task-mark" role="img" aria-label="${checked ? translate("완료") : translate("미완료")}">${checked ? "☑" : "☐"}</span>`;
     const originalLink=renderer.link.bind(renderer);
     renderer.link=token=>{
       if(token.text===blockMark && /^#xdocs-block-[a-f0-9]{32}$/.test(token.href))
@@ -144,10 +145,10 @@ export default function Markdown({
           void navigator.clipboard
             .writeText(text)
             .then(() => {
-              copy.textContent = "복사됨";
+              copy.textContent = translate("복사됨");
             })
             .catch(() => {
-              copy.textContent = "표를 선택한 후 Ctrl/⌘ C로 복사해 주세요";
+              copy.textContent = translate("표를 선택한 후 Ctrl/⌘ C로 복사해 주세요");
             });
           return;
         }

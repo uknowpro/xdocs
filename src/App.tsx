@@ -1,3 +1,4 @@
+import { setLanguage, translate, useLanguage } from "./locale";
 import BackupSettings from "./BackupSettings";
 import type {GraphJump} from "./GraphEvidence";
 import { searchPageTargets, type SearchMatch } from "./workspace-search-targets";
@@ -138,6 +139,7 @@ const settingsSections = [["general", "일반"], ["workspace", "워크스페이�
   ["organization", "조직 연결"], ["about", "앱 정보"]] as const;
 type SettingsSection = typeof settingsSections[number][0];
 const settingEntries: { section: SettingsSection; label: string; keywords: string; target: string; desktop?: boolean }[] = [
+  { section: "general", label: "앱 언어", keywords: "언어 한국어 영어 language Korean English", target: "settings-language" },
   { section: "general", label: "화면 테마", keywords: "색상 다크 화이트 그레이 theme", target: "settings-theme" },
   { section: "general", label: "화면 밀도", keywords: "컴팩트 간격 sidebar compact density", target: "settings-density" },
   { section: "workspace", label: "워크스페이스 폴더", keywords: "보관함 경로 로컬 workspace directory", target: "settings-vault" },
@@ -151,6 +153,12 @@ const settingEntries: { section: SettingsSection; label: string; keywords: strin
   { section: "about", label: "라이선스 정보", keywords: "저작권 license", target: "license-button" },
 ];
 export default function App() {
+  const language = useLanguage();
+  useLayoutEffect(() => {
+    document.documentElement.lang = language;
+    document.title = translate("xdocs — 생각을 연결하는 공간");
+    void api.setAppLanguage?.(language).catch(error => console.warn("Could not update the native dialog language", error));
+  }, [language]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const workspaceRoot = useRef(workspace?.root);
   workspaceRoot.current = workspace?.root;
@@ -368,9 +376,9 @@ export default function App() {
     return note ? [{ ...item, title: note.title, status: sessionStatus(item) }] : [];
   });
   const sessionGroups = [
-    { label: "실패", entries: listedSessions.filter(item => item.status.state === "failed") },
-    { label: "실행 중", entries: listedSessions.filter(item => item.busy && item.status.state === "running") },
-    { label: "대기", entries: listedSessions.filter(item => item.status.state === "waiting") },
+    { label: translate("실패"), entries: listedSessions.filter(item => item.status.state === "failed") },
+    { label: translate("실행 중"), entries: listedSessions.filter(item => item.busy && item.status.state === "running") },
+    { label: translate("대기"), entries: listedSessions.filter(item => item.status.state === "waiting") },
   ];
   const canvases = useMemo(() => notes.filter(isCanvas), [notes]);
   const outgoing = useMemo(
@@ -394,11 +402,11 @@ export default function App() {
   const readingKey = workspace && active && !loadingNote && !edit && view === "note" && !sheetData && !infraData && !architectureData && !flow && !builder && !analyzer && !xcode
     ? JSON.stringify([workspace.root,active]) : "";
   const reading=useReadingPosition(mainPane,readingKey,body);
-  const outline=<nav className="toc" aria-label="노트 목차">{reading.titles.length ? reading.titles.map((h,i)=>
+  const outline=<nav className="toc" aria-label={translate("노트 목차")}>{reading.titles.length ? reading.titles.map((h,i)=>
     <button key={i} aria-current={reading.current===i?"location":undefined} onClick={e=>{
       const menu=e.currentTarget.closest("details"); if(menu)menu.open=false;
       reading.jump(i);
-    }}>{h}</button>) : <span>소제목을 추가하면 표시됩니다.</span>}</nav>;
+    }}>{h}</button>) : <span>{translate("소제목을 추가하면 표시됩니다.")}</span>}</nav>;
   const tags = [
     ...new Set([...body.matchAll(/(?:^|\s)#([^\s#]+)/g)].map((m) => m[1])),
   ].slice(0, 4);
@@ -422,7 +430,7 @@ export default function App() {
         .then((full) => {
           if (ticket !== selectionVersion.current) return;
           if (same && draftAtRequest !== draftVersion.current) {
-            setNotice("외부 변경을 감지했습니다. 편집 중인 내용은 유지합니다.");
+            setNotice(translate("외부 변경을 감지했습니다. 편집 중인 내용은 유지합니다."));
             return;
           }
           select(full);
@@ -556,7 +564,7 @@ export default function App() {
         const incoming = w.notes.find((n) => n.id === existing?.id);
         if (existing && incoming?.revision === existing.revision) return;
         if (existing && draft.current !== existing.body) {
-          setNotice("외부 변경을 감지했습니다. 편집 중인 내용은 유지합니다.");
+          setNotice(translate("외부 변경을 감지했습니다. 편집 중인 내용은 유지합니다."));
           return;
         }
         select(incoming || w.notes[0]);
@@ -736,7 +744,7 @@ export default function App() {
     const entry=api.readNote?await api.readNote(link.session):notes.find(n=>n.id===link.session);
     const session=entry && decodeXcode(entry.body);
     const index=link.runId?session?.turns.findIndex(t=>t.runId===link.runId):link.turn;
-    if(!entry || !session || index===undefined || !session.turns[index])throw Error("원래 답변을 찾을 수 없습니다.");
+    if(!entry || !session || index===undefined || !session.turns[index])throw Error(translate("원래 답변을 찾을 수 없습니다."));
     const record=await readNoteApplication(JSON.stringify([workspace!.root,entry.id]),link.id);
     setAnswerJump({scope:workspace!.root,session:entry.id,turn:index,record});
     select(entry);setEdit(false);setView("note");
@@ -751,7 +759,7 @@ export default function App() {
       }
     });
   }
-  async function createNote(parent?: string, title = "새 노트", directory?:string) {
+  async function createNote(parent?: string, title = translate("새 노트"), directory?:string) {
     if (readonly) return;
     setCreatingNote(true);
     try {
@@ -776,19 +784,19 @@ export default function App() {
     const w = await api.refresh();
     const summary = w.notes.find((n) => n.id === id);
     if (!summary || w.role === "reader" || summary.role === "reader")
-      throw Error("이 페이지를 이동할 수 없습니다.");
+      throw Error(translate("이 페이지를 이동할 수 없습니다."));
     const full =
       summary.unloaded && api.readNote ? await api.readNote(id) : summary;
     if ((full.body.match(parentHeader)?.[0] || "") !== expected)
       throw Error(
-        "다른 편집에서 페이지 위치가 변경되었습니다. 보관함을 새로고침하세요.",
+        translate("다른 편집에서 페이지 위치가 변경되었습니다. 보관함을 새로고침하세요."),
       );
     const target = next.match(parentHeader)?.[1];
     if (target && target !== "@") {
       const parents = new Map(
         w.notes.map((n) => [n.id, n.body.match(parentHeader)?.[1]]),
       );
-      if (!parents.has(target)) throw Error("대상 페이지를 찾을 수 없습니다.");
+      if (!parents.has(target)) throw Error(translate("대상 페이지를 찾을 수 없습니다."));
       const seen = new Set([id]);
       for (
         let p: string | undefined = target;
@@ -796,7 +804,7 @@ export default function App() {
         p = parents.get(p)
       ) {
         if (seen.has(p))
-          throw Error("자기 자신이나 하위 페이지로 이동할 수 없습니다.");
+          throw Error(translate("자기 자신이나 하위 페이지로 이동할 수 없습니다."));
         seen.add(p);
       }
     }
@@ -827,14 +835,14 @@ export default function App() {
       return;
     }
     await action(async () => {
-      let sessionTitle="새 xcode 세션";
+      let sessionTitle=translate("새 xcode 세션");
       if(kind==="xcode"){
         const titles=new Set(notes.map(n=>n.title));
-        for(let i=2;titles.has(sessionTitle);i++)sessionTitle="새 xcode 세션 "+i;
+        for(let i=2;titles.has(sessionTitle);i++)sessionTitle=(translate("새 xcode 세션") + " ")+i;
       }
       const title =
         name ||
-        (kind === "xcode" ? sessionTitle : kind === "analyzer" ? "새 Analyzer" : kind === "builder" ? "새 Builder" : templates[kind].label + " 캔버스");
+        (kind === "xcode" ? sessionTitle : kind === "analyzer" ? translate("새 Analyzer") : kind === "builder" ? translate("새 Builder") : templates[kind].label + (" " + translate("캔버스")));
       const n = await api.create(
         title,
         withParent(
@@ -861,7 +869,7 @@ export default function App() {
       const w = await api.refresh();
       setWorkspace(w);
       select(w.notes.find((n) => n.id === active) || w.notes[0]);
-      setNotice("보관함과 SQLite 색인을 새로고침했습니다.");
+      setNotice(translate("보관함과 SQLite 색인을 새로고침했습니다."));
     });
   }
   async function attach() {
@@ -883,7 +891,7 @@ export default function App() {
   async function openRecovery(mode: "history" | "trash") {
     if (await flush()) setRecovery(mode);
   }
-  async function createSheets(parent?: string, title = "새 시트") {
+  async function createSheets(parent?: string, title = translate("새 시트")) {
     if (!(await flush())) return;
     await action(async () => {
       const n = await api.create(
@@ -898,7 +906,7 @@ export default function App() {
               sheets: [
                 {
                   id: crypto.randomUUID(),
-                  name: "시트 1",
+                  name: translate("시트 1"),
                   rows: Array.from({length:10},()=>["","","",""]),
                 },
               ],
@@ -931,9 +939,9 @@ export default function App() {
         const warnings = [...result.warnings];
         if ("failed" in result && Array.isArray(result.failed)) {
           setSheetFailures(result.failed);
-          if (result.failed.length) warnings.push(result.failed.length + "개 실패 · 새로 만들기에서 파일별로 다시 가져올 수 있습니다.");
+          if (result.failed.length) warnings.push(translate("{0}개 실패 · 새로 만들기에서 파일별로 다시 가져올 수 있습니다.", result.failed.length));
         }
-        setNotice(warnings.join(" ") || "시트를 가져왔습니다.");
+        setNotice(warnings.join(" ") || translate("시트를 가져왔습니다."));
       }
     });
   }
@@ -945,7 +953,7 @@ export default function App() {
         const w = await api.refresh();
         setWorkspace(w);
         select(w.notes.find((n) => n.id === imported[0].id));
-        setNotice(`${imported.length}개 노트를 가져왔습니다.`);
+        setNotice(translate("{0}개 노트를 가져왔습니다.", imported.length));
       }
     });
   }
@@ -961,12 +969,12 @@ export default function App() {
     if (!(await flush())) return;
     await action(async () => {
       if (await api.export({ id: active, format }))
-        setNotice(`${format.toUpperCase()} 내보내기를 완료했습니다.`);
+        setNotice(translate("{0} 내보내기를 완료했습니다.", format.toUpperCase()));
     });
   }
   async function trashPages(name:string, targets:Note[], folder:boolean) {
-    if(!targets.length || workspace?.role==="reader" || targets.some(n=>n.role==="reader")){setError("삭제할 수 없는 페이지가 있습니다.");return;}
-    if(!confirm(folder ? "‘"+name+"’ 폴더와 그 안의 페이지를 휴지통으로 이동할까요? 대상 "+targets.length+"개" : "‘"+name+"’ 페이지를 휴지통으로 이동할까요?"))return;
+    if(!targets.length || workspace?.role==="reader" || targets.some(n=>n.role==="reader")){setError(translate("삭제할 수 없는 페이지가 있습니다."));return;}
+    if(!confirm(folder ? translate("‘{0}’ 폴더와 그 안의 페이지를 휴지통으로 이동할까요? 대상 {1}개", name, targets.length) : translate("‘{0}’ 페이지를 휴지통으로 이동할까요?", name)))return;
     if(!(await flush()))return;
     await action(async()=>{
       try {
@@ -982,12 +990,12 @@ export default function App() {
   async function conflictCopy() {
     await action(async () => {
       const n = await api.create(
-        (current.current?.title || "노트") + " 충돌 사본",
+        (current.current?.title || translate("노트")) + (" " + translate("충돌 사본")),
         draft.current,
       );
       update(n);
       select(n);
-      setNotice("변경 내용을 별도 파일로 보존했습니다.");
+      setNotice(translate("변경 내용을 별도 파일로 보존했습니다."));
     });
   }
   async function useRecoveredDraft(asCopy: boolean) {
@@ -1003,12 +1011,12 @@ export default function App() {
       return;
     }
     await action(async () => {
-      const copy = await api.create(note.title + " 복구 사본", recoverableDraft.body);
+      const copy = await api.create(note.title + (" " + translate("복구 사본")), recoverableDraft.body);
       await clearPageRecovery("drafts", key).catch(() => {});
       setRecoverableDraft(undefined);
       update(copy);
       select(copy);
-      setNotice("초안을 별도 페이지로 복구했습니다.");
+      setNotice(translate("초안을 별도 페이지로 복구했습니다."));
     });
   }
   async function discardRecoveredDraft() {
@@ -1045,36 +1053,36 @@ export default function App() {
   }
   const saveLabel =
     status === "saving"
-      ? "저장 중…"
+      ? translate("저장 중…")
       : status === "pending"
-        ? "저장 대기 중"
+        ? translate("저장 대기 중")
         : status === "error"
-          ? "저장 실패"
+          ? translate("저장 실패")
           : isDesktop
             ? shared
-              ? "이 기기에 저장됨"
-              : "로컬에 저장됨"
-            : "브라우저에 저장됨";
+              ? translate("이 기기에 저장됨")
+              : translate("로컬에 저장됨")
+            : translate("브라우저에 저장됨");
 
   const sessionTabs = !sidebar && view==="note" && xcode
     ? notes.filter(n=>n.id===active || pageKind(n)==="xcode") : [];
   const nameFieldLabel = naming?.existing
-    ? (isFolderPage(naming.existing) ? "폴더 이름 변경" : "페이지 이름 변경")
-    : (naming?.kind ? "페이지 이름" : "폴더 이름");
+    ? (isFolderPage(naming.existing) ? translate("폴더 이름 변경") : translate("페이지 이름 변경"))
+    : (naming?.kind ? translate("페이지 이름") : translate("폴더 이름"));
   const isToolPage = Boolean(sheetData || infraData || architectureData || xcode || analyzer || builder || flow);
   const settingsTerms = settingsQuery.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const settingResults = settingEntries.filter(entry =>
     (entry.section !== "xcode" || Boolean(api.saveXcodeProfile)) &&
     (entry.target !== "settings-backup" || (!shared && Boolean(api.backupWorkspace || api.restoreBackupCopy))) &&
     (entry.target !== "settings-update" || Boolean(updateState)) &&
-    (!entry.desktop || isDesktop) && settingsTerms.every(term => (entry.label + " " + entry.keywords).toLocaleLowerCase().includes(term)));
+    (!entry.desktop || isDesktop) && settingsTerms.every(term => (entry.label + " " + translate(entry.label) + " " + entry.keywords).toLocaleLowerCase().includes(term)));
   return (
     <div className={`app ${sidebar ? "" : "sidebar-hidden"}`} data-density={density} style={sidebarWidth.style}>
       <header ref={titleBar} className={api.setWindowTitleBar ? "titlebar titlebar-overlay" : "titlebar"}>
         <div className="wordmark">
           xdocs<span>.</span>
         </div>
-        <span className="titlebar-center">생각을 쓰고, 지식을 연결하다</span>
+        <span className="titlebar-center">{translate("생각을 쓰고, 지식을 연결하다")}</span>
         <span className="version">
           LOCAL FIRST <span>v{appVersion}</span>
         </span>
@@ -1083,8 +1091,8 @@ export default function App() {
         <div className="sidebar-rail">
           <button
             className="sidebar-switch"
-            aria-label="왼쪽 메뉴 펼치기"
-            title="왼쪽 메뉴 펼치기"
+            aria-label={translate("왼쪽 메뉴 펼치기")}
+            title={translate("왼쪽 메뉴 펼치기")}
             aria-controls="workspace-navigation"
             aria-expanded={false}
             ref={sidebarToggle}
@@ -1097,7 +1105,7 @@ export default function App() {
       {compactNav && drawer && (
         <button
           className="nav-backdrop"
-          aria-label="왼쪽 메뉴 닫기"
+          aria-label={translate("왼쪽 메뉴 닫기")}
           tabIndex={-1}
           onClick={() => setDrawer(false)}
         />
@@ -1120,14 +1128,14 @@ export default function App() {
           <button
             className="workspace-switch"
             popoverTarget="workspace-options"
-            aria-label="워크스페이스 전환"
+            aria-label={translate("워크스페이스 전환")}
             disabled={busy}
           >
             <span className="workspace-icon">
               <BookOpen size={19} />
             </span>
             <span>
-              <strong>{workspace?.name || "워크스페이스"}</strong>
+              <strong>{!isDesktop || !workspace?.name ? translate("워크스페이스") : workspace.name}</strong>
             </span>
             <ChevronDown size={14} />
           </button>
@@ -1138,9 +1146,7 @@ export default function App() {
             onClick={dismissSidebarAction}
           >
             <button className="nav-item" disabled={busy} onClick={openVault}>
-              <FolderOpen size={16} />
-              개인 워크스페이스 열기
-            </button>
+              <FolderOpen size={16} />{translate("개인 워크스페이스 열기")}</button>
             <button
               className="nav-item"
               onClick={async () => {
@@ -1148,7 +1154,7 @@ export default function App() {
               }}
             >
               <Building2 size={16} />
-              <span>조직 보관함</span>
+              <span>{translate("조직 보관함")}</span>
               <small>SSO</small>
             </button>
             <div className="vault-state">
@@ -1156,29 +1162,29 @@ export default function App() {
               {isDesktop
                 ? workspace
                   ? shared
-                    ? "조직 보관함 연결됨"
-                    : "로컬 보관함 연결됨"
-                  : "보관함을 선택하세요"
-                : "브라우저 미리보기"}
+                    ? translate("조직 보관함 연결됨")
+                    : translate("로컬 보관함 연결됨")
+                  : translate("보관함을 선택하세요")
+                : translate("브라우저 미리보기")}
               <button
                 onClick={refresh}
                 disabled={!workspace || busy}
-                aria-label="보관함 새로고침"
+                aria-label={translate("보관함 새로고침")}
               >
                 <RefreshCw size={13} />
               </button>
             </div>
             {isDesktop && (
               <div className="vault-path" title={workspace?.root}>
-                {workspace?.root || "내 파일에서 시작하기"}
+                {workspace?.root || translate("내 파일에서 시작하기")}
               </div>
             )}
           </div>
           {sidebar && (
             <button
               className="sidebar-switch"
-              aria-label="왼쪽 메뉴 접기"
-              title="왼쪽 메뉴 접기"
+              aria-label={translate("왼쪽 메뉴 접기")}
+              title={translate("왼쪽 메뉴 접기")}
               aria-controls="workspace-navigation"
               aria-expanded
               ref={sidebarToggle}
@@ -1193,13 +1199,13 @@ export default function App() {
           onClick={() => setSearchOpen(true)}
         >
           <Search size={16} />
-          <span>빠른 검색</span>
+          <span>{translate("빠른 검색")}</span>
           <kbd>⌘ K</kbd>
         </button>
         {workspace && <div className="workspace-quick">
-          <button className="nav-item" aria-label="검토 이력" title="검토 이력" onClick={()=>setReviewSearch(true)}><FileText size={15}/></button>
+          <button className="nav-item" aria-label={translate("검토 이력")} title={translate("검토 이력")} onClick={()=>setReviewSearch(true)}><FileText size={15}/></button>
           <WorkspacePointers value={organizer.value} notes={notes} open={id=>{setDrawer(false);void navigate(id);}}/>
-          <button type="button" className="nav-item" onClick={()=>{setDrawer(false);setWorkspaceViews(true);}}>페이지 보기</button>
+          <button type="button" className="nav-item" onClick={()=>{setDrawer(false);setWorkspaceViews(true);}}>{translate("페이지 보기")}</button>
         </div>}
 
         <div className="create-shortcuts">
@@ -1208,44 +1214,37 @@ export default function App() {
             popoverTarget="create-options"
             disabled={!workspace || readonly || busy}
           >
-            <Plus size={16} />
-            새로 만들기
-          </button>
+            <Plus size={16} />{translate("새로 만들기")}</button>
           <button
             className="nav-item"
             disabled={!workspace || workspace.role === "reader" || busy}
             onClick={() => void createNote()}
           >
-            <FileText size={16} />새 노트
-          </button>
+            <FileText size={16} />{translate("새 노트")}</button>
         </div>
         <div
           popover="auto"
           id="create-options"
           className="sidebar-popover"
-          aria-label="새로 만들기"
+          aria-label={translate("새로 만들기")}
           onClick={dismissSidebarAction}
         >
-          <strong>페이지</strong>
+          <strong>{translate("페이지")}</strong>
           <button className="nav-item" onClick={() => void createNote()}>
-            <FileText size={16} />
-            일반 노트
-          </button>
+            <FileText size={16} />{translate("일반 노트")}</button>
           <button
             className="nav-item"
             data-keep-drawer
             onClick={() => nameFolder()}
           >
-            <FolderOpen size={16} />새 폴더
-          </button>
+            <FolderOpen size={16} />{translate("새 폴더")}</button>
           <button
             className="nav-item"
             disabled={!workspace || readonly || busy}
             onClick={() => void createSheets()}
           >
-            <Plus size={16} />새 시트 테이블
-          </button>
-          <strong>설계 및 도구</strong>
+            <Plus size={16} />{translate("새 시트 테이블")}</button>
+          <strong>{translate("설계 및 도구")}</strong>
           <button
             className="nav-item"
             disabled={!workspace || readonly || busy}
@@ -1253,9 +1252,7 @@ export default function App() {
               if (await flush()) setInfrastructureStart(true);
             }}
           >
-            <FileStack size={16} />
-            인프라 문서
-          </button>
+            <FileStack size={16} />{translate("인프라 문서")}</button>
           <button
             className="nav-item"
             disabled={!workspace || readonly || busy}
@@ -1263,36 +1260,28 @@ export default function App() {
               await createPage("architecture");
             }}
           >
-            <Workflow size={16} />
-            xinfra 캔버스
-          </button>
+            <Workflow size={16} />{translate("xinfra 캔버스")}</button>
           <button
             className="nav-item"
             disabled={!workspace || readonly || busy}
             onClick={() => void createPage("xcode")}
           >
-            <Code2 size={16} />
-            xcode 세션 만들기
-          </button>
+            <Code2 size={16} />{translate("xcode 세션 만들기")}</button>
           <button
             className="nav-item"
             disabled={!workspace || readonly || busy}
             onClick={() => void createPage("analyzer")}
           >
-            <ScanSearch size={16} aria-hidden="true" />
-            Analyzer 만들기
-          </button>
+            <ScanSearch size={16} aria-hidden="true" />{translate("Analyzer 만들기")}</button>
           <button
             className="nav-item"
             disabled={!workspace || readonly || busy}
             onClick={() => void createPage("builder")}
           >
-            <Blocks size={16} />
-            Harness 만들기
-          </button>
+            <Blocks size={16} />{translate("Harness 만들기")}</button>
           <select
             className="nav-item"
-            aria-label="자동화 캔버스 만들기"
+            aria-label={translate("자동화 캔버스 만들기")}
             value=""
             disabled={!workspace || readonly || busy}
             onChange={(e) => {
@@ -1306,7 +1295,7 @@ export default function App() {
               }
             }}
           >
-            <option value="">새 자동화·스택 캔버스</option>
+            <option value="">{translate("새 자동화·스택 캔버스")}</option>
             {Object.entries(templates).map(([k, t]) => (
               <option key={k} value={k}>
                 {t.label}
@@ -1314,7 +1303,7 @@ export default function App() {
             ))}
           </select>
           {(api.importSheetDirectory || api.importSpreadsheet) && (
-            <strong>가져오기</strong>
+            <strong>{translate("가져오기")}</strong>
           )}
           {api.importSheetDirectory && (
             <button
@@ -1322,17 +1311,14 @@ export default function App() {
               disabled={!workspace || readonly || busy}
               onClick={() => void importSheets(true)}
             >
-              <FolderOpen size={16} />
-              Excel·CSV 폴더 가져오기
-            </button>
+              <FolderOpen size={16} />{translate("Excel·CSV 폴더 가져오기")}</button>
           )}
           {sheetFailures.length > 0 && <details>
-            <summary>가져오기 실패 ({sheetFailures.length})</summary>
+            <summary>{translate("가져오기 실패 (")}{sheetFailures.length})</summary>
             {sheetFailures.map(item => <button key={item.id} className="nav-item"
               title={item.reason} disabled={readonly || busy}
               onClick={() => void importSheets(false, item.id)}>
-              {item.name} 다시 가져오기
-            </button>)}
+              {item.name}{" " + translate("다시 가져오기")}</button>)}
           </details>}
           {api.importSpreadsheet && (
             <button
@@ -1340,27 +1326,24 @@ export default function App() {
               disabled={!workspace || readonly || busy}
               onClick={() => void importSheets()}
             >
-              <Upload size={16} />
-              Excel·CSV 시트 가져오기
-            </button>
+              <Upload size={16} />{translate("Excel·CSV 시트 가져오기")}</button>
           )}
           {api.previewMarkdownFolder && !shared && <button type="button" className="nav-item"
             disabled={!workspace || readonly || busy} onClick={() => void openMarkdownFolder()}>
-            <FolderOpen size={16} /> Markdown 폴더 가져오기
-          </button>}
+            <FolderOpen size={16} />{" " + translate("Markdown 폴더 가져오기")}</button>}
         </div>
         <button
           className={`nav-item ${view === "graph" ? "active" : ""}`}
           onClick={() => setView("graph")}
         >
           <Network size={16} />
-          <span>지식 그래프</span>
+          <span>{translate("지식 그래프")}</span>
         </button>
         <div className="nav-label">
-          <span>{shared ? "조직 보관함" : "개인 보관함"}</span>
+          <span>{shared ? translate("조직 보관함") : translate("개인 보관함")}</span>
           <button
-            aria-label={shared ? "조직 보관함 새 폴더" : "개인 보관함 새 폴더"}
-            title="새 폴더"
+            aria-label={shared ? translate("조직 보관함 새 폴더") : translate("개인 보관함 새 폴더")}
+            title={translate("새 폴더")}
             onClick={() => {
               nameFolder();
             }}
@@ -1382,7 +1365,7 @@ export default function App() {
               required
               maxLength={100}
               aria-label={nameFieldLabel}
-              placeholder={nameFieldLabel + (naming.existing ? "" : " 입력")}
+              placeholder={naming.existing ? nameFieldLabel : translate("{0} 입력", nameFieldLabel)}
               value={folderName}
               onChange={e => setFolderName(e.target.value)}
               onKeyDown={e => {
@@ -1398,21 +1381,17 @@ export default function App() {
               }}
             />
             <button type="submit" disabled={busy || !folderName.trim()}>
-              {naming.existing ? "저장" : "만들기"}
+              {naming.existing ? translate("저장") : translate("만들기")}
             </button>
-            <button type="button" onClick={() => setNaming(null)}>
-              취소
-            </button>
+            <button type="button" onClick={() => setNaming(null)}>{translate("취소")}</button>
           </form>
         )}
         {sessionGroups.some(group => group.entries.length) && (
           <details className="xcode-running">
-            <summary aria-label="xcode 세션 작업 상태">
-              <span className="status-dot" /> xcode 작업 · {sessionGroups.reduce((total, group) => total + group.entries.length, 0)}
+            <summary aria-label={translate("xcode 세션 작업 상태")}>
+              <span className="status-dot" />{" " + translate("xcode 작업 ·") + " "}{sessionGroups.reduce((total, group) => total + group.entries.length, 0)}
             </summary>
-            {runningPages.length > 1 && <button className="nav-item" onClick={() => stopWorkspaceRuns(workspace?.root)}>
-              실행 중인 세션 모두 중지
-            </button>}
+            {runningPages.length > 1 && <button className="nav-item" onClick={() => stopWorkspaceRuns(workspace?.root)}>{translate("실행 중인 세션 모두 중지")}</button>}
             {sessionGroups.map(group => group.entries.length > 0 && (
               <section key={group.label} aria-label={group.label}>
                 <strong>{group.label} · {group.entries.length}</strong>
@@ -1423,14 +1402,14 @@ export default function App() {
                       <span className="xcode-queue-summary">
                         <span>{title}</span>
                         <small>{status.label}</small>
-                        {next && <small title={next.text}>다음 · {next.text}{next.attachments ? " · 첨부 " + next.attachments + "개" : ""}</small>}
+                        {next && <small title={next.text}>{translate("다음 ·") + " "}{next.text}{next.attachments ? " " + translate("· 첨부 {0}개", next.attachments) : ""}</small>}
                       </span>
                     </button>
                     {next && !held && workspace?.role !== "reader" &&
-                      <button type="button" aria-label={title + " 대기열 일시정지"}
-                        onClick={() => void sessionRun(workspace!.root, id).holdQueue().catch(e => setError(String(e)))}>일시정지</button>}
-                    {busy && <button aria-label={title + " 실행 중지"}
-                      onClick={() => sessionRun(workspace!.root, id).cancel()}>중지</button>}
+                      <button type="button" aria-label={title + (" " + translate("대기열 일시정지"))}
+                        onClick={() => void sessionRun(workspace!.root, id).holdQueue().catch(e => setError(String(e)))}>{translate("일시정지")}</button>}
+                    {busy && <button aria-label={title + (" " + translate("실행 중지"))}
+                      onClick={() => sessionRun(workspace!.root, id).cancel()}>{translate("중지")}</button>}
                   </div>
                 ))}
               </section>
@@ -1445,8 +1424,8 @@ export default function App() {
             if (!(await flush()) || workspace?.role==="reader") return;
             const candidate=notes.find(note=>note.id===template);
             const original=candidate?.unloaded && api.readNote ? await api.readNote(template) : candidate;
-            if(!original || isFolderPage(original))throw Error("폴더 기본 템플릿을 다시 선택하세요.");
-            const title=original.title+" 사본";
+            if(!original || isFolderPage(original))throw Error(translate("폴더 기본 템플릿을 다시 선택하세요."));
+            const title=original.title+(" " + translate("사본"));
             const session=decodeXcode(original.body);
             const body=session ? "# "+title+"\n\n"+packXcode({...freshXcode(readXcodeDefaults()),harness:session.harness})+"\n"
               : original.body.replace(parentHeader,"").replace(/^# [^\r\n]+$/m,()=>"# "+title);
@@ -1459,16 +1438,16 @@ export default function App() {
           onRename={(note) => nameFolder(undefined, note)}
           onMove={placePage}
           onTag={async (ids, tag) => {
-            if (workspace?.role === "reader" || !(await flush())) throw Error("현재 페이지를 먼저 저장하세요.");
+            if (workspace?.role === "reader" || !(await flush())) throw Error(translate("현재 페이지를 먼저 저장하세요."));
             const scope = workspaceRoot.current;
             const failed:string[] = [];
             let savedCount = 0;
             for (const id of ids) {
               const item = notes.find(note => note.id === id);
               try {
-                if (!item || item.role === "reader" || workspaceRoot.current !== scope) throw Error("페이지를 편집할 수 없습니다.");
+                if (!item || item.role === "reader" || workspaceRoot.current !== scope) throw Error(translate("페이지를 편집할 수 없습니다."));
                 const note = api.readNote ? await api.readNote(id) : (await api.refresh()).notes.find(note => note.id === id);
-                if (!note || note.role === "reader" || workspaceRoot.current !== scope) throw Error("페이지를 다시 열어 주세요.");
+                if (!note || note.role === "reader" || workspaceRoot.current !== scope) throw Error(translate("페이지를 다시 열어 주세요."));
                 if ([...note.body.matchAll(/(?:^|\s)#([^\s#]+)/g)].some(match => match[1] === tag)) { savedCount++; continue; }
                 const saved = await api.save({ id, revision:note.revision, body:note.body.trimEnd() + "\n\n#" + tag + "\n" });
                 update(saved);
@@ -1504,19 +1483,19 @@ export default function App() {
               onClick={() => void openRecovery("trash")}
             >
               <Trash2 size={16} />
-              <span>휴지통</span>
+              <span>{translate("휴지통")}</span>
             </button>
           )}
           <button className="nav-item" onClick={() => setSettings(true)}>
             <Settings2 size={16} />
-            <span>환경 설정</span>
+            <span>{translate("환경 설정")}</span>
           </button>
         </div>
-        {sidebar && !compactNav && <PanelResize label="왼쪽 메뉴 너비" edge="right" min={165} max={420} width={sidebarWidth.width} resize={sidebarWidth.resize} />}
+        {sidebar && !compactNav && <PanelResize label={translate("왼쪽 메뉴 너비")} edge="right" min={165} max={420} width={sidebarWidth.width} resize={sidebarWidth.resize} />}
       </aside>
       <main ref={mainPane} className="main" inert={compactNav && drawer}>
         {sessionTabs.length > 1 && (
-          <nav className="session-tabs" aria-label="xcode 세션 전환">
+          <nav className="session-tabs" aria-label={translate("xcode 세션 전환")}>
             {sessionTabs.map((n, i) => {
               const {state,label,badge} = sessionStatus(activity.find(item => item.page === n.id));
               return (
@@ -1537,13 +1516,13 @@ export default function App() {
             );})}
           </nav>
         )}
-        {sourceJump?.scope===workspace?.root && sourceJump?.origin.page===active && <button className="source-return" onClick={()=>void navigate(sourceJump.session).then(()=>setSourceJump(undefined))}>대화로 돌아가기</button>}
+        {sourceJump?.scope===workspace?.root && sourceJump?.origin.page===active && <button className="source-return" onClick={()=>void navigate(sourceJump.session).then(()=>setSourceJump(undefined))}>{translate("대화로 돌아가기")}</button>}
         <div className="toolbar">
           <div className="breadcrumb">
-            <span>{shared ? "조직 보관함" : "개인 보관함"}</span>
+            <span>{shared ? translate("조직 보관함") : translate("개인 보관함")}</span>
             <ChevronRight size={12} />
             <strong>
-              {view === "graph" ? "연결 탐색" : activeNote?.title || "시작하기"}
+              {view === "graph" ? translate("연결 탐색") : activeNote?.title || translate("시작하기")}
             </strong>
           </div>
           <div className="toolbar-actions">
@@ -1558,8 +1537,8 @@ export default function App() {
               <span>{saveLabel}</span>
             </span>
             {activeNote && <button type="button" className="icon-button page-favorite" aria-pressed={organizer.value.favorites.includes(active)}
-              aria-label={organizer.value.favorites.includes(active) ? "즐겨찾기 제거" : "즐겨찾기에 추가"}
-              title={organizer.value.favorites.includes(active) ? "즐겨찾기 제거" : "즐겨찾기에 추가"} onClick={()=>organizer.toggle(active)}>
+              aria-label={organizer.value.favorites.includes(active) ? translate("즐겨찾기 제거") : translate("즐겨찾기에 추가")}
+              title={organizer.value.favorites.includes(active) ? translate("즐겨찾기 제거") : translate("즐겨찾기에 추가")} onClick={()=>organizer.toggle(active)}>
               <Star size={14} fill={organizer.value.favorites.includes(active) ? "currentColor" : "none"}/>
             </button>}
             <div className="export-wrap">
@@ -1567,9 +1546,7 @@ export default function App() {
                 className="button small"
                 disabled={!activeNote || busy}
                 onClick={() => setExportOpen((s) => !s)}
-              >
-                내보내기
-                <ArrowUpRight size={14} />
+              >{translate("내보내기")}<ArrowUpRight size={14} />
               </button>
               {exportOpen && (
                 <div className="dropdown">
@@ -1586,39 +1563,35 @@ export default function App() {
         </div>
         {!isDesktop && (
           <div className="preview-banner">
-            <Monitor size={13} />
-            브라우저 미리보기 · 실제 파일 저장은 데스크톱 앱에서 지원합니다.
-          </div>
+            <Monitor size={13} />{translate("브라우저 미리보기 · 실제 파일 저장은 데스크톱 앱에서 지원합니다.")}</div>
         )}
         {error && (
           <div className="error-banner" role="alert">
             <span>{error}</span>
-            {status === "error" && draftProtected && <small>이 기기에 복구용 초안을 저장했습니다.</small>}
+            {status === "error" && draftProtected && <small>{translate("이 기기에 복구용 초안을 저장했습니다.")}</small>}
             {status === "error" && (
               <button onClick={conflictCopy}>
-                <Copy size={14} />
-                충돌 사본 저장
-              </button>
+                <Copy size={14} />{translate("충돌 사본 저장")}</button>
             )}
-            <button aria-label="오류 닫기" onClick={() => setError("")}>
+            <button aria-label={translate("오류 닫기")} onClick={() => setError("")}>
               <X size={15} />
             </button>
           </div>
         )}
-        {recoverableDraft && current.current && <section className="page-draft-recovery" aria-label="저장되지 않은 초안 복구">
-          <p>이 기기에 저장 실패 당시 초안이 있습니다.</p>
-          <details><summary>초안과 최근 저장본 보기</summary>
+        {recoverableDraft && current.current && <section className="page-draft-recovery" aria-label={translate("저장되지 않은 초안 복구")}>
+          <p>{translate("이 기기에 저장 실패 당시 초안이 있습니다.")}</p>
+          <details><summary>{translate("초안과 최근 저장본 보기")}</summary>
             <div className="draft-comparison">
-              <div><strong>최근 저장본</strong><pre>{current.current.body}</pre></div>
-              <div><strong>복구 초안</strong><pre>{recoverableDraft.body}</pre></div>
+              <div><strong>{translate("최근 저장본")}</strong><pre>{current.current.body}</pre></div>
+              <div><strong>{translate("복구 초안")}</strong><pre>{recoverableDraft.body}</pre></div>
             </div>
           </details>
           <div className="row">
-            {current.current.revision === recoverableDraft.revision && draft.current === current.current.body && <button type="button" disabled={readonly || busy} onClick={() => void useRecoveredDraft(false)}>초안 이어서 편집</button>}
-            <button type="button" disabled={readonly || busy} onClick={() => void useRecoveredDraft(true)}>복구 사본 만들기</button>
+            {current.current.revision === recoverableDraft.revision && draft.current === current.current.body && <button type="button" disabled={readonly || busy} onClick={() => void useRecoveredDraft(false)}>{translate("초안 이어서 편집")}</button>}
+            <button type="button" disabled={readonly || busy} onClick={() => void useRecoveredDraft(true)}>{translate("복구 사본 만들기")}</button>
             <button type="button" disabled={busy} onClick={() => {
-              if (confirm("이 기기에 보관한 복구 초안을 지울까요?")) void discardRecoveredDraft();
-            }}>복구 기록 지우기</button>
+              if (confirm(translate("이 기기에 보관한 복구 초안을 지울까요?"))) void discardRecoveredDraft();
+            }}>{translate("복구 기록 지우기")}</button>
           </div>
         </section>}
         {workspace && (
@@ -1632,14 +1605,13 @@ export default function App() {
               ) : (
                 <AlignLeft size={15} />
               )}
-              {flow || architectureData ? "캔버스" : "노트"}
+              {flow || architectureData ? translate("캔버스") : translate("노트")}
             </button>
             <button
               className={view === "graph" ? "active" : ""}
               onClick={() => setView("graph")}
             >
-              <Waypoints size={15} aria-hidden="true" />
-              연결 탐색<span>{outgoing.length + backlinks.length}</span>
+              <Waypoints size={15} aria-hidden="true" />{translate("연결 탐색")}<span>{outgoing.length + backlinks.length}</span>
             </button>
             <div className="view-tools">
               {view === "note" && activeNote && (
@@ -1656,7 +1628,7 @@ export default function App() {
                     canvases.length > 0 && (
                       <select
                         className="button small"
-                        aria-label="캔버스 미리보기 삽입"
+                        aria-label={translate("캔버스 미리보기 삽입")}
                         value=""
                         onChange={(e) => {
                           const n = canvases.find(
@@ -1671,7 +1643,7 @@ export default function App() {
                             );
                         }}
                       >
-                        <option value="">캔버스 미리보기 삽입</option>
+                        <option value="">{translate("캔버스 미리보기 삽입")}</option>
                         {canvases.map((n) => (
                           <option key={n.id} value={n.id}>
                             {n.title}
@@ -1696,9 +1668,7 @@ export default function App() {
                             setCollaborating(true);
                           }
                         }}
-                      >
-                        공동 편집
-                      </button>
+                      >{translate("공동 편집")}</button>
                     )}
                   {edit &&
                     !sheetData &&
@@ -1712,17 +1682,13 @@ export default function App() {
                         <button
                           className={editorMode === "source" ? "selected" : ""}
                           onClick={() => setEditorMode("source")}
-                        >
-                          Markdown 원문
-                        </button>
+                        >{translate("Markdown 원문")}</button>
                         <button
                           className={editorMode === "blocks" ? "selected" : ""}
                           disabled={requiresSource}
-                          title="HTML·첨부 이미지·프런트매터 등 확장 문법은 원문 모드를 사용하세요"
+                          title={translate("HTML·첨부 이미지·프런트매터 등 확장 문법은 원문 모드를 사용하세요")}
                           onClick={() => setEditorMode("blocks")}
-                        >
-                          블록 편집
-                        </button>
+                        >{translate("블록 편집")}</button>
                       </div>
                     )}
                   {api.addAttachment && !readonly && (
@@ -1730,30 +1696,24 @@ export default function App() {
                       className="text-button"
                       onClick={() => void attach()}
                     >
-                      <Upload size={14} />
-                      첨부
-                    </button>
+                      <Upload size={14} />{translate("첨부")}</button>
                   )}
                   {shared && (
                     <button
                       className="text-button"
                       onClick={() => setPermissions(true)}
-                    >
-                      문서 권한
-                    </button>
+                    >{translate("문서 권한")}</button>
                   )}
                   {noteLinks?.page===active && noteLinks.scope===workspace?.root && noteLinks.items.length>0 &&
-                    <details className="note-answer-links"><summary>반영 출처 ({noteLinks.items.length})</summary>
+                    <details className="note-answer-links"><summary>{translate("반영 출처 (")}{noteLinks.items.length})</summary>
                       {noteLinks.items.map(link=><button key={link.id} onClick={()=>void action(()=>openReviewedAnswer(link))}>
-                        {notes.find(n=>n.id===link.session)?.title || "xcode 세션"} · 답변 {link.turn+1}</button>)}
+                        {notes.find(n=>n.id===link.session)?.title || translate("xcode 세션")}{" " + translate("· 답변") + " "}{link.turn+1}</button>)}
                     </details>}
                   {api.history && (
                     <button
                       className="text-button"
                       onClick={() => void openRecovery("history")}
-                    >
-                      변경 이력
-                    </button>
+                    >{translate("변경 이력")}</button>
                   )}
                 </div>
               )}
@@ -1772,7 +1732,7 @@ export default function App() {
                     onClick={() => setEdit((s) => !s)}
                   >
                     {edit ? <Eye size={14} /> : <Pencil size={14} />}{" "}
-                    {edit ? "읽기 모드" : "편집하기"}
+                    {edit ? translate("읽기 모드") : translate("편집하기")}
                   </button>
                 )}
             </div>
@@ -1784,25 +1744,15 @@ export default function App() {
               <BookOpen size={38} />
             </span>
             <span className="eyebrow">YOUR NOTES. YOUR SPACE.</span>
-            <h1>
-              생각이 머무는
-              <br />
-              나만의 공간.
-            </h1>
-            <p>
-              내 폴더에 기록하고, 노트를 연결하세요.
-              <br />
-              계정 없이, 인터넷 없이 시작할 수 있습니다.
-            </p>
+            <h1>{translate("생각이 머무는")}<br />{translate("나만의 공간.")}</h1>
+            <p>{translate("내 폴더에 기록하고, 노트를 연결하세요.")}<br />{translate("계정 없이, 인터넷 없이 시작할 수 있습니다.")}</p>
             <button
               className="button primary"
               onClick={openVault}
               disabled={busy}
             >
-              <FolderOpen size={16} />
-              보관함 폴더 열기
-            </button>
-            <small>기존 Markdown 폴더 또는 빈 폴더를 선택하세요.</small>
+              <FolderOpen size={16} />{translate("보관함 폴더 열기")}</button>
+            <small>{translate("기존 Markdown 폴더 또는 빈 폴더를 선택하세요.")}</small>
           </section>
         ) : view === "graph" ? (
           <Graph
@@ -1814,23 +1764,20 @@ export default function App() {
         ) : !activeNote ? (
           <section className="welcome">
             <FileText size={35} />
-            <h1>첫 생각을 기록해 보세요.</h1>
-            <p>새 노트를 만들거나 Markdown 파일을 가져오세요.</p>
+            <h1>{translate("첫 생각을 기록해 보세요.")}</h1>
+            <p>{translate("새 노트를 만들거나 Markdown 파일을 가져오세요.")}</p>
             <div className="row">
               <button
                 className="button primary"
                 onClick={() => void createNote()}
               >
-                <Plus size={16} />새 노트
-              </button>
+                <Plus size={16} />{translate("새 노트")}</button>
               <button
                 className="button"
                 onClick={importNotes}
                 disabled={!isDesktop}
               >
-                <Upload size={16} />
-                가져오기
-              </button>
+                <Upload size={16} />{translate("가져오기")}</button>
             </div>
           </section>
         ) : (
@@ -1840,12 +1787,12 @@ export default function App() {
             <article className="document">
               {readingKey && reading.titles.length > 0 && (
                 <details className="compact-outline">
-                  <summary>이 노트의 목차</summary>
+                  <summary>{translate("이 노트의 목차")}</summary>
                   {outline}
                 </details>
               )}
               {loadingNote || creatingNote ? (
-                <p className="muted">노트 불러오는 중…</p>
+                <p className="muted">{translate("노트 불러오는 중…")}</p>
               ) : xcode ? (
                 <Xcode
                   local={!shared}
@@ -1856,7 +1803,7 @@ export default function App() {
                   prepare={flush}
                   finish={async (turn) => {
                     if (current.current?.id === active && !(await flush()))
-                      throw Error("세션 변경을 저장하지 못했습니다.");
+                      throw Error(translate("세션 변경을 저장하지 못했습니다."));
                     const saved = await api.xcodeAppend!({
                       scope: workspace!.root,
                       page: active,
@@ -1868,46 +1815,46 @@ export default function App() {
                       draft.current === current.current.body
                     )
                       select(saved);
-                    else setNotice(saved.title + " · xcode 응답 저장 완료");
+                    else setNotice(saved.title + (" " + translate("· xcode 응답 저장 완료")));
                   }}
                   appliedRecord={answerJump?.scope===workspace?.root && answerJump?.session===active?answerJump.record:undefined}
                   access={{notes,openNote:async id=>{
-                    if(!(await flush()))throw Error("현재 세션을 저장할 수 없습니다.");
+                    if(!(await flush()))throw Error(translate("현재 세션을 저장할 수 없습니다."));
                     const n=api.readNote?await api.readNote(id):notes.find(item=>item.id===id);
-                    if(!n)throw Error("노트를 찾을 수 없습니다.");select(n);setView("note");setEdit(false);
+                    if(!n)throw Error(translate("노트를 찾을 수 없습니다."));select(n);setView("note");setEdit(false);
                   },open:async(origin,cited)=>{
-                    if(!(await flush())) throw Error("현재 세션을 저장할 수 없습니다.");
+                    if(!(await flush())) throw Error(translate("현재 세션을 저장할 수 없습니다."));
                     const n=api.readNote ? await api.readNote(origin.page) : notes.find(entry=>entry.id===origin.page);
-                    if(!n || pageKind(n)!==origin.selection.kind) throw Error("해당 원본 페이지를 찾을 수 없습니다.");
+                    if(!n || pageKind(n)!==origin.selection.kind) throw Error(translate("해당 원본 페이지를 찾을 수 없습니다."));
                     let selection=origin.selection;
                     if(selection.kind==="sheets"){
                       const sheet=readWorkbook(n)?.sheets.find(s=>s.id===(origin.selection.kind==="sheets"?origin.selection.sheet:""));
                       const range=cited?.match(/!([A-Z]+\d+(?::[A-Z]+\d+)?)$/)?.[1] || selection.range;
                       if(!sheet || !range.split(":").every(cell=>{
                         const point=coordinates(cell);return point && point[1]<=sheet.rows.length && point[0]<=Math.max(0,...sheet.rows.map(row=>row.length));
-                      })) throw Error("원본의 시트 또는 셀 범위가 변경되었습니다.");
+                      })) throw Error(translate("원본의 시트 또는 셀 범위가 변경되었습니다."));
                       selection={...selection,range};
                     }
                     if(selection.kind==="architecture" && !readArchitecture(n)?.nodes.some(node=>node.id===(origin.selection.kind==="architecture"?origin.selection.resource:"")))
-                      throw Error("원본에서 선택했던 리소스를 찾을 수 없습니다.");
+                      throw Error(translate("원본에서 선택했던 리소스를 찾을 수 없습니다."));
                     setSourceJump({origin:{...origin,selection},session:active,scope:workspace!.root});
                     select(n);setView("note");setEdit(false);
-                    if(n.revision!==origin.revision) setNotice("최신 원본을 열었습니다.");
+                    if(n.revision!==origin.revision) setNotice(translate("최신 원본을 열었습니다."));
                   },read:async id=>{
                     const n=api.readNote?await api.readNote(id):(await api.refresh()).notes.find(entry=>entry.id===id);
-                    if(!n) throw Error("페이지를 찾을 수 없습니다.");
+                    if(!n) throw Error(translate("페이지를 찾을 수 없습니다."));
                     if(notes.find(entry=>entry.id===id)?.revision!==n.revision) update(n);
                     return n;
                   },save:async(n,body)=>{
-                    if(readonly || n.role==="reader" || pageKind(n)!=="note") throw Error("편집 가능한 노트를 선택하세요.");
+                    if(readonly || n.role==="reader" || pageKind(n)!=="note") throw Error(translate("편집 가능한 노트를 선택하세요."));
                     const fresh=api.readNote?await api.readNote(n.id):(await api.refresh()).notes.find(entry=>entry.id===n.id);
-                    if(!fresh || fresh.revision!==n.revision) throw Error("원본이 변경되었습니다. 다시 불러온 뒤 확인하세요.");
+                    if(!fresh || fresh.revision!==n.revision) throw Error(translate("원본이 변경되었습니다. 다시 불러온 뒤 확인하세요."));
                     update(await api.save({id:n.id,revision:n.revision,body}));
                   }}}
                   folders={notes.filter(isFolderPage).map(n=>({id:n.id,title:n.title}))}
                   defaultFolder={notes.find(n=>n.id===body.match(parentHeader)?.[1] && isFolderPage(n))?.id || "@"}
                   onImport={async data=>{
-                    if (readonly || !(await flush())) throw Error("세션을 먼저 저장해 주세요.");
+                    if (readonly || !(await flush())) throw Error(translate("세션을 먼저 저장해 주세요."));
                     const defaults=readXcodeDefaults();
                     const session={...freshXcode(defaults),harness:data.harness,turns:data.turns,
                       ...(!defaults && data.model ? {model:data.model} : {})};
@@ -1915,10 +1862,10 @@ export default function App() {
                     update(created);select(created);setView("note");setEdit(false);
                   }}
                   savePage={async(index,kind,title,parent)=>{
-                    if(readonly || !(await flush())) throw Error("페이지를 먼저 저장해 주세요.");
+                    if(readonly || !(await flush())) throw Error(translate("페이지를 먼저 저장해 주세요."));
                     const turn=xcode.turns[index];
                     const content=kind==="note"
-                      ? (lastAnswer(turn)?.text || "")+"\n\n[["+active+"|원래 대화]]"
+                      ? (lastAnswer(turn)?.text || "")+"\n\n[["+active+translate("|원래 대화]]")
                       : packXcode({...xcode,harness:turn.execution?.configuration || xcode.harness,turns:xcode.turns.slice(0,index+1)});
                     const created=await api.create(title,withParent(parent,"# "+title+"\n\n"+content+"\n"));
                     update(created);select(created);setView("note");setEdit(false);
@@ -1990,7 +1937,7 @@ export default function App() {
                   readonly={readonly}
                   onChange={(c) => changeBody(replaceBuilder(draft.current, c))}
                   onSession={async harness=>{
-                    if(readonly || !(await flush())) throw Error("하네스를 먼저 저장해 주세요.");
+                    if(readonly || !(await flush())) throw Error(translate("하네스를 먼저 저장해 주세요."));
                     const title=harness.name+" · xcode";
                     const session={...freshXcode(readXcodeDefaults()),harness};
                     const n=await api.create(title,withParent(active,"# "+title+"\n\n"+packXcode(session)+"\n"));
@@ -2023,7 +1970,7 @@ export default function App() {
                   onSave={async (content) => {
                     if (readonly || !(await flush())) return;
                     const n = await api.create(
-                      "업무 검토 결과",
+                      translate("업무 검토 결과"),
                       withParent(active, content),
                     );
                     update(n);
@@ -2050,15 +1997,15 @@ export default function App() {
                   notes={notes}
                   saveReview={async (text) => {
                     if (readonly || !(await flush()))
-                      throw Error("검토 노트를 저장할 수 없습니다.");
-                    const title = "Terraform 변경 검토";
+                      throw Error(translate("검토 노트를 저장할 수 없습니다."));
+                    const title = translate("Terraform 변경 검토");
                     const note = await api.create(
                       title,
                       withParent(
                         active,
                         "# " +
                           title +
-                          "\n\n원본 캔버스 · [[" +
+                          ("\n\n" + translate("원본 캔버스 · [[")) +
                           active +
                           "]]\n\n" +
                           text,
@@ -2071,7 +2018,7 @@ export default function App() {
                   }}
                   saveFragment={async (name, text) => {
                     if (readonly || !(await flush()))
-                      throw Error("워크스페이스에 저장할 수 없습니다.");
+                      throw Error(translate("워크스페이스에 저장할 수 없습니다."));
                     update(await api.create(name, text));
                   }}
                   model={architectureData}
@@ -2094,7 +2041,7 @@ export default function App() {
                     const n = await api.create(
                       title,
                       content +
-                        (origin ? "\n\n[[" + origin + "|인프라 문서]]\n" : ""),
+                        (origin ? "\n\n[[" + origin + (translate("|인프라 문서]]") + "\n") : ""),
                     );
                     setWorkspace(await api.refresh());
                     select(n);
@@ -2124,7 +2071,7 @@ export default function App() {
                 />
               ) : edit && !readonly && editorMode === "blocks" ? (
                 <Suspense
-                  fallback={<p className="muted">편집기 불러오는 중…</p>}
+                  fallback={<p className="muted">{translate("편집기 불러오는 중…")}</p>}
                 >
                   <BlockEditor
                     key={active}
@@ -2140,38 +2087,38 @@ export default function App() {
                 </Suspense>
               ) : edit && !readonly ? (
                 <>
-                  <div className="editor-toolbar" aria-label="Markdown 서식">
+                  <div className="editor-toolbar" aria-label={translate("Markdown 서식")}>
                     <button
-                      title="굵게"
-                      aria-label="굵게"
+                      title={translate("굵게")}
+                      aria-label={translate("굵게")}
                       onClick={() => insert("**", "**")}
                     >
                       <Bold size={16} />
                     </button>
                     <button
-                      title="소제목"
-                      aria-label="소제목"
+                      title={translate("소제목")}
+                      aria-label={translate("소제목")}
                       onClick={() => insert("\n## ")}
                     >
                       <Heading2 size={17} />
                     </button>
                     <button
-                      title="할 일"
-                      aria-label="할 일"
+                      title={translate("할 일")}
+                      aria-label={translate("할 일")}
                       onClick={() => insert("\n- [ ] ")}
                     >
                       <ListTodo size={17} />
                     </button>
                     <button
-                      title="노트 연결"
-                      aria-label="노트 연결"
+                      title={translate("노트 연결")}
+                      aria-label={translate("노트 연결")}
                       onClick={() => insert("[[", "]]")}
                     >
                       <Link2 size={16} />
                     </button>
                     <button
-                      title="코드"
-                      aria-label="코드"
+                      title={translate("코드")}
+                      aria-label={translate("코드")}
                       onClick={() => insert("`", "`")}
                     >
                       <Code2 size={16} />
@@ -2181,7 +2128,7 @@ export default function App() {
                   <textarea
                     ref={textarea}
                     className="editor"
-                    aria-label="노트 본문"
+                    aria-label={translate("노트 본문")}
                     value={body}
                     spellCheck={false}
                     onChange={(e) => changeBody(e.target.value)}
@@ -2192,12 +2139,9 @@ export default function App() {
                       composing.current = false;
                       void flush();
                     }}
-                    placeholder="# 제목을 입력하세요"
+                    placeholder={translate("# 제목을 입력하세요")}
                   />
-                  <div className="editor-hint">
-                    [[노트 제목]] 또는 [[노트 ID|표시 이름]]으로 연결 · Ctrl / ⌘
-                    S 저장
-                  </div>
+                  <div className="editor-hint">{translate("[[노트 제목]] 또는 [[노트 ID|표시 이름]]으로 연결 · Ctrl / ⌘ S 저장")}</div>
                 </>
               ) : (
                 <Markdown
@@ -2216,17 +2160,14 @@ export default function App() {
                     </span>
                   ))}
                 </span>
-                <span>{body.length.toLocaleString()}자</span>
+                <span>{translate("{0}자", body.length.toLocaleString(language))}</span>
               </div>}
             </article>
             <aside className="context">
-              <div className="context-heading">
-                이 노트의 목차
-                <List size={14} />
+              <div className="context-heading">{translate("이 노트의 목차")}<List size={14} />
               </div>
               {outline}
-              <div className="context-heading">
-                주변 연결<span>{outgoing.length + backlinks.length}</span>
+              <div className="context-heading">{translate("주변 연결")}<span>{outgoing.length + backlinks.length}</span>
               </div>
               <Graph
                 compact
@@ -2234,12 +2175,9 @@ export default function App() {
                 active={active}
                 onOpen={(id) => void navigate(id)}
               />
-              <button className="text-button" onClick={() => setView("graph")}>
-                그래프 펼쳐보기
-                <ArrowUpRight size={13} />
+              <button className="text-button" onClick={() => setView("graph")}>{translate("그래프 펼쳐보기")}<ArrowUpRight size={13} />
               </button>
-              <div className="context-heading backlink-heading">
-                이 노트를 언급한 문서<span>{backlinks.length}</span>
+              <div className="context-heading backlink-heading">{translate("이 노트를 언급한 문서")}<span>{backlinks.length}</span>
               </div>
               {backlinks.length ? (
                 backlinks.map((n) => (
@@ -2261,9 +2199,7 @@ export default function App() {
                   </button>
                 ))
               ) : (
-                <p className="muted small-text">
-                  다른 노트에서 이 노트를 연결하면 여기에 표시됩니다.
-                </p>
+                <p className="muted small-text">{translate("다른 노트에서 이 노트를 연결하면 여기에 표시됩니다.")}</p>
               )}
               <div className="file-info">
                 <HardDrive size={13} />
@@ -2276,26 +2212,23 @@ export default function App() {
       <footer className="statusbar">
         <span>
           <HardDrive size={11} />
-          {isDesktop ? (shared ? "조직 캐시" : "로컬 파일") : "미리보기"}
+          {isDesktop ? (shared ? translate("조직 캐시") : translate("로컬 파일")) : translate("미리보기")}
           <i />
           Markdown
         </span>
         <span>
-          {notes.length}개 노트
-          <i />
-          {isDesktop ? "SQLite 색인" : "브라우저 저장소"}
-          <i />
-          오프라인 사용 가능
-        </span>
+          {translate("{0}개 노트", notes.length)}<i />
+          {isDesktop ? translate("SQLite 색인") : translate("브라우저 저장소")}
+          <i />{translate("오프라인 사용 가능")}</span>
         <button onClick={() => setSettings(true)}>
           {theme === "dark" ? <Moon size={12} /> : <Sun size={12} />}{" "}
           {
             (
               {
-                light: "화이트",
-                gray: "그레이",
-                dark: "다크",
-                system: "시스템",
+                light: translate("화이트"),
+                gray: translate("그레이"),
+                dark: translate("다크"),
+                system: translate("시스템"),
               } as const
             )[theme]
           }
@@ -2309,7 +2242,7 @@ export default function App() {
       )}
       {collaborating && collaborationNote.current && (
         <Suspense
-          fallback={<div className="overlay">공동 편집기 불러오는 중…</div>}
+          fallback={<div className="overlay">{translate("공동 편집기 불러오는 중…")}</div>}
         >
           <CollaborationEditor
             registerGuard={registerCloseGuard}
@@ -2369,7 +2302,7 @@ export default function App() {
           onCreate={async (snapshot) => {
             if (!(await flush())) return;
             const title =
-              "인프라 · " +
+              (translate("인프라 ·") + " ") +
               snapshot.source.slice(0, 160).replace(/[\r\n]/g, " ");
             const n = await api.create(
               title,
@@ -2403,7 +2336,7 @@ export default function App() {
             select(n);
             setRecovery(null);
             setView("note");
-            setNotice("노트를 복원했습니다.");
+            setNotice(translate("노트를 복원했습니다."));
           }}
         />
       )}
@@ -2424,9 +2357,7 @@ export default function App() {
                 className="sr-only"
                 id="search-title"
                 htmlFor="search-input"
-              >
-                빠른 검색
-              </label>
+              >{translate("빠른 검색")}</label>
               <input
                 id="search-input"
                 autoFocus
@@ -2436,11 +2367,11 @@ export default function App() {
                   setTargets([]);
                   setQuery(e.target.value);
                 }}
-                placeholder="어떤 생각을 찾고 있나요?"
+                placeholder={translate("어떤 생각을 찾고 있나요?")}
               />
               <button
                 className="icon-button"
-                aria-label="검색 닫기"
+                aria-label={translate("검색 닫기")}
                 onClick={() => setSearchOpen(false)}
               >
                 <X size={18} />
@@ -2462,10 +2393,9 @@ export default function App() {
               {targets.map((match,index)=><button key={match.note.id+":"+index} onClick={()=>void navigate(match.note.id,match.target)}>
                 <Search size={15}/><span><strong>{match.note.title} · {match.label}</strong><small>{match.excerpt}</small></span><ArrowUpRight size={15}/>
               </button>)}
-              {!results.length && !targets.length && <p>일치하는 노트가 없습니다.</p>}
+              {!results.length && !targets.length && <p>{translate("일치하는 노트가 없습니다.")}</p>}
             </div>
-            <footer>
-              제목과 본문에서 검색 <kbd>ESC 닫기</kbd>
+            <footer>{translate("제목과 본문에서 검색") + " "}<kbd>{translate("ESC 닫기")}</kbd>
             </footer>
           </section>
         </div>
@@ -2495,36 +2425,43 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <header>
-              <h2 id="settings-title">환경 설정</h2>
+              <h2 id="settings-title">{translate("환경 설정")}</h2>
               <button
                 className="icon-button"
-                aria-label="설정 닫기"
+                aria-label={translate("설정 닫기")}
                 onClick={() => setSettings(false)}
               >
                 <X size={20} />
               </button>
             </header>
             <div className="settings-search">
-              <label htmlFor="settings-search">설정 검색</label>
+              <label htmlFor="settings-search">{translate("설정 검색")}</label>
               <input id="settings-search" type="search" value={settingsQuery} onChange={event => setSettingsQuery(event.target.value)} />
               {!!settingsTerms.length && <div className="settings-matches">
                 {settingResults.length ? settingResults.map(entry => <button type="button" key={entry.target} onClick={() => {
                   setSettingsSection(entry.section);
                   setSettingsQuery("");
                   setSettingTarget(entry.target);
-                }}>{entry.label}</button>) : <p role="status">일치하는 설정이 없습니다.</p>}
+                }}>{translate(entry.label)}</button>) : <p role="status">{translate("일치하는 설정이 없습니다.")}</p>}
               </div>}
             </div>
-            <nav className="settings-sections" aria-label="환경 설정 항목">
+            <nav className="settings-sections" aria-label={translate("환경 설정 항목")}>
               {settingsSections.filter(([id]) => id !== "xcode" || api.saveXcodeProfile).map(([id, label]) => (
                 <button type="button" key={id} aria-pressed={settingsSection === id}
-                  onClick={() => setSettingsSection(id)}>{label}</button>
+                  onClick={() => setSettingsSection(id)}>{translate(label)}</button>
               ))}
             </nav>
             <div className="settings-content" key={settingsSection}>
             {settingsSection === "xcode" && <XcodeDefaults />}
             {settingsSection === "general" && <>
-            <h3 id="settings-theme" tabIndex={-1}>화면 테마</h3>
+            <label className="settings-language" htmlFor="settings-language">
+              <span>{translate("앱 언어")}</span>
+              <select id="settings-language" value={language} onChange={event => setLanguage(event.target.value === "en" ? "en" : "ko")}>
+                <option value="ko" lang="ko">한국어</option>
+                <option value="en" lang="en">English</option>
+              </select>
+            </label>
+            <h3 id="settings-theme" tabIndex={-1}>{translate("화면 테마")}</h3>
             <div className="theme-options">
               {(["light", "gray", "dark", "system"] as const).map((t) => (
                 <button
@@ -2542,10 +2479,10 @@ export default function App() {
                     {
                       (
                         {
-                          light: "화이트",
-                          gray: "그레이",
-                          dark: "다크",
-                          system: "시스템",
+                          light: translate("화이트"),
+                          gray: translate("그레이"),
+                          dark: translate("다크"),
+                          system: translate("시스템"),
                         } as const
                       )[t]
                     }
@@ -2554,18 +2491,17 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <label className="settings-density">화면 밀도
-              <select id="settings-density" value={density} onChange={event => {
+            <label className="settings-density">{translate("화면 밀도")}<select id="settings-density" value={density} onChange={event => {
                 const next = event.target.value === "compact" ? "compact" : "normal";
                 setDensity(next);
                 localStorage.setItem("xdocs.density", next);
-              }}><option value="normal">기본</option><option value="compact">컴팩트</option></select>
+              }}><option value="normal">{translate("기본")}</option><option value="compact">{translate("컴팩트")}</option></select>
             </label>
             </>}
             {settingsSection === "workspace" && <>
-            <h3 id="settings-vault" tabIndex={-1}>워크스페이스</h3>
+            <h3 id="settings-vault" tabIndex={-1}>{translate("워크스페이스")}</h3>
             <p className="settings-path">
-              {workspace?.root || "아직 연결된 폴더가 없습니다."}
+              {!isDesktop ? translate("브라우저 미리보기") : workspace?.root || translate("아직 연결된 폴더가 없습니다.")}
             </p>
             <div className="row">
               <button
@@ -2575,12 +2511,10 @@ export default function App() {
                   void openVault();
                 }}
               >
-                <FolderOpen size={15} />
-                폴더 변경
-              </button>
+                <FolderOpen size={15} />{translate("폴더 변경")}</button>
             </div>
             {!shared && (api.backupWorkspace || api.restoreBackupCopy) && <>
-            <h3 className="settings-subheading" id="settings-backup" tabIndex={-1}>백업 및 복원</h3>
+            <h3 className="settings-subheading" id="settings-backup" tabIndex={-1}>{translate("백업 및 복원")}</h3>
             <div className="row">
               {workspace && !shared && api.backupWorkspace && (
                 <button
@@ -2591,14 +2525,14 @@ export default function App() {
                       const backup = await api.backupWorkspace!();
                       if (backup)
                         setNotice(
-                          backup.count + "개 파일 검증 완료 · " + backup.folder,
+                          translate("{0}개 파일 검증 완료 · {1}", backup.count, backup.folder),
                         );
                     } catch (e) {
                       setError(String(e));
                     }
                   }}
                 >
-                  워크스페이스 백업
+                  {translate("워크스페이스 백업")}
                 </button>
               )}
               {workspace && !shared && api.restoreBackupCopy && (
@@ -2609,23 +2543,19 @@ export default function App() {
                       const copy = await api.restoreBackupCopy!();
                       if (copy)
                         setNotice(
-                          copy.count +
-                            "개 파일 검증 · 복원 폴더: " +
-                            copy.folder,
+                          translate("{0}개 파일 검증 · 복원 폴더: {1}", copy.count, copy.folder),
                         );
                     } catch (e) {
                       setError(String(e));
                     }
                   }}
-                >
-                  새 폴더에 시험 복원
-                </button>
+                >{translate("새 폴더에 시험 복원")}</button>
               )}
             </div>
             {workspace && api.backupStatus && <BackupSettings key={workspace.root} scope={workspace.root} flush={flush}/>}
 
             </>}
-            <h3 className="settings-subheading" id="settings-import" tabIndex={-1}>가져오기</h3>
+            <h3 className="settings-subheading" id="settings-import" tabIndex={-1}>{translate("가져오기")}</h3>
               <button
                 className="button"
                 disabled={!workspace || !isDesktop || shared}
@@ -2634,11 +2564,9 @@ export default function App() {
                   void importNotes();
                 }}
               >
-                <Upload size={15} />
-                Markdown / HTML 가져오기
-              </button>
+                <Upload size={15} />{translate("Markdown / HTML 가져오기")}</button>
               {api.previewMarkdownFolder && !shared && <button type="button" className="button"
-                disabled={!workspace || readonly || busy} onClick={() => { setSettings(false); void openMarkdownFolder(); }}>Markdown 폴더 가져오기</button>}
+                disabled={!workspace || readonly || busy} onClick={() => { setSettings(false); void openMarkdownFolder(); }}>{translate("Markdown 폴더 가져오기")}</button>}
             </>}
             {settingsSection === "about" && <>
             <div className="license-setting">
@@ -2647,20 +2575,20 @@ export default function App() {
                 id="license-button"
                 className="button"
                 onClick={() => setSettings("license")}
-              >
-                라이선스 정보
-              </button>
+              >{translate("라이선스 정보")}</button>
             </div>
             {updateState && (
               <>
-                <h3 id="settings-update" tabIndex={-1}>앱 업데이트 · {updateState.version}</h3>
-                <p role="status">{updateState.message}</p>
+                <h3 id="settings-update" tabIndex={-1}>{translate("앱 업데이트 ·") + " "}{updateState.version}</h3>
+                <p role="status">{updateState.message.startsWith("다운로드 ") && updateState.status === "downloading"
+                  ? translate("다운로드 {0}%", updateState.message.slice("다운로드 ".length, -1))
+                  : translate(updateState.message)}</p>
                 {updateState.recovery && <details className="update-recovery">
-                  <summary>마지막 업데이트 · {updateState.recovery.outcome==="installed"?"새 버전 실행":updateState.recovery.outcome==="previous"?"이전 버전 유지":"다른 버전 실행"}</summary>
-                  <p>현재 {updateState.recovery.current} · 설치 시도 {updateState.recovery.from} → {updateState.recovery.target}</p>
+                  <summary>{translate("마지막 업데이트 ·") + " "}{updateState.recovery.outcome==="installed"?translate("새 버전 실행"):updateState.recovery.outcome==="previous"?translate("이전 버전 유지"):translate("다른 버전 실행")}</summary>
+                  <p>{translate("현재") + " "}{updateState.recovery.current}{" " + translate("· 설치 시도") + " "}{updateState.recovery.from} → {updateState.recovery.target}</p>
                   <small>{new Date(updateState.recovery.at).toLocaleString()}</small>
                   {api.dismissUpdateRecovery && <button type="button" disabled={updateState.status==="installing"}
-                    onClick={()=>void action(async()=>setUpdateState(await api.dismissUpdateRecovery!()))}>확인 완료</button>}
+                    onClick={()=>void action(async()=>setUpdateState(await api.dismissUpdateRecovery!()))}>{translate("확인 완료")}</button>}
                 </details>}
                 <div
                   className="row"
@@ -2677,9 +2605,7 @@ export default function App() {
                         setUpdateState(await api.checkUpdate!()),
                       )
                     }
-                  >
-                    업데이트 확인
-                  </button>
+                  >{translate("업데이트 확인")}</button>
                   {updateState.status === "available" && (
                     <button
                       className="button"
@@ -2688,9 +2614,7 @@ export default function App() {
                           setUpdateState(await api.downloadUpdate!()),
                         )
                       }
-                    >
-                      다운로드
-                    </button>
+                    >{translate("다운로드")}</button>
                   )}
                   {updateState.status === "ready" && (
                     <button
@@ -2699,9 +2623,7 @@ export default function App() {
                         if (await flush())
                           await action(async () => api.installUpdate!());
                       }}
-                    >
-                      저장하고 다시 시작
-                    </button>
+                    >{translate("저장하고 다시 시작")}</button>
                   )}
                 </div>
               </>
@@ -2711,8 +2633,8 @@ export default function App() {
             <div className="planned">
               <Building2 size={19} />
               <div>
-                <h3 id="settings-organization" tabIndex={-1}>조직 연결</h3>
-                <p>{shared ? workspace?.name + " · 사용 중" : "SSO로 조직 워크스페이스에 연결"}</p>
+                <h3 id="settings-organization" tabIndex={-1}>{translate("조직 연결")}</h3>
+                <p>{shared ? workspace?.name + (" " + translate("· 사용 중")) : translate("SSO로 조직 워크스페이스에 연결")}</p>
               </div>
               <button
                 className="button"
@@ -2722,13 +2644,9 @@ export default function App() {
                     setOrganizationPanel(true);
                   }
                 }}
-              >
-                연결 관리
-              </button>
+              >{translate("연결 관리")}</button>
             </div>
-            <p className="small-text">
-              조직 문서는 기기의 별도 캐시와 변경 대기열에 저장됩니다.
-            </p>
+            <p className="small-text">{translate("조직 문서는 기기의 별도 캐시와 변경 대기열에 저장됩니다.")}</p>
             </>}
             </div>
           </section>
@@ -2741,7 +2659,7 @@ export default function App() {
         select(result.note);
         setView("note");
         setEdit(false);
-        setNotice(result.warnings.join(" ") || "시트를 가져왔습니다.");
+        setNotice(result.warnings.join(" ") || translate("시트를 가져왔습니다."));
       }} />}
       {markdownFolder && <MarkdownFolderPreview preview={markdownFolder} close={imported => {
         setMarkdownFolder(undefined);
@@ -2752,7 +2670,7 @@ export default function App() {
           select(next.notes.find(note => note.id === imported[0].id) || imported[0]);
           setView("note");
           setEdit(false);
-          setNotice(`${imported.length}개 페이지를 가져왔습니다.`);
+          setNotice(translate("{0}개 페이지를 가져왔습니다.", imported.length));
         });
       }} />}
       {sheetFolderReview && <SheetFolderReview review={sheetFolderReview} close={result => {
@@ -2761,7 +2679,7 @@ export default function App() {
         void action(async () => {
           setWorkspace(await api.refresh());
           if (result.note) { select(result.note); setView("note"); setEdit(false); }
-          setNotice([`${result.saved}개 페이지 갱신`, ...result.messages].join(" · "));
+          setNotice([translate("{0}개 페이지 갱신", result.saved), ...result.messages].join(" · "));
         });
       }} />}
     </div>

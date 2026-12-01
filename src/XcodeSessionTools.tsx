@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useRef,useState } from "react";
 import { diffLines } from "diff";
 import { api } from "./api";
@@ -20,7 +21,7 @@ export default function XcodeSessionTools({session,page,access,readonly,onImport
   function download() {
     setStatus("");
     try {
-      const title=access.notes.find(note=>note.id===page)?.title || "xcode 세션";
+      const title=access.notes.find(note=>note.id===page)?.title || translate("xcode 세션");
       const url=URL.createObjectURL(new Blob([exportSession(session,title,attachments)],{type:"application/json"}));
       const link=document.createElement("a");
       link.href=url;link.download="xcode-session.xdocs.json";link.click();
@@ -35,7 +36,7 @@ export default function XcodeSessionTools({session,page,access,readonly,onImport
       const n=access.notes.find(note=>note.id===id);
       const full=n?.unloaded && api.readNote ? await api.readNote(id) : n;
       const chosen=full && decode(full.body);
-      if(!chosen)throw Error("비교할 세션을 읽을 수 없습니다.");
+      if(!chosen)throw Error(translate("비교할 세션을 읽을 수 없습니다."));
       setComparison(compareSessions(session,chosen));
     } catch(error){setStatus(String(error));}
     finally{setBusy(false);}
@@ -48,37 +49,37 @@ export default function XcodeSessionTools({session,page,access,readonly,onImport
     const offset=Math.max(12,Math.min(left,window.innerWidth-12-width))-left;
     event.currentTarget.style.setProperty("--session-menu-left",offset+"px");
   }}>
-    <summary>세션 관리</summary>
+    <summary>{translate("세션 관리")}</summary>
     <div className="xcode-session-menu">
-      <strong>대화 교환</strong>
-      <label><input type="checkbox" checked={attachments} onChange={event=>setAttachments(event.target.checked)}/> 첨부 텍스트 포함</label>
-      <button type="button" onClick={download}>세션 파일 내보내기</button>
-      {!readonly && <button type="button" disabled={busy} onClick={()=>file.current?.click()}>파일에서 새 세션 만들기</button>}
-      <input ref={file} type="file" accept=".json" aria-label="가져올 세션 파일" hidden onChange={async event=>{
+      <strong>{translate("대화 교환")}</strong>
+      <label><input type="checkbox" checked={attachments} onChange={event=>setAttachments(event.target.checked)}/>{" " + translate("첨부 텍스트 포함")}</label>
+      <button type="button" onClick={download}>{translate("세션 파일 내보내기")}</button>
+      {!readonly && <button type="button" disabled={busy} onClick={()=>file.current?.click()}>{translate("파일에서 새 세션 만들기")}</button>}
+      <input ref={file} type="file" accept=".json" aria-label={translate("가져올 세션 파일")} hidden onChange={async event=>{
         const selected=event.currentTarget.files?.[0];
         event.currentTarget.value="";
         if(!selected)return;
         setBusy(true);setStatus("");
         try {
-          if(selected.size>6_000_000)throw Error("교환 파일은 6 MB 이하를 선택하세요.");
+          if(selected.size>6_000_000)throw Error(translate("교환 파일은 6 MB 이하를 선택하세요."));
           await onImport(importSession(await selected.text()));
         } catch(error){setStatus(String(error));}
         finally{setBusy(false);}
       }}/>
-      <label>분기·세션 비교<select value={other} disabled={busy} onChange={event=>void compare(event.target.value)}>
-        <option value="">세션 선택</option>
+      <label>{translate("분기·세션 비교")}<select value={other} disabled={busy} onChange={event=>void compare(event.target.value)}>
+        <option value="">{translate("세션 선택")}</option>
         {access.notes.filter(note=>note.id!==page && (note.pageKind==="xcode" || note.body.includes("```xdocs-xcode"))).map(note=>
           <option key={note.id} value={note.id}>{note.title}</option>)}
       </select></label>
       {comparison && <div className="session-branch-comparison">
-        <p>같은 대화 {comparison.shared}개 · 이후 비교 {comparison.rows.length}개</p>
-        {turn && <><label>비교할 대화<select value={index} onChange={event=>setIndex(Number(event.target.value))}>
-          {comparison.rows.map((row,i)=><option value={i} key={row.position}>{row.position+1}번째 대화</option>)}
+        <p>{translate("같은 대화") + " "}{comparison.shared}{translate("개 · 이후 비교") + " "}{comparison.rows.length}개</p>
+        {turn && <><label>{translate("비교할 대화")}<select value={index} onChange={event=>setIndex(Number(event.target.value))}>
+          {comparison.rows.map((row,i)=><option value={i} key={row.position}>{row.position+1}{translate("번째 대화")}</option>)}
         </select></label>
-          <p>현재 · {turn.left.slice(0,140) || "대화 없음"}</p><p>비교 · {turn.right.slice(0,140) || "대화 없음"}</p>
-          {changes ? <pre aria-label="답변 차이">{changes.filter(change=>change.added || change.removed).slice(0,100).map((change,i)=>
+          <p>{translate("현재 ·") + " "}{turn.left.slice(0,140) || translate("대화 없음")}</p><p>{translate("비교 ·") + " "}{turn.right.slice(0,140) || translate("대화 없음")}</p>
+          {changes ? <pre aria-label={translate("답변 차이")}>{changes.filter(change=>change.added || change.removed).slice(0,100).map((change,i)=>
             <span key={i} className={change.added?"live-added":"live-removed"}>{change.value}</span>)}</pre>
-            : <p>답변이 길어 차이 계산 시간을 초과했습니다.</p>}
+            : <p>{translate("답변이 길어 차이 계산 시간을 초과했습니다.")}</p>}
         </>}
       </div>}
       {status && <p role="alert">{status}</p>}

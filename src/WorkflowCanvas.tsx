@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useEditorPosition } from "./useEditorPosition";
 import {createTwoFilesPatch} from "diff";
 import CanvasSearch from "./CanvasSearch";
@@ -97,10 +98,10 @@ export function WorkflowCanvas({
   }
   return (
     <section data-search-scope>
-      <h1>{templates[model.kind].label} 캔버스</h1>
+      <h1>{templates[model.kind].label}{" " + translate("캔버스")}</h1>
       <div className="canvas-findbar">
         <CanvasSearch
-          label="블록 찾기"
+          label={translate("블록 찾기")}
           disabled={draft !== null}
           entries={nodes.map((n) => ({
             id: n.id,
@@ -115,9 +116,7 @@ export function WorkflowCanvas({
           className="button"
           disabled={readonly || draft !== null}
           onClick={() => input.current?.click()}
-        >
-          원본 가져오기
-        </button>
+        >{translate("원본 가져오기")}</button>
         <input
           ref={input}
           type="file"
@@ -127,7 +126,7 @@ export function WorkflowCanvas({
             if (!f) return;
             try {
               if (f.size > 500000)
-                throw Error("500 KB 이하 파일을 선택하세요.");
+                throw Error(translate("500 KB 이하 파일을 선택하세요."));
               const src = new TextDecoder("utf-8", {
                 fatal: true,
                 ignoreBOM: true,
@@ -135,7 +134,7 @@ export function WorkflowCanvas({
               workflowNodes(model.kind, src);
               if (
                 window.confirm(
-                  "현재 캔버스를 선택한 파일로 교체합니다. 원본 내용은 이 노트에 저장되며 조직 보관함에서는 동기화됩니다.",
+                  translate("현재 캔버스를 선택한 파일로 교체합니다. 원본 내용은 이 노트에 저장되며 조직 보관함에서는 동기화됩니다."),
                 )
               ) {
                 onChange({ ...model, source: src, positions: {} });
@@ -160,25 +159,19 @@ export function WorkflowCanvas({
               setError(String(e));
             }
           }}
-        >
-          블록 추가
-        </button>
+        >{translate("블록 추가")}</button>
         <button
           className="button"
           disabled={draft !== null}
           onClick={() => {prepareSwitch("file");setFull(true);}}
-        >
-          전체 원문
-        </button>
-        <button className="button" disabled={draft !== null} onClick={download}>
-          파일 내보내기
-        </button>
+        >{translate("전체 원문")}</button>
+        <button className="button" disabled={draft !== null} onClick={download}>{translate("파일 내보내기")}</button>
       </div>
-      <details open={showDiff} onToggle={e=>setShowDiff(e.currentTarget.open)}><summary>열 때의 원본과 비교</summary>
-        {showDiff && (baseline.current===source ? <p>저장된 변경이 없습니다.</p> :
+      <details open={showDiff} onToggle={e=>setShowDiff(e.currentTarget.open)}><summary>{translate("열 때의 원본과 비교")}</summary>
+        {showDiff && (baseline.current===source ? <p>{translate("저장된 변경이 없습니다.")}</p> :
           <pre className="review-diff">{createTwoFilesPatch(templates[model.kind].name,templates[model.kind].name,baseline.current,source)}</pre>)}
       </details>
-      {dependencyIssues.length>0 && <section aria-label="작업 의존성 검사"><strong>작업 의존성 확인</strong><ul>{dependencyIssues.map(issue=><li key={issue}>{issue}</li>)}</ul></section>}
+      {dependencyIssues.length>0 && <section aria-label={translate("작업 의존성 검사")}><strong>{translate("작업 의존성 확인")}</strong><ul>{dependencyIssues.map(issue=><li key={issue}>{issue}</li>)}</ul></section>}
       {(error || parsed.error) && <p role="alert">{error || parsed.error}</p>}
       <div
         style={{
@@ -255,9 +248,9 @@ export function WorkflowCanvas({
               onClick={() => showBlock(n.id)}
             >
               <span>
-                <small>{n.type}{n.features?.uses ? " · 재사용" : ""}{n.features?.matrix ? " · 매트릭스" : ""}
-                  {n.features?.parallel ? " · 병렬" : ""}{n.features?.branch ? " · 병렬 분기" : ""}
-                  {n.features?.conditions?.length ? " · 조건" : ""}</small>
+                <small>{n.type}{n.features?.uses ? (" " + translate("· 재사용")) : ""}{n.features?.matrix ? (" " + translate("· 매트릭스")) : ""}
+                  {n.features?.parallel ? (" " + translate("· 병렬")) : ""}{n.features?.branch ? (" " + translate("· 병렬 분기")) : ""}
+                  {n.features?.conditions?.length ? (" " + translate("· 조건")) : ""}</small>
                 <strong>{n.label}</strong>
               </span>
             </button>
@@ -265,27 +258,27 @@ export function WorkflowCanvas({
         </div>
       </div>
       {active?.features && <details className="workflow-features" open>
-        <summary>{active.label} · 실행 구조</summary>
-        {active.features.uses && <p>재사용 워크플로 · <code>{active.features.uses}</code></p>}
+        <summary>{active.label}{" " + translate("· 실행 구조")}</summary>
+        {active.features.uses && <p>{translate("재사용 워크플로 ·") + " "}<code>{active.features.uses}</code></p>}
         {active.features.matrix && <div>
-          {active.features.matrix.unresolved ? <p>실행 시 결정되는 매트릭스</p> :
-            active.features.matrix.overflow ? <p>매트릭스가 256개 조합을 넘습니다.</p> : <>
-              <p>매트릭스 · {active.features.matrix.rows.length}개 조합</p>
+          {active.features.matrix.unresolved ? <p>{translate("실행 시 결정되는 매트릭스")}</p> :
+            active.features.matrix.overflow ? <p>{translate("매트릭스가 256개 조합을 넘습니다.")}</p> : <>
+              <p>{translate("매트릭스 ·") + " "}{active.features.matrix.rows.length}{translate("개 조합")}</p>
               <pre>{active.features.matrix.rows.slice(0,20).map((row:Record<string,unknown>)=>JSON.stringify(row)).join("\n")}</pre>
-              {active.features.matrix.rows.length>20 && <p>앞의 20개 조합을 미리 표시합니다.</p>}
+              {active.features.matrix.rows.length>20 && <p>{translate("앞의 20개 조합을 미리 표시합니다.")}</p>}
             </>}
         </div>}
-        {active.features.parallel && <p>하위 Stage를 병렬로 실행하는 블록</p>}
-        {active.features.branch && <p>병렬 블록 안의 Stage</p>}
+        {active.features.parallel && <p>{translate("하위 Stage를 병렬로 실행하는 블록")}</p>}
+        {active.features.branch && <p>{translate("병렬 블록 안의 Stage")}</p>}
         {active.features.conditions?.map((range:{start:number;end:number},index:number)=><pre key={index}>{source.slice(range.start,range.end)}</pre>)}
       </details>}
       {(full || active || !nodes.length) && (
         <div>
           <label className="workflow-source">
-            {full || !active ? "전체 원문" : active.label + " 블록"}
+            {full || !active ? translate("전체 원문") : active.label + (" " + translate("블록"))}
             <textarea
               key={sourceKey} ref={editor}
-              aria-label="캔버스 코드"
+              aria-label={translate("캔버스 코드")}
               style={{
                 width: "100%",
                 minHeight: 210,
@@ -316,12 +309,8 @@ export function WorkflowCanvas({
                           source.slice(active.end),
                   )
                 }
-              >
-                수정 적용
-              </button>
-              <button className="button" onClick={() => setDraft(null)}>
-                취소
-              </button>
+              >{translate("수정 적용")}</button>
+              <button className="button" onClick={() => setDraft(null)}>{translate("취소")}</button>
             </div>
           )}
         </div>

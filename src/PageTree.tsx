@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import {sessionStatus,type SessionActivity} from "./xcode-run";
 import { useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import { placePopup } from "./popup-position";
@@ -174,7 +175,7 @@ export default function PageTree({
     if(template)next[folder]=template;
     else delete next[folder];
     try {localStorage.setItem(templateKey,JSON.stringify(next));setFolderTemplates(next);}
-    catch {setMessage("기본 페이지 템플릿을 저장할 수 없습니다.");}
+    catch {setMessage(translate("기본 페이지 템플릿을 저장할 수 없습니다."));}
   }
   function configureFolder(key:string, sessions:boolean) {
     const next = new Set(sessionFolders);
@@ -183,7 +184,7 @@ export default function PageTree({
       localStorage.setItem(preferenceKey,JSON.stringify([...next]));
       setSessionFolders(next);
       setMoving("");
-    } catch { setMessage("폴더 기본 동작을 저장할 수 없습니다."); }
+    } catch { setMessage(translate("폴더 기본 동작을 저장할 수 없습니다.")); }
   }
   const activePath = useMemo(() => {
     const chain = [];
@@ -277,7 +278,7 @@ export default function PageTree({
     try {
       for (const original of action === "undo" ? moves.slice().reverse() : moves) {
         const move = action === "undo" ? { id:original.id, before:original.after, after:original.before } : original;
-        if (!(await onMove(move.id, move.before, move.after))) throw Error("페이지 위치가 변경되었습니다. 현재 트리를 확인하세요.");
+        if (!(await onMove(move.id, move.before, move.after))) throw Error(translate("페이지 위치가 변경되었습니다. 현재 트리를 확인하세요."));
         applied.push(move);
       }
       const { undo, redo } = history.current;
@@ -293,7 +294,7 @@ export default function PageTree({
         try { if (!(await onMove(move.id, move.after, move.before))) unreverted++; }
         catch { unreverted++; }
       }
-      setMessage(unreverted ? `${String(err)} ${unreverted}개 페이지를 되돌리지 못했습니다.` : String(err));
+      setMessage(unreverted ? translate("{0} {1}개 페이지를 되돌리지 못했습니다.", String(err), unreverted) : String(err));
       return false;
     } finally {
       lock.current = false;
@@ -310,7 +311,7 @@ export default function PageTree({
       return true;
     });
     if (!top.length) return;
-    if (top.some(entry => !allowed(entry, dest))) { setMessage("선택한 폴더의 하위에는 이동할 수 없습니다."); return; }
+    if (top.some(entry => !allowed(entry, dest))) { setMessage(translate("선택한 폴더의 하위에는 이동할 수 없습니다.")); return; }
     setBulkBusy(true);
     try {
       const names = new Set(top.map(entry => entry.page!.id));
@@ -331,11 +332,11 @@ export default function PageTree({
   }
   async function tagSelection() {
     const tag = bulkTag.trim().replace(/^#/, "");
-    if (!/^[\p{L}\p{N}_-]{1,48}$/u.test(tag)) { setMessage("공백 없이 글자, 숫자, 밑줄, 하이픈으로 태그를 입력하세요."); return; }
+    if (!/^[\p{L}\p{N}_-]{1,48}$/u.test(tag)) { setMessage(translate("공백 없이 글자, 숫자, 밑줄, 하이픈으로 태그를 입력하세요.")); return; }
     setBulkBusy(true);
     try {
       const { saved, failed } = await onTag([...bulkPages], tag);
-      setMessage(`${saved}개 페이지에 태그를 반영했습니다.${failed.length ? " 실패 · " + failed.join(", ") : ""}`);
+      setMessage([translate("{0}개 페이지에 태그를 반영했습니다.", saved), failed.length ? translate("실패 · {0}", failed.join(", ")) : ""].filter(Boolean).join(" "));
     } catch (cause) { setMessage(String(cause)); }
     finally { setBulkBusy(false); }
   }
@@ -374,7 +375,7 @@ export default function PageTree({
     setHint({text:displayPath(entry),x:Math.min(rect.left,Math.max(8,window.innerWidth-300)),y:Math.max(8,Math.min(rect.bottom+3,window.innerHeight-84))});
   }
   return (
-    <nav onScroll={()=>{ setHint(undefined); setMoving(""); }} className="note-list page-tree" aria-label="보관함 페이지" tabIndex={-1}
+    <nav onScroll={()=>{ setHint(undefined); setMoving(""); }} className="note-list page-tree" aria-label={translate("보관함 페이지")} tabIndex={-1}
       onKeyDown={event => {
         if (readonly || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey ||
           (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input, textarea, select")))) return;
@@ -388,17 +389,17 @@ export default function PageTree({
       {!readonly && notes.length > 1 && <div className="tree-bulk">
         <button type="button" aria-pressed={bulkEnabled} onClick={() => {
           setBulkEnabled(!bulkEnabled); setBulkPages(new Set()); setBulkFolder("@");
-        }} disabled={bulkBusy}>{bulkEnabled ? "여러 페이지 선택 닫기" : "여러 페이지 선택"}</button>
+        }} disabled={bulkBusy}>{bulkEnabled ? translate("여러 페이지 선택 닫기") : translate("여러 페이지 선택")}</button>
         {bulkEnabled && <div className="tree-bulk-controls">
-          <span aria-live="polite">{bulkPages.size}개 선택</span>
-          {[...bulkPages].some(id => { const note = pages.get(id)?.page; return note && isFolderPage(note); }) && <small>폴더를 이동하면 하위 페이지도 함께 이동합니다.</small>}
-          <label>이동할 폴더<select value={bulkFolder} disabled={bulkBusy} onChange={event => setBulkFolder(event.target.value)}>
-            <option value="@">개인 보관함</option>{[...pages.values()].filter(entry => entry.page && isFolderPage(entry.page) && entry.page.role !== "reader").map(entry =>
+          <span aria-live="polite">{bulkPages.size}{translate("개 선택")}</span>
+          {[...bulkPages].some(id => { const note = pages.get(id)?.page; return note && isFolderPage(note); }) && <small>{translate("폴더를 이동하면 하위 페이지도 함께 이동합니다.")}</small>}
+          <label>{translate("이동할 폴더")}<select value={bulkFolder} disabled={bulkBusy} onChange={event => setBulkFolder(event.target.value)}>
+            <option value="@">{translate("개인 보관함")}</option>{[...pages.values()].filter(entry => entry.page && isFolderPage(entry.page) && entry.page.role !== "reader").map(entry =>
               <option value={entry.page!.id} key={entry.key}>{displayPath(entry)}</option>)}
           </select></label>
-          <button type="button" disabled={!bulkPages.size || bulkBusy} onClick={() => void moveSelection()}>선택한 페이지 이동</button>
-          <label>일괄 태그<input value={bulkTag} maxLength={49} disabled={bulkBusy} onChange={event => setBulkTag(event.target.value)} /></label>
-          <button type="button" disabled={!bulkPages.size || bulkBusy || !bulkTag.trim()} onClick={() => void tagSelection()}>선택한 페이지에 태그 추가</button>
+          <button type="button" disabled={!bulkPages.size || bulkBusy} onClick={() => void moveSelection()}>{translate("선택한 페이지 이동")}</button>
+          <label>{translate("일괄 태그")}<input value={bulkTag} maxLength={49} disabled={bulkBusy} onChange={event => setBulkTag(event.target.value)} /></label>
+          <button type="button" disabled={!bulkPages.size || bulkBusy || !bulkTag.trim()} onClick={() => void tagSelection()}>{translate("선택한 페이지에 태그 추가")}</button>
         </div>}
       </div>}
       {rows
@@ -407,7 +408,7 @@ export default function PageTree({
           const n = e.page,
             open = !closed.has(e.key),
             folder = !n || isFolderPage(n),
-            quickLabel = notes.some(note=>note.id===folderTemplates[e.key] && !isFolderPage(note)) ? "기본 템플릿으로 추가" : sessionFolders.has(e.key) ? "새 xcode 세션" : "새 노트",
+            quickLabel = notes.some(note=>note.id===folderTemplates[e.key] && !isFolderPage(note)) ? translate("기본 템플릿으로 추가") : sessionFolders.has(e.key) ? translate("새 xcode 세션") : translate("새 노트"),
             kind = folder ? "folder" : pageKind(n!),
             Icon = icons[kind] || FileText;
           const activity = n && phases.get(n.id);
@@ -458,7 +459,7 @@ export default function PageTree({
                     const dest = e.parent!;
                     if (dest.key.startsWith("f:") && dest !== source.parent) {
                       setMessage(
-                        "파일 폴더 사이에서는 대상 페이지 안으로 끌어 이동하세요.",
+                        translate("파일 폴더 사이에서는 대상 페이지 안으로 끌어 이동하세요."),
                       );
                       return;
                     }
@@ -473,7 +474,7 @@ export default function PageTree({
                 {e.children.length > 0 ? (
                   <button
                     className="page-toggle"
-                    aria-label={e.name + (open ? " 접기" : " 펼치기")}
+                    aria-label={e.name + (open ? (" " + translate("접기")) : (" " + translate("펼치기")))}
                     aria-expanded={open}
                     onClick={() => toggle(e.key)}
                   >
@@ -506,7 +507,7 @@ export default function PageTree({
                       else next = rows.findIndex(row => row.entry === e.parent);
                     } else if (key === "F2" && n && !readonly && n.role !== "reader") onRename(n);
                     else if (key === "F10" && event.shiftKey) {
-                      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[title="페이지 메뉴"]')?.click();
+                      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>("[data-page-menu]")?.click();
                     } else return;
                     event.preventDefault();
                     if (next !== index && rows[next]) {
@@ -520,10 +521,10 @@ export default function PageTree({
                   title={
                     n
                       ? (isFolderPage(n)
-                          ? "폴더 · "
+                          ? (translate("폴더 ·") + " ")
                           : isCanvas(n)
-                            ? "캔버스 · "
-                            : "노트 · ") + n.path
+                            ? (translate("캔버스 ·") + " ")
+                            : (translate("노트 ·") + " ")) + n.path
                       : e.name
                   }
 
@@ -550,8 +551,9 @@ export default function PageTree({
                 {!readonly && n?.role !== "reader" && (
                   <button
                     className="page-add"
-                    title="페이지 메뉴"
-                    aria-label={e.name + " 페이지 메뉴"}
+                    data-page-menu
+                    title={translate("페이지 메뉴")}
+                    aria-label={e.name + (" " + translate("페이지 메뉴"))}
                     aria-expanded={moving === e.key}
                     onClick={event => togglePopup(event.currentTarget,e.key)}
                   >
@@ -561,9 +563,9 @@ export default function PageTree({
                 {!readonly && n?.role !== "reader" && (
                   <button
                     className="page-add"
-                    title={folder ? quickLabel : "하위 페이지 추가"}
+                    title={folder ? quickLabel : translate("하위 페이지 추가")}
                     aria-label={
-                      e.name + (folder ? " " + quickLabel : " 하위 페이지 추가")
+                      e.name + (folder ? " " + quickLabel : (" " + translate("하위 페이지 추가")))
                     }
                     onClick={() => {
                       setMoving("");
@@ -578,14 +580,14 @@ export default function PageTree({
                   </button>
                 )}
                 {folder && !readonly && n?.role !== "reader" && <button className="page-add"
-                  title="폴더 추가 옵션" aria-label={e.name+" 추가 옵션"} aria-expanded={moving === "options:"+e.key}
+                  title={translate("폴더 추가 옵션")} aria-label={e.name+(" " + translate("추가 옵션"))} aria-expanded={moving === "options:"+e.key}
                   onClick={event => togglePopup(event.currentTarget,"options:"+e.key)}><ChevronDown size={12}/></button>}
               </div>
               {moving === e.key && (
                 <div
                   className="page-move page-popup"
                   role="group"
-                  aria-label={e.name + " 작업"}
+                  aria-label={e.name + (" " + translate("작업"))}
                   ref={popup}
                   onKeyDown={(ev) => {
                     if (ev.key === "Escape") {
@@ -601,7 +603,7 @@ export default function PageTree({
                         onRename(n);
                       }}
                     >
-                      {folder ? "폴더 이름 변경" : "이름 변경"}
+                      {folder ? translate("폴더 이름 변경") : translate("이름 변경")}
                     </button>
                   )}
                   <button
@@ -616,32 +618,28 @@ export default function PageTree({
                       }
                       onTrash(e.name, items.reverse(), folder);
                     }}
-                  >
-                    휴지통으로 이동
-                  </button>
+                  >{translate("휴지통으로 이동")}</button>
                 </div>
               )}
-              {moving === "options:"+e.key && <div className="page-popup" ref={popup} role="group" aria-label="폴더 추가 옵션"
+              {moving === "options:"+e.key && <div className="page-popup" ref={popup} role="group" aria-label={translate("폴더 추가 옵션")}
                 onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); closePopup(); } }}>
-                <label>+ 기본 동작
-                  <select aria-label="+ 기본 동작" value={sessionFolders.has(e.key) ? "xcode" : "note"}
+                <label>{translate("+ 기본 동작")}<select aria-label={translate("+ 기본 동작")} value={sessionFolders.has(e.key) ? "xcode" : "note"}
                     onChange={event => configureFolder(e.key,event.target.value === "xcode")}>
-                    <option value="note">새 노트</option><option value="xcode">새 xcode 세션</option>
+                    <option value="note">{translate("새 노트")}</option><option value="xcode">{translate("새 xcode 세션")}</option>
                   </select>
                 </label>
-                <label>기본 페이지 템플릿
-                  <select aria-label="기본 페이지 템플릿" value={folderTemplates[e.key] || ""} onChange={event=>storeTemplate(e.key,event.target.value)}>
-                    <option value="">사용 안 함</option>
+                <label>{translate("기본 페이지 템플릿")}<select aria-label={translate("기본 페이지 템플릿")} value={folderTemplates[e.key] || ""} onChange={event=>storeTemplate(e.key,event.target.value)}>
+                    <option value="">{translate("사용 안 함")}</option>
                     {notes.filter(note=>!isFolderPage(note)).map(note=><option key={note.id} value={note.id}>{note.title}</option>)}
                   </select>
                 </label>
-                {n && <button onClick={() => {setMoving("");setMenu(n.id);}}>하위 페이지 추가</button>}
+                {n && <button onClick={() => {setMoving("");setMenu(n.id);}}>{translate("하위 페이지 추가")}</button>}
               </div>}
               {n && menu === n.id && (
                 <select
                   autoFocus
                   className="nav-item"
-                  aria-label="하위 페이지 유형"
+                  aria-label={translate("하위 페이지 유형")}
                   value=""
                   onChange={(e) => {
                     const kind = e.target.value as PageKind;
@@ -651,14 +649,14 @@ export default function PageTree({
                     }
                   }}
                 >
-                  <option value="">하위 페이지 유형 선택</option>
-                  <option value="folder">폴더</option>
-                  <option value="note">노트</option>
-                  <option value="sheet">시트 테이블</option>
-                  <option value="xcode">xcode 세션</option>
+                  <option value="">{translate("하위 페이지 유형 선택")}</option>
+                  <option value="folder">{translate("폴더")}</option>
+                  <option value="note">{translate("노트")}</option>
+                  <option value="sheet">{translate("시트 테이블")}</option>
+                  <option value="xcode">{translate("xcode 세션")}</option>
                   <option value="analyzer">Analyzer</option>
                   <option value="builder">Harness</option>
-                  <option value="architecture">xinfra 캔버스</option>
+                  <option value="architecture">{translate("xinfra 캔버스")}</option>
                   {Object.entries(templates).map(([k, t]) => (
                     <option key={k} value={k}>
                       {t.label}
@@ -672,22 +670,18 @@ export default function PageTree({
       {hint && <div className="tree-path-hint" role="tooltip" style={{left:hint.x,top:hint.y}}>{hint.text}</div>}
       {message && <p role="alert">{message}</p>}
       {!notes.length && (
-        <p className="sidebar-empty">첫 페이지를 만들어 보세요.</p>
+        <p className="sidebar-empty">{translate("첫 페이지를 만들어 보세요.")}</p>
       )}
       {rows.length > limit && (
         <div className="sheet-pages">
-          <button disabled={!current} onClick={() => setPage(current - 1)}>
-            이전
-          </button>
+          <button disabled={!current} onClick={() => setPage(current - 1)}>{translate("이전")}</button>
           <span>
             {current + 1} / {Math.ceil(rows.length / limit)}
           </span>
           <button
             disabled={(current + 1) * limit >= rows.length}
             onClick={() => setPage(current + 1)}
-          >
-            다음
-          </button>
+          >{translate("다음")}</button>
         </div>
       )}
     </nav>

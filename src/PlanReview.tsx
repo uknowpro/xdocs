@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PlanComparison from "./PlanComparison";
 import { architectureEdges } from "../shared/architecture.mjs";
@@ -77,10 +78,10 @@ export default function PlanReview({
   const [limit,setLimit] = useState(40);
   useEffect(()=>setLimit(40),[moduleFilter,actionFilter,search,display]);
   const summary = [
-    "생성",
-    "수정",
-    "교체",
-    "삭제",
+    translate("생성"),
+    translate("수정"),
+    translate("교체"),
+    translate("삭제"),
     ...new Set(rows.map((row) => row.action)),
   ].filter((v, i, a) => a.indexOf(v) === i);
   function clearSelection() {
@@ -118,17 +119,17 @@ export default function PlanReview({
           .map((n) => n.label);
         lines.push(
           id
-            ? "도면 리소스 · " +
+            ? (translate("도면 리소스 ·") + " ") +
                 text(model.nodes.find((n) => n.id === id)!.label)
             : call
-              ? "도면 모듈 · " + text(call.address)
-              : "도면에 대응하는 리소스 없음",
+              ? (translate("도면 모듈 ·") + " ") + text(call.address)
+              : translate("도면에 대응하는 리소스 없음"),
           "",
         );
         if (linked.length)
-          lines.push("직접 참조하는 리소스 · " + text(linked.join(", ")), "");
+          lines.push((translate("직접 참조하는 리소스 ·") + " ") + text(linked.join(", ")), "");
         if (row.action === "교체")
-          lines.push("교체 근거 · " + text(reason(row)), "");
+          lines.push((translate("교체 근거 ·") + " ") + text(reason(row)), "");
         for (const f of row.fields)
           lines.push(
             "- " + text(f.key) + " · " + text(f.before) + " → " + text(f.after),
@@ -136,7 +137,7 @@ export default function PlanReview({
         lines.push("");
       }
       lines.push(
-        "## 확인할 사항",
+        translate("## 확인할 사항"),
         "",
         ...checklist
           .split("\n")
@@ -145,7 +146,7 @@ export default function PlanReview({
       );
       await saveReview(lines.join("\n"));
       setChecked(new Set());
-      setStatus("검토 노트를 저장했습니다.");
+      setStatus(translate("검토 노트를 저장했습니다."));
     } catch (e) {
       setStatus(String(e));
     } finally {
@@ -157,9 +158,9 @@ export default function PlanReview({
     return (
       [
         ...paths,
-        ...(row.wholeReplacement ? ["리소스 전체"] : []),
+        ...(row.wholeReplacement ? [translate("리소스 전체")] : []),
         ...(row.reason ? [row.reason] : []),
-      ].join(" · ") || "계획에 사유 없음"
+      ].join(" · ") || translate("계획에 사유 없음")
     );
   }
   const generation = useRef(0);
@@ -175,10 +176,8 @@ export default function PlanReview({
   }, [rows, selected]);
   return (
     <details ref={panel} className="arch-review-issues">
-      <summary>Terraform plan 검토</summary>
-      <label>
-        로컬 plan JSON
-        <input
+      <summary>{translate("Terraform plan 검토")}</summary>
+      <label>{translate("로컬 plan JSON")}<input
           type="file"
           accept=".json"
           onChange={async (e) => {
@@ -188,18 +187,18 @@ export default function PlanReview({
             const ticket = ++generation.current;
             clearSelection();
             setRows([]);
-            setStatus("읽는 중…");
+            setStatus(translate("읽는 중…"));
             try {
               if (file.size > 32 * 1024 * 1024) throw Error();
               const next = reviewPlan(JSON.parse(await file.text()));
               if (ticket === generation.current) {
                 setRows(next);
-                setStatus(file.name + " · " + next.length + "개 항목");
+                setStatus(file.name + " · " + next.length + translate("개 항목"));
               }
             } catch {
               if (ticket === generation.current)
                 setStatus(
-                  "plan JSON을 읽지 못했습니다. 형식과 크기(최대 32 MiB)를 확인하세요.",
+                  translate("plan JSON을 읽지 못했습니다. 형식과 크기(최대 32 MiB)를 확인하세요."),
                 );
             }
           }}
@@ -214,20 +213,18 @@ export default function PlanReview({
             setRows([]);
             setStatus("");
           }}
-        >
-          계획 닫기
-        </button>
+        >{translate("계획 닫기")}</button>
       )}
       {rows.length > 0 && (
         <>
-          <div className="segmented" role="group" aria-label="plan 표시 단위">
+          <div className="segmented" role="group" aria-label={translate("plan 표시 단위")}>
             <button type="button" className={display==="declarations"?"selected":""} aria-pressed={display==="declarations"}
-              onClick={()=>onDisplay("declarations")}>선언별</button>
+              onClick={()=>onDisplay("declarations")}>{translate("선언별")}</button>
             <button type="button" className={display==="instances"?"selected":""} aria-pressed={display==="instances"}
-              onClick={()=>onDisplay("instances")}>인스턴스별</button>
+              onClick={()=>onDisplay("instances")}>{translate("인스턴스별")}</button>
           </div>
           <PlanComparison key={generation.current} before={rows}/>
-          <p aria-label="작업 건수">
+          <p aria-label={translate("작업 건수")}>
             {summary
               .map(
                 (action) =>
@@ -237,39 +234,33 @@ export default function PlanReview({
               )
               .join(" · ")}
           </p>
-          <label>
-            모듈 경로
-            <select
-              aria-label="모듈 경로"
+          <label>{translate("모듈 경로")}<select
+              aria-label={translate("모듈 경로")}
               value={moduleFilter}
               onChange={(e) => setModuleFilter(e.target.value)}
             >
-              <option value="*">전체 모듈</option>
+              <option value="*">{translate("전체 모듈")}</option>
               {[...new Set(rows.map((r) => r.module))].map((m) => (
                 <option key={m} value={m}>
-                  {m || "루트 모듈"}
+                  {m || translate("루트 모듈")}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            작업 필터
-            <select
-              aria-label="작업 필터"
+          <label>{translate("작업 필터")}<select
+              aria-label={translate("작업 필터")}
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
             >
-              <option value="">전체 작업</option>
+              <option value="">{translate("전체 작업")}</option>
               {summary.map((a) => (
                 <option key={a}>{a}</option>
               ))}
             </select>
           </label>
-          <label>
-            인스턴스 주소 검색
-            <input value={search} onChange={(e) => setSearch(e.target.value)} />
+          <label>{translate("인스턴스 주소 검색")}<input value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          {!visible.length && <p>일치하는 인스턴스가 없습니다.</p>}
+          {!visible.length && <p>{translate("일치하는 인스턴스가 없습니다.")}</p>}
         </>
       )}
       {display==="declarations" && groups.slice(0,limit).map(([address,entries])=>{
@@ -279,12 +270,12 @@ export default function PlanReview({
         const counts=[...new Set(entries.map(entry=>entry.row.action))].map(action=>
           action + " " + entries.filter(entry=>entry.row.action===action).length).join(" · ");
         return <details key={address}>
-          <summary>{address} · 인스턴스 {entries.length}개</summary>
+          <summary>{address}{" " + translate("· 인스턴스") + " "}{entries.length}개</summary>
           <p>{counts}</p>
-          {(id || call) && <button type="button" onClick={()=>onNode((id || call?.id)!)}>도면에서 선언 보기</button>}
-          {call?.file && <button type="button" onClick={()=>onSource(call.id,call.file!,first.declaration)}>원본 모듈 선언 열기</button>}
+          {(id || call) && <button type="button" onClick={()=>onNode((id || call?.id)!)}>{translate("도면에서 선언 보기")}</button>}
+          {call?.file && <button type="button" onClick={()=>onSource(call.id,call.file!,first.declaration)}>{translate("원본 모듈 선언 열기")}</button>}
           <ul>{entries.slice(0,10).map(entry=><li key={entry.row.address}>{entry.row.action} · {entry.row.address}</li>)}</ul>
-          <button type="button" onClick={()=>{setSearch(first.declaration);onDisplay("instances");}}>인스턴스 상세 보기</button>
+          <button type="button" onClick={()=>{setSearch(first.declaration);onDisplay("instances");}}>{translate("인스턴스 상세 보기")}</button>
         </details>;
       })}
       {display==="instances" && visible.slice(0,limit).map(({ row, index }) => {
@@ -305,42 +296,39 @@ export default function PlanReview({
                   else next.delete(index);
                   setChecked(next);
                 }}
-              />
-              검토에 포함 · {row.address}
+              />{translate("검토에 포함 ·") + " "}{row.address}
             </label>
             <p>
-              {row.module || "루트 모듈"} · {row.declaration} ·{" "}
+              {row.module || translate("루트 모듈")} · {row.declaration} ·{" "}
               {row.index
                 ? (row.index.startsWith('["') ? "for_each " : "count ") +
                   row.index
-                : "단일 인스턴스"}
+                : translate("단일 인스턴스")}
             </p>
-            {row.action === "교체" && <p>교체 근거 · {reason(row)}</p>}
+            {row.action === "교체" && <p>{translate("교체 근거 ·") + " "}{reason(row)}</p>}
             {id ? (
-              <button onClick={() => onNode(id)}>도면에서 보기</button>
+              <button onClick={() => onNode(id)}>{translate("도면에서 보기")}</button>
             ) : call ? (
               <div>
-                <button onClick={() => onNode(call.id)}>
-                  도면에서 모듈 보기 · {call.address}
+                <button onClick={() => onNode(call.id)}>{translate("도면에서 모듈 보기 ·") + " "}{call.address}
                 </button>
                 {call.file && (
                   <button
                     onClick={() =>
                       onSource(call.id, call.file, row.declaration)
                     }
-                  >
-                    선언 열기 · {row.declaration} · {call.file}
+                  >{translate("선언 열기 ·") + " "}{row.declaration} · {call.file}
                   </button>
                 )}
               </div>
             ) : (
-              <p>대응하는 도면 리소스 없음</p>
+              <p>{translate("대응하는 도면 리소스 없음")}</p>
             )}
             {row.fields.map((field) => (
               <div key={field.key}>
                 <strong>{field.key}</strong>
                 {field.replacementPaths.length > 0 && (
-                  <mark>교체 유발 · {field.replacementPaths.join(", ")}</mark>
+                  <mark>{translate("교체 유발 ·") + " "}{field.replacementPaths.join(", ")}</mark>
                 )}
                 <pre>
                   {field.before} → {field.after}
@@ -351,18 +339,15 @@ export default function PlanReview({
         );
       })}
       {(display==="declarations" ? groups.length : visible.length)>limit &&
-        <button onClick={()=>setLimit(limit+40)}>plan 항목 더 보기 ({limit}/{display==="declarations" ? groups.length : visible.length})</button>}
+        <button onClick={()=>setLimit(limit+40)}>{translate("plan 항목 더 보기 (")}{limit}/{display==="declarations" ? groups.length : visible.length})</button>}
       {rows.length > 0 && !readonly && (
         <fieldset disabled={saving}>
-          <label>
-            확인할 사항
-            <textarea
+          <label>{translate("확인할 사항")}<textarea
               value={checklist}
               onChange={(e) => setChecklist(e.target.value)}
             />
           </label>
-          <button disabled={!checked.size} onClick={save}>
-            검토 노트 저장 ({checked.size})
+          <button disabled={!checked.size} onClick={save}>{translate("검토 노트 저장 (")}{checked.size})
           </button>
         </fieldset>
       )}

@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import {
   downloadReview,
   officeReviewMarkdown,
@@ -98,12 +99,12 @@ export default function OfficeForm({
           <div className="office-value-compare" key={hit.label}>
             {proposed !== undefined && (
               <div>
-                <small>제안 값</small>
+                <small>{translate("제안 값")}</small>
                 <p>{String(proposed)}</p>
               </div>
             )}
             <div>
-              <small>출처 값</small>
+              <small>{translate("출처 값")}</small>
               <pre>{hit.value}</pre>
             </div>
             {compareOfficeValue(proposed, hit.value) && (
@@ -115,10 +116,10 @@ export default function OfficeForm({
     ) : sources[id]?.length ? (
       <small>
         {sources[id].join(" · ")}
-        {sources[id][0] !== "직접 입력" ? " · 근거 확인 필요" : ""}
+        {sources[id][0] !== "직접 입력" ? (" " + translate("· 근거 확인 필요")) : ""}
       </small>
     ) : (
-      <small>연결된 근거 없음</small>
+      <small>{translate("연결된 근거 없음")}</small>
     );
   }
   const [values, setValues] = useState<
@@ -186,7 +187,7 @@ export default function OfficeForm({
         setReady(form.identity);
       })
       .catch((err) => {
-        if (current) setNotice("검토 초안을 읽을 수 없습니다. " + String(err));
+        if (current) setNotice((translate("검토 초안을 읽을 수 없습니다.") + " ") + String(err));
       });
     return () => {
       current = false;
@@ -216,7 +217,7 @@ export default function OfficeForm({
       .catch(() => {})
       .then(() => writeOfficeDraft(sessionKey, snapshot));
     void draftWrite.current.catch((err) =>
-      setNotice("검토 초안을 저장하지 못했습니다. " + String(err)),
+      setNotice((translate("검토 초안을 저장하지 못했습니다.") + " ") + String(err)),
     );
   }, [
     ready,
@@ -309,7 +310,7 @@ export default function OfficeForm({
         Array.isArray(data.values) ||
         typeof data.values !== "object"
       )
-        throw Error("values 객체가 필요합니다.");
+        throw Error(translate("values 객체가 필요합니다."));
       setConflicts(
         Object.fromEntries(
           Object.entries(data.conflicts || {}).filter(
@@ -342,10 +343,10 @@ export default function OfficeForm({
           }),
         ),
       );
-      setNotice("제안 값과 출처를 확인하세요.");
+      setNotice(translate("제안 값과 출처를 확인하세요."));
     } catch {
       setNotice(
-        "답변의 JSON을 읽을 수 없습니다. 작성 요청을 다시 보내거나 값을 직접 입력하세요.",
+        translate("답변의 JSON을 읽을 수 없습니다. 작성 요청을 다시 보내거나 값을 직접 입력하세요."),
       );
     }
   }
@@ -379,7 +380,7 @@ export default function OfficeForm({
         form.advanced &&
         (!advanced || Array.isArray(advanced) || typeof advanced !== "object")
       )
-        throw Error("반복 행·조건 데이터는 JSON 객체여야 합니다.");
+        throw Error(translate("반복 행·조건 데이터는 JSON 객체여야 합니다."));
       const fields = form.advanced
         ? Object.keys(advanced).map((id) => ({ id, label: id, original: "" }))
         : form.fields;
@@ -431,7 +432,7 @@ export default function OfficeForm({
   async function inspectCopy(file?: File) {
     if (!form || !file || !preview) return;
     if (file.size > 32 * 1024 * 1024) {
-      setNotice("32MB 이하 작성본을 선택하세요.");
+      setNotice(translate("32MB 이하 작성본을 선택하세요."));
       return;
     }
     try {
@@ -456,24 +457,24 @@ export default function OfficeForm({
         ? await api.renderWordTemplate?.(form.bytes, selected)
         : form.render(selected as typeof values);
       if (data === null) {
-        setNotice("설치를 취소했습니다.");
+        setNotice(translate("설치를 취소했습니다."));
         return;
       }
-      if (!data) throw Error("고급 Word 양식은 데스크톱 앱에서 저장하세요.");
+      if (!data) throw Error(translate("고급 Word 양식은 데스크톱 앱에서 저장하세요."));
       const result = form.verify(data, selected as typeof values);
       setVerification(result);
       if (result.issues.length) {
-        setNotice("검사에서 불일치가 발견되어 작성본 저장을 중단했습니다.");
+        setNotice(translate("검사에서 불일치가 발견되어 작성본 저장을 중단했습니다."));
         return;
       }
-      const filename=form.name.replace(/(\.[^.]+)$/, "-작성본$1");
+      const filename=form.name.replace(/(\.[^.]+)$/, translate("-작성본$1"));
       if(api.saveOfficeCopy){
         const sha256=await officeOutputHash(data);
         const receipt=await api.saveOfficeCopy({filename,bytes:new Uint8Array(data)});
-        if(!receipt){setNotice("작성본 저장을 취소했습니다.");return;}
+        if(!receipt){setNotice(translate("작성본 저장을 취소했습니다."));return;}
         await persistReview(preview,true,{...receipt,sha256,bytes:data.byteLength,fields:result.total,
           formulas:result.formulaCount,status:result.structureOnly?"structure":"verified"});
-        setNotice("작성본을 저장하고 검토 이력에 기록했습니다.");
+        setNotice(translate("작성본을 저장하고 검토 이력에 기록했습니다."));
         return;
       }
       await persistReview(preview,true);
@@ -483,7 +484,7 @@ export default function OfficeForm({
       a.download = filename;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-      setNotice("작성본 다운로드를 요청했습니다.");
+      setNotice(translate("작성본 다운로드를 요청했습니다."));
     } catch (e) {
       setNotice(String(e));
     } finally {
@@ -491,33 +492,29 @@ export default function OfficeForm({
     }
   }
   return (
-    <section className="office-form" aria-label="Word·Excel 양식 채우기">
+    <section className="office-form" aria-label={translate("Word·Excel 양식 채우기")}>
       <header>
-        <strong>Word·Excel 양식 채우기</strong>
+        <strong>{translate("Word·Excel 양식 채우기")}</strong>
         <button
           onClick={() =>
             void draftWrite.current
               .then(close)
               .catch((err) => setNotice(String(err)))
           }
-          aria-label="양식 패널 닫기"
-        >
-          닫기
-        </button>
+          aria-label={translate("양식 패널 닫기")}
+        >{translate("닫기")}</button>
       </header>
       <fieldset disabled={disabled || working}>
-        <label>
-          원본 양식
-          <input
+        <label>{translate("원본 양식")}<input
             type="file"
             accept=".docx,.xlsx"
             onChange={(e) => void load(e.target.files?.[0])}
           />
         </label>
         {api.openOfficeLocal && <details className="office-template-review">
-          <summary>원본을 읽을 수 없을 때</summary>
-          <button type="button" onClick={()=>void api.openOfficeLocal!().catch(error=>setNotice(String(error)))}>연결된 앱에서 원본 열기</button>
-          <small>Office의 원본 권한으로 열고 허용되는 내용을 가져오세요.</small>
+          <summary>{translate("원본을 읽을 수 없을 때")}</summary>
+          <button type="button" onClick={()=>void api.openOfficeLocal!().catch(error=>setNotice(String(error)))}>{translate("연결된 앱에서 원본 열기")}</button>
+          <small>{translate("Office의 원본 권한으로 열고 허용되는 내용을 가져오세요.")}</small>
         </details>}
         {form &&
           originalChange &&
@@ -526,46 +523,36 @@ export default function OfficeForm({
             return (
               <section
                 className="office-origin-change"
-                aria-label="원본 양식 변경"
+                aria-label={translate("원본 양식 변경")}
               >
-                <strong>원본 양식이 변경되었습니다.</strong>
-                <p>
-                  추가 {delta.added.length} · 삭제 {delta.removed.length} ·
-                  재검토 {delta.changed.length} · 재사용 가능{" "}
+                <strong>{translate("원본 양식이 변경되었습니다.")}</strong>
+                <p>{translate("추가") + " "}{delta.added.length}{" " + translate("· 삭제") + " "}{delta.removed.length}{" " + translate("· 재검토") + " "}{delta.changed.length}{" " + translate("· 재사용 가능")}{" "}
                   {delta.stable.size}
                 </p>
                 <ul>
                   {[
-                    ...delta.added.map((f) => "추가 · " + f.label),
-                    ...delta.removed.map((f) => "삭제 · " + f.label),
-                    ...delta.changed.map((f) => "재검토 · " + f.label),
+                    ...delta.added.map((f) => (translate("추가 ·") + " ") + f.label),
+                    ...delta.removed.map((f) => (translate("삭제 ·") + " ") + f.label),
+                    ...delta.changed.map((f) => (translate("재검토 ·") + " ") + f.label),
                     ...form.fields
                       .filter((f) => delta.stable.has(f.id))
-                      .map((f) => "재사용 · " + f.label),
+                      .map((f) => (translate("재사용 ·") + " ") + f.label),
                   ].map((label, i) => (
                     <li key={i}>{label}</li>
                   ))}
                 </ul>
-                <button onClick={adoptTemplate}>
-                  일치하는 입력란의 검토 복구
-                </button>
-                <button onClick={() => setOriginalChange(undefined)}>
-                  새 원본으로 시작
-                </button>
+                <button onClick={adoptTemplate}>{translate("일치하는 입력란의 검토 복구")}</button>
+                <button onClick={() => setOriginalChange(undefined)}>{translate("새 원본으로 시작")}</button>
               </section>
             );
           })()}
         {form && ready === form.identity && !originalChange && (
           <>
             <strong>{form.name}</strong>
-            <p>근거 자료를 채팅에 첨부한 뒤 작성 요청을 보내세요.</p>
+            <p>{translate("근거 자료를 채팅에 첨부한 뒤 작성 요청을 보내세요.")}</p>
             <div className="form-actions">
-              <button onClick={() => prepare(formInstruction(form))}>
-                작성 요청을 입력창에 추가
-              </button>
-              <button disabled={!answer} onClick={() => applyAnswer(answer)}>
-                최근 답변으로 채우기
-              </button>
+              <button onClick={() => prepare(formInstruction(form))}>{translate("작성 요청을 입력창에 추가")}</button>
+              <button disabled={!answer} onClick={() => applyAnswer(answer)}>{translate("최근 답변으로 채우기")}</button>
             </div>
             <OfficeTemplateReview key={form.identity} scope={scope} form={form}
               apply={updated=>{setPreview(undefined);setForm(updated);}} values={form.advanced ? advancedValues : values}/>
@@ -574,14 +561,10 @@ export default function OfficeForm({
                 type="checkbox"
                 checked={issuesOnly}
                 onChange={(e) => setIssuesOnly(e.target.checked)}
-              />
-              근거 누락·충돌만 보기
-            </label>
+              />{translate("근거 누락·충돌만 보기")}</label>
             {form.advanced ? (
               <>
-                <label>
-                  반복 행·조건 데이터 (JSON)
-                  <textarea
+                <label>{translate("반복 행·조건 데이터 (JSON)")}<textarea
                     value={draft}
                     onChange={(e) => {
                       setDraft(e.target.value);
@@ -589,13 +572,10 @@ export default function OfficeForm({
                     }}
                   />
                 </label>
-                <small>
-                  고급 Word 양식은 저장할 때 로컬 python-docx-template를
-                  사용합니다.
-                </small>
+                <small>{translate("고급 Word 양식은 저장할 때 로컬 python-docx-template를 사용합니다.")}</small>
                 {Object.entries(conflicts).map(([id, value]) => (
                   <small key={id}>
-                    {id} · 근거 충돌 · {value}
+                    {id}{" " + translate("· 근거 충돌 ·") + " "}{value}
                   </small>
                 ))}
                 {[
@@ -628,7 +608,7 @@ export default function OfficeForm({
                             {id.includes("#blank") && (
                               <input
                                 type="checkbox"
-                                aria-label={label + " 밑줄 사용"}
+                                aria-label={label + (" " + translate("밑줄 사용"))}
                                 checked={accepted.includes(id)}
                                 onChange={(e) => {
                                   setPreview(undefined);
@@ -643,7 +623,7 @@ export default function OfficeForm({
                             {id !== label && <small>{id}</small>}
                             <input
                               value={String(values[id] ?? "")}
-                              placeholder="확인 필요"
+                              placeholder={translate("확인 필요")}
                               onChange={(e) => {
                                 setPreview(undefined);
                                 const raw = e.target.value;
@@ -659,22 +639,20 @@ export default function OfficeForm({
                               }}
                             />
                             {conflicts[id] && (
-                              <small>근거 충돌 · {conflicts[id]}</small>
+                              <small>{translate("근거 충돌 ·") + " "}{conflicts[id]}</small>
                             )}
-                            {values[id] === undefined && <small>값 누락</small>}
+                            {values[id] === undefined && <small>{translate("값 누락")}</small>}
                           </label>
                           {citations(id).some((hit) =>
                             compareOfficeValue(proposedValue(id), hit.value),
                           ) && (
-                            <small className="office-compare-status">
-                              출처와 값 대조 필요
-                            </small>
+                            <small className="office-compare-status">{translate("출처와 값 대조 필요")}</small>
                           )}
                           {evidence(id)}
                           <details className="office-manual-evidence">
-                            <summary>근거 위치 지정</summary>
-                            <label>근거 위치 · {label}<input value={(sources[id] || []).join(" | ")} maxLength={800}
-                              placeholder="자료.xlsx#시트!B2"
+                            <summary>{translate("근거 위치 지정")}</summary>
+                            <label>{translate("근거 위치 ·") + " "}{label}<input value={(sources[id] || []).join(" | ")} maxLength={800}
+                              placeholder={translate("자료.xlsx#시트!B2")}
                               onChange={event=>{
                                 setPreview(undefined);
                                 setSources({...sources,[id]:event.target.value.split(/\s*\|\s*/).slice(0,12)});
@@ -693,8 +671,7 @@ export default function OfficeForm({
                       fields
                     ) : (
                       <details key={group} open={issuesOnly || group === 0}>
-                        <summary>
-                          양식 항목 {group * 8 + 1}–
+                        <summary>{translate("양식 항목") + " "}{group * 8 + 1}–
                           {Math.min(group * 8 + 8, form.fields.length)}
                         </summary>
                         {fields}
@@ -704,17 +681,17 @@ export default function OfficeForm({
                 )}
               </div>
             )}
-            <button onClick={() => void openPreview()}>저장 전 미리보기</button>
+            <button onClick={() => void openPreview()}>{translate("저장 전 미리보기")}</button>
             {preview && (
               <div
                 ref={reviewPanel}
                 className="office-save-review"
                 role="region"
-                aria-label="작성본 미리보기"
+                aria-label={translate("작성본 미리보기")}
               >
                 <header>
-                  <strong>작성본 미리보기</strong>
-                  <button onClick={() => setPreview(undefined)}>닫기</button>
+                  <strong>{translate("작성본 미리보기")}</strong>
+                  <button onClick={() => setPreview(undefined)}>{translate("닫기")}</button>
                 </header>
                 <div className="office-preview-fields">
                   {preview.map((field) => {
@@ -732,21 +709,21 @@ export default function OfficeForm({
                         <div className="office-value-compare">
                           <div>
                             <small>
-                              {form.advanced ? "양식 변수" : "원본 값"}
+                              {form.advanced ? translate("양식 변수") : translate("원본 값")}
                             </small>
                             <pre>
                               {field.original ||
-                                (form.advanced ? field.id : "(빈 값)")}
+                                (form.advanced ? field.id : translate("(빈 값)"))}
                             </pre>
                           </div>
                           <div>
-                            <small>제안 값</small>
-                            <pre>{reviewValue(field.value) || "(빈 값)"}</pre>
+                            <small>{translate("제안 값")}</small>
+                            <pre>{reviewValue(field.value) || translate("(빈 값)")}</pre>
                           </div>
                         </div>
                         {evidence(field.id)}
                         {conflicts[field.id] && (
-                          <p>근거 충돌 · {conflicts[field.id]}</p>
+                          <p>{translate("근거 충돌 ·") + " "}{conflicts[field.id]}</p>
                         )}
                         <label>
                           <input
@@ -756,9 +733,7 @@ export default function OfficeForm({
                             onChange={(e) =>
                               patch({ included: e.target.checked })
                             }
-                          />
-                          반영
-                        </label>
+                          />{translate("반영")}</label>
                         <label>
                           <input
                             type="checkbox"
@@ -766,13 +741,9 @@ export default function OfficeForm({
                             onChange={(e) =>
                               patch({ approved: e.target.checked })
                             }
-                          />
-                          검토 승인
-                        </label>
-                        <label>
-                          수정·승인 사유
-                          <input
-                            aria-label={field.label + " 검토 사유"}
+                          />{translate("검토 승인")}</label>
+                        <label>{translate("수정·승인 사유")}<input
+                            aria-label={field.label + (" " + translate("검토 사유"))}
                             value={field.reason}
                             onChange={(e) => patch({ reason: e.target.value })}
                           />
@@ -781,9 +752,7 @@ export default function OfficeForm({
                     );
                   })}
                 </div>
-                <label>
-                  저장한 작성본 검사
-                  <input
+                <label>{translate("저장한 작성본 검사")}<input
                     type="file"
                     accept=".docx,.xlsx"
                     onChange={(e) => {
@@ -795,24 +764,22 @@ export default function OfficeForm({
                 </label>
                 {verification && (
                   <section
-                    aria-label="작성본 검사 결과"
+                    aria-label={translate("작성본 검사 결과")}
                     className="office-copy-check"
                   >
                     <strong>
                       {verification.issues.length
-                        ? "작성본 검사 불일치"
+                        ? translate("작성본 검사 불일치")
                         : verification.structureOnly
-                          ? "고급 Word 작성본 구조 확인"
-                          : "작성본 검사 통과"}
+                          ? translate("고급 Word 작성본 구조 확인")
+                          : translate("작성본 검사 통과")}
                     </strong>
                     {verification.structureOnly ? (
-                      <small>반복·조건 양식은 문서 구조를 확인했습니다.</small>
+                      <small>{translate("반복·조건 양식은 문서 구조를 확인했습니다.")}</small>
                     ) : (
-                      <small>
-                        반영 {verification.copied}개 · 입력 위치{" "}
-                        {verification.total}개 · 수식{" "}
-                        {verification.formulaCount}개 비교
-                      </small>
+                      <small>{translate("반영") + " "}{verification.copied}{translate("개 · 입력 위치")}{" "}
+                        {verification.total}{translate("개 · 수식")}{" "}
+                        {verification.formulaCount}{translate("개 비교")}</small>
                     )}
                     {verification.issues.length > 0 && (
                       <ul>
@@ -831,7 +798,7 @@ export default function OfficeForm({
                       void persistReview(preview, true)
                         .then(() =>
                           downloadReview(
-                            "Office-검토-기록",
+                            translate("Office-검토-기록"),
                             officeReviewMarkdown({
                               form: form.name,
                               identity: form.identity,
@@ -842,15 +809,11 @@ export default function OfficeForm({
                         )
                         .catch((err) => setNotice(String(err)))
                     }
-                  >
-                    검토 기록 Markdown 저장
-                  </button>
+                  >{translate("검토 기록 Markdown 저장")}</button>
                   <button
                     disabled={!preview.some((field) => field.included)}
                     onClick={() => void save()}
-                  >
-                    작성본 사본 저장
-                  </button>
+                  >{translate("작성본 사본 저장")}</button>
                 </footer>
               </div>
             )}

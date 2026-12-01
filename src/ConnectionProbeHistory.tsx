@@ -1,3 +1,4 @@
+import { getLanguage, translate } from "./locale";
 import { recentConnectionProbes } from "./xcode-diagnostic";
 import type { SessionConnection } from "./xcode-session";
 
@@ -7,9 +8,9 @@ export default function ConnectionProbeHistory({ connection }: { connection: Ses
   const probes = recentConnectionProbes(connection);
   if (!probes.length) return null;
   return <details className="connection-probe-history">
-    <summary>이 연결의 검사 기록</summary>
+    <summary>{translate("이 연결의 검사 기록")}</summary>
     <ul>{probes.map(probe => <li key={probe.probe}>
-      {probeLabels[probe.probe]} · {probe.passed ? "통과" : "확인 필요"} · <time dateTime={probe.checkedAt}>{new Date(probe.checkedAt).toLocaleString()}</time>
+      {translate(probeLabels[probe.probe])} · {probe.passed ? translate("통과") : translate("확인 필요")} · <time dateTime={probe.checkedAt}>{new Date(probe.checkedAt).toLocaleString(getLanguage())}</time>
     </li>)}</ul>
   </details>;
 }

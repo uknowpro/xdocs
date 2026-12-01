@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Focus, Network } from "lucide-react";
 import type { Note } from "./types";
@@ -66,40 +67,35 @@ export default function Graph({
     <div className={compact ? "graph compact" : "graph"}>
       {!compact && (
         <header className="graph-header">
-          <h1>지식 그래프</h1>
+          <h1>{translate("지식 그래프")}</h1>
           <div className="segmented">
             <button
               className={scope === "local" ? "selected" : ""}
               onClick={() => setScope("local")}
             >
-              <Focus size={14} />
-              현재 노트
-            </button>
+              <Focus size={14} />{translate("현재 노트")}</button>
             <button
               className={scope === "all" ? "selected" : ""}
               onClick={() => setScope("all")}
             >
-              <Network size={14} />
-              전체
-            </button>
+              <Network size={14} />{translate("전체")}</button>
           </div>
         </header>
       )}
       {!compact && (
         <div className="graph-filters">
           <input
-            aria-label="그래프 필터"
+            aria-label={translate("그래프 필터")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="제목·폴더·태그로 필터"
+            placeholder={translate("제목·폴더·태그로 필터")}
           />
-          <span>{candidates.length}개 중 {visible.length}개</span>
-          {scope==="local" && <label>연결 범위<select value={depth} onChange={e=>setDepth(Number(e.target.value))}>
-            <option value={1}>직접 연결</option><option value={2}>두 단계 연결</option></select></label>}
-          <label>
-            표시 개수{" "}
+          <span>{translate("{0}개 중 {1}개", candidates.length, visible.length)}</span>
+          {scope==="local" && <label>{translate("연결 범위")}<select value={depth} onChange={e=>setDepth(Number(e.target.value))}>
+            <option value={1}>{translate("직접 연결")}</option><option value={2}>{translate("두 단계 연결")}</option></select></label>}
+          <label>{translate("표시 개수")}{" "}
             <select
-              aria-label="그래프 표시 개수"
+              aria-label={translate("그래프 표시 개수")}
               value={limit}
               onChange={(e) => setLimit(Number(e.target.value))}
             >
@@ -111,7 +107,7 @@ export default function Graph({
 
         </div>
       )}
-      <div className="graph-canvas" aria-label="노트 연결 그래프">
+      <div className="graph-canvas" aria-label={translate("노트 연결 그래프")}>
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -153,27 +149,22 @@ export default function Graph({
           </button>
         ))}
         {notes.length === 0 && (
-          <p className="graph-empty">
-            노트를 작성하고 [[노트 제목]]으로 연결해 보세요.
-          </p>
+          <p className="graph-empty">{translate("노트를 작성하고 [[노트 제목]]으로 연결해 보세요.")}</p>
         )}
       </div>
       {!compact && onJump && choice && <GraphEvidence active={choice.id} notes={notes} edges={allEdges} onJump={onJump}/>}
       {!compact && (
         <footer className="graph-footer">
           <div>
-            <strong>{choice?.title || "노트가 없습니다"}</strong>
+            <strong>{choice?.title || translate("노트가 없습니다")}</strong>
             <p>
-              {visible.length}개 노트 · {edges.length}개 연결
-              {visible.length < candidates.length
-                ? " · 필터로 범위를 좁혀 보세요"
+              {translate("{0}개 노트 · {1}개 연결", visible.length, edges.length)}{visible.length < candidates.length
+                ? (" " + translate("· 필터로 범위를 좁혀 보세요"))
                 : ""}
             </p>
           </div>
           {choice && (
-            <button className="button" onClick={() => onOpen(choice.id)}>
-              노트 열기
-              <ArrowUpRight size={15} />
+            <button className="button" onClick={() => onOpen(choice.id)}>{translate("노트 열기")}<ArrowUpRight size={15} />
             </button>
           )}
         </footer>

@@ -99,6 +99,7 @@ export interface NoteAPI {
   backupList?():Promise<BackupIndex|null>;
   backupPartial?(request:{handle:string;id:string;pages:string[]}):Promise<{folder:string;count:number}|null>;
   xcodeLocalTools?():Promise<LocalToolHistory>;
+  setAppLanguage?(language: import("./locale").AppLanguage): Promise<void>;
   setWindowTitleBar?(color: string, symbolColor: string): Promise<void>;
   analyzerSource?(source: {session:string; file:string}): Promise<string>;
   analyzerIntegrity?():Promise<AnalyzerIntegrity>;

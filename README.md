@@ -8,6 +8,8 @@ A local-first desktop workspace for linked notes, spreadsheets and infrastructur
 
 ![xdocs desktop demo showing notes, an AWS network diagram, worksheet tabs, and an xcode session](docs/images/workspace-demo.gif)
 
+Switch between Korean and English in **Settings → General → App language**. The selection is kept on this device.
+
 ## Inside a workspace
 
 - **Notes and sheets.** Edit blocks or Markdown, follow backlinks, search the graph and restore selected changes from history. Import Excel, CSV or TSV individually or by folder. Each workbook becomes a page with sheet tabs. Drag to extend a selection across the viewport and copy it as TSV. [Sheet guide](docs/sheets.md)

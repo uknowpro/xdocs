@@ -1,3 +1,4 @@
+import { dialogText } from "./dialog-language.mjs";
 import { backupSchedule } from "./backup-schedule.mjs";
 import { listIncremental,restoreIncremental,atomicJson } from "./incremental-backup.mjs";
 import { localDocumentInput } from "./document-input-tools.mjs";
@@ -197,6 +198,20 @@ app.whenReady().then(async () => {
       sandbox: true,
     },
   });
+  let language = "ko";
+  register("appearance:language", (value) => {
+    if (value === "ko" || value === "en") language = value;
+  });
+  const localize = (message, ...values) => dialogText(language, message, ...values);
+  const pickerOptions = ({ title, filters, ...options }) => ({
+    ...options,
+    ...(title ? { title: localize(title) } : {}),
+    ...(filters ? { filters: filters.map(filter => ({ ...filter, name: localize(filter.name) })) } : {}),
+  });
+  const showOpenDialog = (options) => dialog.showOpenDialog(window, pickerOptions(options));
+  const showSaveDialog = (options) => dialog.showSaveDialog(window, pickerOptions(options));
+  const showMessageBox = ({ message, buttons, ...options }) =>
+    dialog.showMessageBox(window, { ...options, message: localize(message), buttons: buttons.map(button => localize(button)) });
   Menu.setApplicationMenu(null);
   if (useTitleBarOverlay) {
     register("appearance:title-bar", (color, symbolColor) => {
@@ -312,7 +327,7 @@ app.whenReady().then(async () => {
     }
   });
   register("vault:open", async () => {
-    const result = await dialog.showOpenDialog(window, {
+    const result = await showOpenDialog({
       title: "Markdown 보관함 선택",
       properties: ["openDirectory", "createDirectory"],
     });
@@ -329,7 +344,7 @@ app.whenReady().then(async () => {
     const root=ensureLocal();
     let destination;
     if(pickFolder) {
-      const choice=await dialog.showOpenDialog(window,{title:"증분 백업을 저장할 상위 폴더",properties:["openDirectory","createDirectory"]});
+      const choice=await showOpenDialog({title:"증분 백업을 저장할 상위 폴더",properties:["openDirectory","createDirectory"]});
       if(choice.canceled || !choice.filePaths.length)return null;
       destination=choice.filePaths[0];
     }
@@ -340,7 +355,7 @@ app.whenReady().then(async () => {
   register("vault:backup-list",async()=>{
     const root=ensureLocal();
     const state=await schedule.read(root);
-    const choice=await dialog.showOpenDialog(window,{title:"증분 백업 저장소 선택",properties:["openDirectory"],defaultPath:state.last?.folder});
+    const choice=await showOpenDialog({title:"증분 백업 저장소 선택",properties:["openDirectory"],defaultPath:state.last?.folder});
     if(choice.canceled || !choice.filePaths.length)return null;
     const repository=await realpath(choice.filePaths[0]);
     const snapshots=await listIncremental(repository);
@@ -351,7 +366,7 @@ app.whenReady().then(async () => {
   register("vault:backup-partial",async ({handle,id,pages})=>{
     const root=ensureLocal(),entry=backupRestores.get(handle);
     if(!entry || entry.root!==root)throw Error("증분 백업 선택을 다시 열어 주세요.");
-    const choice=await dialog.showOpenDialog(window,{title:"복원한 페이지 사본을 저장할 상위 폴더",properties:["openDirectory","createDirectory"]});
+    const choice=await showOpenDialog({title:"복원한 페이지 사본을 저장할 상위 폴더",properties:["openDirectory","createDirectory"]});
     if(choice.canceled || !choice.filePaths.length)return null;
     if(root!==ensureLocal())throw Error("워크스페이스가 변경되었습니다.");
     const destination=await realpath(choice.filePaths[0]),relative=path.relative(root,destination);
@@ -366,7 +381,7 @@ app.whenReady().then(async () => {
   app.once("will-quit",()=>clearInterval(scheduledTimer));
   register("vault:restore-copy",async()=>{
     if(!vault || orgVault) throw Error("개인 워크스페이스에서 사용할 수 있습니다.");
-    const pick=async(title)=>{const choice=await dialog.showOpenDialog(window,{title,properties:["openDirectory","createDirectory"]});return !choice.canceled && choice.filePaths[0];};
+    const pick=async(title)=>{const choice=await showOpenDialog({title,properties:["openDirectory","createDirectory"]});return !choice.canceled && choice.filePaths[0];};
     const source=await pick("검증할 xdocs 백업 선택");if(!source)return null;
     const target=await pick("시험 복원 사본을 저장할 상위 폴더");if(!target)return null;
     const relative=path.relative(vault.root,await realpath(target));
@@ -376,7 +391,7 @@ app.whenReady().then(async () => {
   register("vault:backup",async()=>{
     const store=mustVault();
     if(store===orgVault) throw Error("개인 워크스페이스에서 사용할 수 있습니다.");
-    const pick=await dialog.showOpenDialog(window,{title:"백업 사본을 저장할 상위 폴더",properties:["openDirectory","createDirectory"]});
+    const pick=await showOpenDialog({title:"백업 사본을 저장할 상위 폴더",properties:["openDirectory","createDirectory"]});
     if(pick.canceled || !pick.filePaths.length) return null;
     return store.backup(pick.filePaths[0]);
   });
@@ -398,7 +413,7 @@ app.whenReady().then(async () => {
   });
   register("asset:read", (relative) => mustVault().readAttachment(relative));
   register("asset:add", async () => {
-    const result = await dialog.showOpenDialog(window, {
+    const result = await showOpenDialog({
       properties: ["openFile"],
       filters: [
         {
@@ -427,7 +442,7 @@ app.whenReady().then(async () => {
   });
   register("architecture:import", async (project = false) => {
     mustVault();
-    const result = await dialog.showOpenDialog(window, {
+    const result = await showOpenDialog({
       properties:
         project === true ? ["openDirectory"] : ["openFile", "multiSelections"],
       filters: [
@@ -439,7 +454,7 @@ app.whenReady().then(async () => {
   });
   register("office:open-local",async () => {
     mustVault();
-    const choice=await dialog.showOpenDialog(window,{title:"설치된 앱에서 원본 문서 열기",properties:["openFile"],
+    const choice=await showOpenDialog({title:"설치된 앱에서 원본 문서 열기",properties:["openFile"],
       filters:[{name:"Office 및 PDF",extensions:["doc","docx","xls","xlsx","pdf"]}]});
     if(choice.canceled || !choice.filePaths.length) return false;
     const file=choice.filePaths[0];
@@ -455,7 +470,7 @@ app.whenReady().then(async () => {
        !(file.bytes instanceof Uint8Array) || file.bytes.byteLength>16*1024*1024) ||
       files.reduce((size,{bytes})=>size+bytes.byteLength,0)>64*1024*1024)
       throw Error("일괄 작성본 12개, 전체 64MB 이내를 선택하세요.");
-    const destination=await dialog.showOpenDialog(window,{title:"작성본 사본을 저장할 상위 폴더",properties:["openDirectory"]});
+    const destination=await showOpenDialog({title:"작성본 사본을 저장할 상위 폴더",properties:["openDirectory"]});
     if(destination.canceled || !destination.filePaths.length)return null;
     const root=await mkdtemp(path.join(destination.filePaths[0],"xdocs-office-"));
     const names=files.map(({filename},index)=>{
@@ -475,7 +490,7 @@ app.whenReady().then(async () => {
     if(typeof filename!=="string" || !/\.(docx|xlsx)$/i.test(filename) || !(bytes instanceof Uint8Array) || bytes.byteLength>32*1024*1024)
       throw Error("32MB 이하 Word·Excel 작성본을 선택하세요.");
     const extension=path.extname(filename).slice(1).toLowerCase();
-    const target=await dialog.showSaveDialog(window,{
+    const target=await showSaveDialog({
       defaultPath:path.basename(filename).replace(/[<>:"/\\|?*]/g,"-"),
       filters:[{name:extension.toUpperCase(),extensions:[extension]}],
     });
@@ -488,7 +503,7 @@ app.whenReady().then(async () => {
     if (!Object.hasOwn(templates, kind) || typeof source !== "string")
       throw Error("지원하지 않는 캔버스입니다.");
     workflowNodes(kind, source);
-    const target = await dialog.showSaveDialog(window, {
+    const target = await showSaveDialog({
       defaultPath: templates[kind].name,
     });
     if (target.canceled) return false;
@@ -497,7 +512,7 @@ app.whenReady().then(async () => {
   });
   register("architecture:validate",async model=>{
     mustVault();
-    const pick=await dialog.showOpenDialog(window,{title:"현재 도면에서 추출하고 init한 Terraform 디렉터리",properties:["openDirectory"]});
+    const pick=await showOpenDialog({title:"현재 도면에서 추출하고 init한 Terraform 디렉터리",properties:["openDirectory"]});
     if(pick.canceled)return null;
     return (await import("./terraform-check.mjs")).checkTerraform(model,pick.filePaths[0]);
   });
@@ -506,7 +521,7 @@ app.whenReady().then(async () => {
     if (!Array.isArray(names) || names.length > 200 || names.some(name => typeof name !== "string"))
       throw Error("변경 파일 선택을 확인하세요.");
     const patch = terraformPatch(model, baseline, names);
-    const target = await dialog.showSaveDialog(window, {
+    const target = await showSaveDialog({
       defaultPath: "xdocs-terraform.patch", filters: [{ name: "Terraform patch", extensions: ["patch"] }],
     });
     if (target.canceled) return false;
@@ -520,7 +535,7 @@ app.whenReady().then(async () => {
       throw Error("컴포넌트 선택 형식이 잘못되었습니다.");
     const result = generateArchitecture(model, format, ids);
     if (result.errors.length) throw Error(result.errors.join("\n"));
-    const target = await dialog.showSaveDialog(window, {
+    const target = await showSaveDialog({
       defaultPath: "xdocs-architecture.zip",
       filters: [{ name: "Architecture code bundle", extensions: ["zip"] }],
     });
@@ -540,7 +555,7 @@ app.whenReady().then(async () => {
   });
   register("infra:import", async () => {
     mustVault();
-    const result = await dialog.showOpenDialog(window, {
+    const result = await showOpenDialog({
       properties: ["openFile"],
       filters: [
         {
@@ -576,17 +591,17 @@ app.whenReady().then(async () => {
   });
   register("analyzer:overlay", async (before,after) => {
     mustVault();
-    const choice=await dialog.showOpenDialog(window,{title:"Kustomize 프로젝트 폴더 선택",properties:["openDirectory"]});
+    const choice=await showOpenDialog({title:"Kustomize 프로젝트 폴더 선택",properties:["openDirectory"]});
     if(choice.canceled || !choice.filePaths[0]) return null;
     return (await import("./kustomize-review.mjs")).reviewKustomize(choice.filePaths[0],before,after);
   });
   register("analyzer:directory", async request => {
     mustVault();
-    const choice = await dialog.showOpenDialog(window,{title:"분석할 프로젝트 폴더 선택",properties:["openDirectory"]});
+    const choice = await showOpenDialog({title:"분석할 프로젝트 폴더 선택",properties:["openDirectory"]});
     if(choice.canceled || !choice.filePaths.length) return null;
     let values;
     if(request.customValues && request.mode.startsWith("helm")) {
-      const file=await dialog.showOpenDialog(window,{title:"Helm values 파일",properties:["openFile"],filters:[{name:"YAML",extensions:["yaml","yml"]}]});
+      const file=await showOpenDialog({title:"Helm values 파일",properties:["openFile"],filters:[{name:"YAML",extensions:["yaml","yml"]}]});
       if(file.canceled || !file.filePaths[0]) return null;
       values=file.filePaths[0];
     }
@@ -598,21 +613,21 @@ app.whenReady().then(async () => {
   const trustedEndpoints = new Set();
   const word = wordSelections();
   register("word:helper",async () => {
-    const choice = await dialog.showSaveDialog(window,{title:"Windows Word 도우미 저장",defaultPath:"xdocs-word.ps1",filters:[{name:"Windows PowerShell",extensions:["ps1"]}]});
+    const choice = await showSaveDialog({title:"Windows Word 도우미 저장",defaultPath:"xdocs-word.ps1",filters:[{name:"Windows PowerShell",extensions:["ps1"]}]});
     if(choice.canceled || !choice.filePath) return false;
     if(path.extname(choice.filePath).toLowerCase() !== ".ps1") throw Error(".ps1 확장자로 저장하세요.");
     await writeFile(choice.filePath,await readFile(path.join(directory,"word-selection.ps1")));
     return true;
   });
   const renderDocx = wordRenderer(path.join(app.getPath("userData"),"word-python"), async root => {
-    const result = await dialog.showMessageBox(window,{
+    const result = await showMessageBox({
       type:"question", buttons:["취소","로컬 휠로 설치","PyPI에서 설치"], defaultId:0,cancelId:0,
       message:"고급 Word 양식에 python-docx-template가 필요합니다.",
-      detail:"Python 3로 앱 전용 환경을 만듭니다. 로컬 설치는 신뢰하는 docxtpl 0.20.2와 의존성 .whl 파일이 있는 폴더를 사용합니다. 설치 위치: "+root
+      detail:localize("Python 3로 앱 전용 환경을 만듭니다. 로컬 설치는 신뢰하는 docxtpl 0.20.2와 의존성 .whl 파일이 있는 폴더를 사용합니다. 설치 위치: {0}", root)
     });
     if(result.response===2) return {network:true};
     if(result.response!==1) return null;
-    const source=await dialog.showOpenDialog(window,{title:"docxtpl과 의존성 휠 폴더 선택",properties:["openDirectory"]});
+    const source=await showOpenDialog({title:"docxtpl과 의존성 휠 폴더 선택",properties:["openDirectory"]});
     if(source.canceled || !source.filePaths.length) return null;
     const wheels=await realpath(source.filePaths[0]);
     if(!(await stat(wheels)).isDirectory()) throw Error("로컬 휠 폴더를 선택하세요.");
@@ -620,7 +635,7 @@ app.whenReady().then(async () => {
   });
   register("word:choose-form", async suggested => {
     if (typeof suggested !== "string" || !path.isAbsolute(suggested) || !/\.docx$/i.test(suggested)) throw Error("Word 양식 경로를 확인하세요.");
-    const choice = await dialog.showOpenDialog(window,{title:"이 Word 양식을 사용하시겠습니까?",defaultPath:suggested,properties:["openFile"],filters:[{name:"Word",extensions:["docx"]}]});
+    const choice = await showOpenDialog({title:"이 Word 양식을 사용하시겠습니까?",defaultPath:suggested,properties:["openFile"],filters:[{name:"Word",extensions:["docx"]}]});
     if (choice.canceled || !choice.filePaths.length) return null;
     const file = choice.filePaths[0];
     const info = await stat(file);
@@ -629,7 +644,7 @@ app.whenReady().then(async () => {
   });
   register("word:render-template",renderDocx);
   register("word:capture",async () => {
-    const choice = await dialog.showOpenDialog(window,{title:"Word 선택 영역 가져오기",properties:["openFile"],filters:[{name:"xdocs Word",extensions:["json"]}]});
+    const choice = await showOpenDialog({title:"Word 선택 영역 가져오기",properties:["openFile"],filters:[{name:"xdocs Word",extensions:["json"]}]});
     return choice.canceled ? null : word.capture(choice.filePaths[0]);
   });
   register("word:propose",(handle,text) => word.propose(handle,text));
@@ -638,13 +653,13 @@ app.whenReady().then(async () => {
     const address = url.href;
     const plainHttp = isRemoteHttpEndpoint(url);
     if (trustedEndpoints.has(address)) return true;
-    const {response} = await dialog.showMessageBox(window, {
+    const {response} = await showMessageBox({
       type: "question", buttons: ["취소", plainHttp ? "HTTP로 전송 허용" : "이 주소 허용"], defaultId: 0, cancelId: 0,
       message: "이 서버로 세션 내용을 전송할까요?",
-      detail: address + (plainHttp
-        ? "\n\nAPI 토큰, 대화 기록, 선택한 첨부와 스킬이 HTTP 평문으로 전송됩니다. 신뢰하는 사내망에서만 허용하세요."
-        : "\n\n대화 기록, 선택한 첨부와 스킬, 설정한 API 키를 전송합니다.") +
-        "\n이 허용은 앱을 종료할 때까지 유지됩니다."
+      detail: address + "\n\n" + localize(plainHttp
+        ? "API 토큰, 대화 기록, 선택한 첨부와 스킬이 HTTP 평문으로 전송됩니다. 신뢰하는 사내망에서만 허용하세요."
+        : "대화 기록, 선택한 첨부와 스킬, 설정한 API 키를 전송합니다.") +
+        "\n" + localize("이 허용은 앱을 종료할 때까지 유지됩니다.")
     });
     if (response === 1) trustedEndpoints.add(address);
     return response === 1;
@@ -711,7 +726,7 @@ app.whenReady().then(async () => {
   let sheetPreview;
   register("sheet:export", async (workbook) => {
     mustVault();
-    const target = await dialog.showSaveDialog(window, {
+    const target = await showSaveDialog({
       defaultPath: "xdocs-시트.xlsx", filters: [{ name: "Excel Workbook", extensions: ["xlsx"] }],
     });
     if (target.canceled) return false;
@@ -722,7 +737,7 @@ app.whenReady().then(async () => {
   });
   register("sheet:import", async () => {
     const store = mustVault();
-    const result = await dialog.showOpenDialog(window, {
+    const result = await showOpenDialog({
       title: "시트 테이블 가져오기",
       properties: ["openFile", "multiSelections"],
       filters: [
@@ -788,7 +803,7 @@ app.whenReady().then(async () => {
   });
   register("sheet:directory", async () => {
     const store = mustVault();
-    const choice = await dialog.showOpenDialog(window, {
+    const choice = await showOpenDialog({
       title: "Excel·CSV 폴더 가져오기",
       properties: ["openDirectory"],
     });
@@ -944,12 +959,12 @@ app.whenReady().then(async () => {
         warnings.push(...data.warnings);
       } catch (error) {
         if (!interactive) throw error;
-        const answer = await dialog.showMessageBox(window, {
+        const answer = await showMessageBox({
           type: "info",
-          message: path.basename(file) + " 파일을 직접 읽을 수 없습니다.",
+          message: localize("{0} 파일을 직접 읽을 수 없습니다.", path.basename(file)),
           detail:
             error.message +
-            "\n권한·암호·DRM은 우회하지 않습니다. 로컬 앱에서 인증 후 허용되는 CSV/탭 구분 UTF-8 TXT로 내보내고 다시 가져오세요.",
+            "\n" + localize("권한·암호·DRM은 우회하지 않습니다. 로컬 앱에서 인증 후 허용되는 CSV/탭 구분 UTF-8 TXT로 내보내고 다시 가져오세요."),
           buttons: [
             "취소",
             "로컬 Excel / 기본 앱으로 열기",
@@ -1005,7 +1020,7 @@ app.whenReady().then(async () => {
     const store = mustVault();
     await store.readAttachment(relative);
     if (orgVault) {
-      const result = await dialog.showSaveDialog(window, {
+      const result = await showSaveDialog({
         title: "첨부파일 저장 후 열기",
         defaultPath: path.basename(relative),
       });
@@ -1022,7 +1037,7 @@ app.whenReady().then(async () => {
   let pendingMarkdownFolder;
   register("note:folder-preview", async () => {
     const store = mustVault();
-    const selected = await dialog.showOpenDialog(window, { title:"Markdown 폴더 가져오기", properties:["openDirectory"] });
+    const selected = await showOpenDialog({ title:"Markdown 폴더 가져오기", properties:["openDirectory"] });
     if (selected.canceled || !selected.filePaths[0]) return null;
     const plan = await markdownFolderPreview(selected.filePaths[0]);
     pendingMarkdownFolder = { id:randomUUID(), plan, store };
@@ -1041,7 +1056,7 @@ app.whenReady().then(async () => {
   });
   register("note:import", async () => {
     const store = mustVault();
-    const result = await dialog.showOpenDialog(window, {
+    const result = await showOpenDialog({
       properties: ["openFile", "multiSelections"],
       filters: [{ name: "Markdown / HTML", extensions: ["md", "html", "htm"] }],
     });
@@ -1072,7 +1087,7 @@ app.whenReady().then(async () => {
       throw new Error("지원하지 않는 내보내기 형식입니다.");
     const note = await mustVault().readNote(id);
     if (!note) throw new Error("노트를 찾을 수 없습니다.");
-    const result = await dialog.showSaveDialog(window, {
+    const result = await showSaveDialog({
       defaultPath: note.title.replace(/[<>:"/\\|?*]/g, "-") + "." + format,
       filters: [{ name: format.toUpperCase(), extensions: [format] }],
     });

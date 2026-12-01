@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   mergeReviewSlots,
@@ -27,12 +28,8 @@ function OutputReview({ output }: { output: OfficeOutput }) {
       <small>
         {new Date(output.savedAt).toLocaleString()} · {labels[output.status]}
       </small>
-      <small>
-        입력 위치 {output.fields}개 · 수식 {output.formulas}개 비교
-      </small>
-      <label>
-        작성본 대조
-        <input
+      <small>{translate("입력 위치") + " "}{output.fields}{translate("개 · 수식") + " "}{output.formulas}{translate("개 비교")}</small>
+      <label>{translate("작성본 대조")}<input
           type="file"
           accept=".docx,.xlsx"
           onChange={async (event) => {
@@ -47,8 +44,8 @@ function OutputReview({ output }: { output: OfficeOutput }) {
                 )) === output.sha256;
               setResult(
                 same
-                  ? "저장 당시 검사한 작성본과 동일합니다."
-                  : "저장 당시 검사한 작성본과 다릅니다.",
+                  ? translate("저장 당시 검사한 작성본과 동일합니다.")
+                  : translate("저장 당시 검사한 작성본과 다릅니다."),
               );
             } catch (err) {
               setResult(String(err));
@@ -230,7 +227,7 @@ export default function WorkspaceReviewSearch({
           </>
         )}
         <button onClick={() => open(entry)}>
-          {entry.kind === "note" ? "답변 열기" : "세션 열기"}
+          {entry.kind === "note" ? translate("답변 열기") : translate("세션 열기")}
         </button>
       </details>
     );
@@ -257,11 +254,11 @@ export default function WorkspaceReviewSearch({
       setEntries(await readWorkspaceReviews(scope));
       setRestore(undefined);
       setMessage(
-        "복원 " +
+        (translate("복원") + " ") +
           result.restored +
-          "개 · 중복 " +
+          (translate("개 · 중복") + " ") +
           (restore.duplicates + result.duplicates) +
-          "개. 진행 중인 Office 세션은 앱 재시작 후 초안을 읽습니다.",
+          translate("개. 진행 중인 Office 세션은 앱 재시작 후 초안을 읽습니다."),
       );
     } catch (err) {
       setError(String(err));
@@ -279,15 +276,13 @@ export default function WorkspaceReviewSearch({
       }}
     >
       <header>
-        <strong>워크스페이스 검토 이력</strong>
-        <button disabled={working} onClick={close}>
-          닫기
-        </button>
+        <strong>{translate("워크스페이스 검토 이력")}</strong>
+        <button disabled={working} onClick={close}>{translate("닫기")}</button>
       </header>
       <input
         autoFocus
-        aria-label="검토 이력 검색"
-        placeholder="노트·양식 이름 또는 출처"
+        aria-label={translate("검토 이력 검색")}
+        placeholder={translate("노트·양식 이름 또는 출처")}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -295,29 +290,29 @@ export default function WorkspaceReviewSearch({
         }}
       />
       <details className="review-filters">
-        <summary>필터</summary>
+        <summary>{translate("필터")}</summary>
         <div>
           <select
-            aria-label="검토 이력 종류"
+            aria-label={translate("검토 이력 종류")}
             value={kind}
             onChange={(e) => {
               setKind(e.target.value as typeof kind);
               setLimit(40);
             }}
           >
-            <option value="all">모든 작업</option>
-            <option value="note">노트 반영</option>
-            <option value="office">Office 검토</option>
+            <option value="all">{translate("모든 작업")}</option>
+            <option value="note">{translate("노트 반영")}</option>
+            <option value="office">{translate("Office 검토")}</option>
           </select>
           <select
-            aria-label="검토 이력 세션"
+            aria-label={translate("검토 이력 세션")}
             value={sessionId}
             onChange={(e) => {
               setSessionId(e.target.value);
               setLimit(40);
             }}
           >
-            <option value="">모든 세션</option>
+            <option value="">{translate("모든 세션")}</option>
             {sessions.map((session) => (
               <option key={session.id} value={session.id}>
                 {session.title}
@@ -325,23 +320,21 @@ export default function WorkspaceReviewSearch({
             ))}
           </select>
           <select
-            aria-label="검토 이력 결과"
+            aria-label={translate("검토 이력 결과")}
             value={status}
             onChange={(e) => {
               setStatus(e.target.value as typeof status);
               setLimit(40);
             }}
           >
-            <option value="">모든 결과</option>
+            <option value="">{translate("모든 결과")}</option>
             {Object.entries(labels).map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
               </option>
             ))}
           </select>
-          <label>
-            시작일
-            <input
+          <label>{translate("시작일")}<input
               type="date"
               value={start}
               onChange={(e) => {
@@ -350,9 +343,7 @@ export default function WorkspaceReviewSearch({
               }}
             />
           </label>
-          <label>
-            종료일
-            <input
+          <label>{translate("종료일")}<input
               type="date"
               min={start || undefined}
               value={end}
@@ -371,24 +362,21 @@ export default function WorkspaceReviewSearch({
               setEnd("");
               setLimit(40);
             }}
-          >
-            필터 지우기
-          </button>
+          >{translate("필터 지우기")}</button>
         </div>
       </details>
       {error ? (
         <p role="alert">{error}</p>
       ) : !entries ? (
-        <p role="status">검토 이력을 불러오는 중…</p>
+        <p role="status">{translate("검토 이력을 불러오는 중…")}</p>
       ) : !matches.length ? (
-        <p>일치하는 검토 이력이 없습니다.</p>
+        <p>{translate("일치하는 검토 이력이 없습니다.")}</p>
       ) : null}
       <div className="review-search-results">
         {[...groups].slice(0, limit).map(([key, group]) =>
           group.length > 1 ? (
             <details key={key} className="application-history-group">
-              <summary>
-                노트 반영 작업 · {group.length}건 · {group[0].session}
+              <summary>{translate("노트 반영 작업 ·") + " "}{group.length}{translate("건 ·") + " "}{group[0].session}
               </summary>
               {group.map(renderResult)}
             </details>
@@ -398,14 +386,11 @@ export default function WorkspaceReviewSearch({
         )}
       </div>
       {groups.size > limit && (
-        <button onClick={() => setLimit(limit + 40)}>더 보기</button>
+        <button onClick={() => setLimit(limit + 40)}>{translate("더 보기")}</button>
       )}
       <details className="review-backup">
-        <summary>검토 백업</summary>
-        <p>
-          검토 텍스트와 Office 양식이 포함됩니다. 노트 파일은 같은
-          워크스페이스에서 따로 옮겨 주세요.
-        </p>
+        <summary>{translate("검토 백업")}</summary>
+        <p>{translate("검토 텍스트와 Office 양식이 포함됩니다. 노트 파일은 같은 워크스페이스에서 따로 옮겨 주세요.")}</p>
         <button
           disabled={working}
           onClick={async () => {
@@ -413,20 +398,16 @@ export default function WorkspaceReviewSearch({
             setError("");
             try {
               const count = await exportReviewBackup(scope, notes);
-              setMessage("검토 백업 " + count + "개를 내보냈습니다.");
+              setMessage((translate("검토 백업") + " ") + count + translate("개를 내보냈습니다."));
             } catch (err) {
               setError(String(err));
             } finally {
               setWorking(false);
             }
           }}
-        >
-          검토 백업 내보내기
-        </button>
+        >{translate("검토 백업 내보내기")}</button>
         {!readonly && (
-          <label>
-            검토 백업 가져오기
-            <input
+          <label>{translate("검토 백업 가져오기")}<input
               type="file"
               accept=".json,application/json"
               disabled={working}
@@ -440,19 +421,13 @@ export default function WorkspaceReviewSearch({
         )}
         {restore && (
           <div>
-            <p>
-              복원 가능 {restore.entries.length}개 · 중복 {restore.duplicates}개
-              · 연결할 페이지 없음 또는 읽을 수 없음 {restore.missing}개
+            <p>{translate("복원 가능") + " "}{restore.entries.length}{translate("개 · 중복") + " "}{restore.duplicates}{translate("개 · 연결할 페이지 없음 또는 읽을 수 없음") + " "}{restore.missing}개
             </p>
             <button
               disabled={working || !restore.entries.length}
               onClick={() => void loadBackup()}
-            >
-              중복 제외하고 복원
-            </button>
-            <button disabled={working} onClick={() => setRestore(undefined)}>
-              취소
-            </button>
+            >{translate("중복 제외하고 복원")}</button>
+            <button disabled={working} onClick={() => setRestore(undefined)}>{translate("취소")}</button>
           </div>
         )}
         {message && <small role="status">{message}</small>}

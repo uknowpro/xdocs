@@ -3032,7 +3032,7 @@ textarea {
 .sidebar-popover .vault-path { overflow-wrap:anywhere; }
 .xcode-running { max-height:22dvh; overflow:auto; }
 @media (hover:hover) {
-  .page-row.current:not(:hover):not(:focus-within) .page-add[title="페이지 메뉴"] {opacity:0;}
+  .page-row.current:not(:hover):not(:focus-within) .page-add[data-page-menu] {opacity:0;}
 }
 @media (max-height:450px) { .sidebar {overflow-y:auto;} .sidebar .page-tree { min-height:6rem; } }
 
@@ -3160,7 +3160,7 @@ textarea {
 .arch-tools button[aria-expanded=true] {background:var(--active);color:var(--ink);}
 .arch-workspace {background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:16px 16px;}
 .arch-canvas-tools {background:var(--bg);}
-.terraform-live pre[aria-label="Terraform 코드"] {padding:12px; line-height:1.55; background:#202328; color:#edf0f3; border-radius:5px; tab-size:2;}
+.terraform-live pre[data-terraform-code] {padding:12px; line-height:1.55; background:#202328; color:#edf0f3; border-radius:5px; tab-size:2;}
 @media(min-width:1051px) {
   .arch-editor,.arch-editor.inspector-closed {grid-template-columns:var(--palette-width,clamp(132px,12vw,184px)) minmax(0,1fr) var(--rail-width,clamp(255px,24vw,440px));}
   .arch-editor[data-palette=false] {--palette-width:0px;}
@@ -3168,7 +3168,7 @@ textarea {
   .arch-editor > .arch-workspace {grid-column:2;}
   .arch-editor > .arch-review-rail {grid-column:3; overflow-y:auto;}
   .arch-review-rail .terraform-live {order:-1; flex-shrink:0;}
-  .terraform-live pre[aria-label="Terraform 코드"] {max-height:none;}
+  .terraform-live pre[data-terraform-code] {max-height:none;}
 }
 @media(min-width:601px) and (max-width:1050px) {
   .arch-editor[data-palette=false] {grid-template-columns:minmax(0,1fr);}
@@ -3596,9 +3596,10 @@ textarea {
 .compact-actions[data-narrow=true] > .compact-actions-content {margin-top:5px;}
 .settings-search {position:relative;display:grid;gap:5px;margin-block:6px 12px;}
 .settings-search label {color:var(--muted);}
-.settings-search input,.settings-density select {width:100%;min-height:31px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);padding:5px 8px;}
+.settings-search input,.settings-density select,.settings-language select {width:100%;min-height:31px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);padding:5px 8px;}
 .settings-matches {display:grid;gap:3px;max-height:27dvh;overflow:auto;}
 .settings-matches button {text-align:start;padding:6px 8px;border:1px solid var(--line);border-radius:5px;}
+.settings-language {display:grid;gap:5px;margin-bottom:16px;width:min(100%,16rem);}
 .settings-density {display:grid;gap:5px;margin-top:16px;width:min(100%,16rem);}
 .settings-dialog :is(.settings-sections, .xcode-defaults fieldset, .configuration-actions) :is(button,input,select) {margin-block:0;}
 .settings-dialog .xcode-defaults fieldset > label,.xcode .chat-settings-fields fieldset > label,.analyzer-analysis-fields > label {gap:5px;}

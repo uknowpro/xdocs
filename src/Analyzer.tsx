@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import AnalyzerExtras from "./AnalyzerExtras";
 import { analyzerSettingsDiff } from "../shared/analyzer-extensions.mjs";
 import type { AnalyzerIntegrity, Note } from "./types";
@@ -43,7 +44,7 @@ function NetworkPath({
                   className="path-link"
                   aria-pressed={edge === index}
                   aria-label={
-                    path.nodes[index - 1] + " → " + node + " 경로 근거"
+                    path.nodes[index - 1] + " → " + node + (" " + translate("경로 근거"))
                   }
                   onClick={() => setEdge(edge === index ? null : index)}
                 >
@@ -56,7 +57,7 @@ function NetworkPath({
           </li>
         ))}
       </ol>
-      {edge !== null && <small>{matched.length ? "선택한 연결의 근거" : "이 경로의 근거"}</small>}
+      {edge !== null && <small>{matched.length ? translate("선택한 연결의 근거") : translate("이 경로의 근거")}</small>}
       {evidence.map((j,i) => (
         <AnalyzerEvidence
           key={String(edge) + ":" + j}
@@ -88,7 +89,7 @@ export default function Analyzer({
   const { mode, from, to, release, namespace, customValues, include, exclude } = settings;
   const category = mode === "helm-network" ? "network" : mode === "helm-upgrade" ? "upgrade" : mode;
   const helm = mode.startsWith("helm");
-  const analysisTarget = helm ? "Helm 차트" : mode === "network" ? "프로젝트 폴더" : "Manifest";
+  const analysisTarget = helm ? translate("Helm 차트") : mode === "network" ? translate("프로젝트 폴더") : "Manifest";
   const edit = (key: string, value: string | boolean) =>
     onSettings({ ...settings, [key]: value });
   const [result, setResult] = useState<Report | null>(null),
@@ -122,7 +123,7 @@ export default function Analyzer({
     const next={...actionStates,[key]:status};
     setActionStates(next);
     actionWrite.current=actionWrite.current.catch(()=>{}).then(()=>writePageRecovery("analysis",actionKeyspace,next))
-      .catch(()=>setHistoryError("업그레이드 조치 상태를 저장하지 못했습니다."));
+      .catch(()=>setHistoryError(translate("업그레이드 조치 상태를 저장하지 못했습니다.")));
   }
   const compareInput = runs.find(run=>run.id===comparison)?.input;
   const settingDiffs=analyzerSettingsDiff(runSettings(compareInput),runSettings(resultInput));
@@ -158,7 +159,7 @@ export default function Analyzer({
         setPrevious(earlier?.report ?? null);
         setComparison(earlier?.id ?? "");
       }
-    }).catch(() => { if (mounted) setHistoryError("이 기기의 분석 이력을 열 수 없습니다."); })
+    }).catch(() => { if (mounted) setHistoryError(translate("이 기기의 분석 이력을 열 수 없습니다.")); })
       .finally(() => { if (mounted) setHistoryLoaded(true); });
     return () => { mounted = false; };
   }, [historyKey]);
@@ -216,7 +217,7 @@ export default function Analyzer({
         setResult(next);
         const meta = local ? (raw as { xdocsInput?: { project?: string; values?: string; engines?: Record<string, string>; settings?:SettingValues; valuesDigest?:string; scope?:Scope } }).xdocsInput : undefined;
         const input: RunInput = {
-          target: local ? [analysisTarget, meta?.project].filter(Boolean).join(" · ") : filename || "분석 JSON",
+          target: local ? [analysisTarget, meta?.project].filter(Boolean).join(" · ") : filename || translate("분석 JSON"),
           mode: local ? mode : "json",
           ...(meta?.values ? { values: meta.values } : {}),
           ...(meta?.settings ? {settings:meta.settings} : {}),
@@ -236,7 +237,7 @@ export default function Analyzer({
         if (!archive.some(entry => entry.id === currentRun)) setComparison("");
         setHistoryError("");
         try { await writePageRecovery("analysis", historyKey, archive); }
-        catch { setHistoryError("이 기기에 분석 이력을 저장하지 못했습니다."); }
+        catch { setHistoryError(translate("이 기기에 분석 이력을 저장하지 못했습니다.")); }
         setLocalScan(local);
         const index=next.paths.findIndex(p=>JSON.stringify(p.nodes)===readingPath.current);
         setPathLimit(25);
@@ -262,65 +263,51 @@ export default function Analyzer({
       <header className="analyzer-header">
         <h2>Analyzer</h2>
         {result && <button type="button" className="button small" aria-expanded={optionsOpen}
-          onClick={() => setOptionsOpen(!optionsOpen)}>분석 옵션 {optionsOpen ? "접기" : "열기"}</button>}
+          onClick={() => setOptionsOpen(!optionsOpen)}>{translate("분석 옵션") + " "}{optionsOpen ? translate("접기") : translate("열기")}</button>}
       </header>
       <fieldset hidden={!optionsOpen} disabled={busy || readonly || !historyLoaded}>
-        <legend>프로젝트 분석</legend>
+        <legend>{translate("프로젝트 분석")}</legend>
         <div className="analyzer-analysis-fields">
-        <label>
-          분석 종류
-          <select value={category} onChange={(e) => edit("mode", e.target.value)}>
-            <option value="network">네트워크</option>
+        <label>{translate("분석 종류")}<select value={category} onChange={(e) => edit("mode", e.target.value)}>
+            <option value="network">{translate("네트워크")}</option>
             <option value="helm">Helm</option>
             <option value="manifest">Manifest</option>
-            <option value="upgrade">쿠버네티스 업그레이드</option>
+            <option value="upgrade">{translate("쿠버네티스 업그레이드")}</option>
           </select>
         </label>
         {(category === "network" || category === "upgrade") && (
-          <label>
-            분석 대상
-            <select value={mode} onChange={(e) => edit("mode", e.target.value)}>
-              <option value={category}>{category === "network" ? "프로젝트" : "Manifest"}</option>
-              <option value={category === "network" ? "helm-network" : "helm-upgrade"}>Helm 차트</option>
+          <label>{translate("분석 대상")}<select value={mode} onChange={(e) => edit("mode", e.target.value)}>
+              <option value={category}>{category === "network" ? translate("프로젝트") : "Manifest"}</option>
+              <option value={category === "network" ? "helm-network" : "helm-upgrade"}>{translate("Helm 차트")}</option>
             </select>
           </label>
         )}
         {mode.endsWith("upgrade") && (
-          <label>
-            시작 Kubernetes 버전
-            <input
+          <label>{translate("시작 Kubernetes 버전")}<input
               value={from}
               onChange={(e) => edit("from", e.target.value)}
             />
           </label>
         )}
         {category !== "network" && (
-          <label>
-            목표 Kubernetes 버전
-            <input value={to} onChange={(e) => edit("to", e.target.value)} />
+          <label>{translate("목표 Kubernetes 버전")}<input value={to} onChange={(e) => edit("to", e.target.value)} />
           </label>
         )}
         </div>
         {helm && (
           <details className="analyzer-helm-settings">
-            <summary>Helm 렌더링 옵션 · {release} / {namespace}</summary>
+            <summary>{translate("Helm 렌더링 옵션 ·") + " "}{release} / {namespace}</summary>
             <div className="analyzer-analysis-fields">
             {mode === "helm-network" && (
-              <label>
-                Helm 렌더링 Kubernetes 버전
-                <input value={to} onChange={(event) => edit("to", event.target.value)} />
+              <label>{translate("Helm 렌더링 Kubernetes 버전")}<input value={to} onChange={(event) => edit("to", event.target.value)} />
               </label>
             )}
-            <label>
-              릴리스
-              <input
+            <label>{translate("릴리스")}<input
                 value={release}
                 onChange={(e) => edit("release", e.target.value)}
               />
             </label>
-            <label>
-              네임스페이스
-              <input
+            <label>{translate("네임스페이스")}<input
                 value={namespace}
                 onChange={(e) => edit("namespace", e.target.value)}
               />
@@ -331,18 +318,16 @@ export default function Analyzer({
                   type="checkbox"
                   checked={customValues}
                   onChange={(e) => edit("customValues", e.target.checked)}
-                />{" "}
-                별도 values 파일 선택
-              </span>
+                />{" "}{translate("별도 values 파일 선택")}</span>
             </label>
             </div>
           </details>
         )}
         {!helm && api.analyzeDirectory && <details className="analyzer-helm-settings">
-          <summary>프로젝트 분석 범위</summary>
+          <summary>{translate("프로젝트 분석 범위")}</summary>
           <div className="analyzer-analysis-fields">
-            <label>포함 경로<input placeholder="예: src, deploy" value={include || ""} onChange={event=>edit("include",event.target.value)} maxLength={600}/></label>
-            <label>제외 경로·패턴<input placeholder="예: fixtures, **/*.generated.yaml" value={exclude || ""} onChange={event=>edit("exclude",event.target.value)} maxLength={600}/></label>
+            <label>{translate("포함 경로")}<input placeholder={translate("예: src, deploy")} value={include || ""} onChange={event=>edit("include",event.target.value)} maxLength={600}/></label>
+            <label>{translate("제외 경로·패턴")}<input placeholder={translate("예: fixtures, **/*.generated.yaml")} value={exclude || ""} onChange={event=>edit("exclude",event.target.value)} maxLength={600}/></label>
           </div>
         </details>}
         {api.analyzeDirectory ? (
@@ -361,15 +346,11 @@ export default function Analyzer({
                 true,
               )
             }
-          >
-            폴더 선택 및 분석
-          </button>
+          >{translate("폴더 선택 및 분석")}</button>
         ) : (
-          <p>프로젝트 폴더 분석은 데스크톱 앱에서 실행합니다.</p>
+          <p>{translate("프로젝트 폴더 분석은 데스크톱 앱에서 실행합니다.")}</p>
         )}
-        <label>
-          기존 분석 JSON 열기
-          <input
+        <label>{translate("기존 분석 JSON 열기")}<input
             type="file"
             accept=".json"
             onChange={(e) => {
@@ -378,7 +359,7 @@ export default function Analyzer({
               if (f)
                 void load(async () => {
                   if (f.size > 8 * 1024 * 1024)
-                    throw Error("8MB 이하의 보고서를 선택하세요.");
+                    throw Error(translate("8MB 이하의 보고서를 선택하세요."));
                   return JSON.parse(await f.text());
                 }, false, f.name);
             }}
@@ -391,27 +372,27 @@ export default function Analyzer({
         setEngineError("");
         void api.analyzerIntegrity!().then(setEngineInfo).catch(error=>setEngineError(String(error)))
           .finally(()=>{checkingEngines.current=false;});
-      }}><summary>내장 분석 엔진과 라이선스</summary>
+      }}><summary>{translate("내장 분석 엔진과 라이선스")}</summary>
         {engineError && <p role="alert">{engineError}</p>}
         {engineInfo?.tools.map(tool=><details key={tool.name}>
-          <summary>{tool.name} {tool.version} · {tool.noticesMatch ? "고지 확인" : "고지 확인 필요"}</summary>
-          <p>{tool.executableMatches ? "패키징 당시 실행 파일과 일치" : "패키징 당시와 실행 파일 해시가 다름"}</p>
-          <dl><dt>패키징 시 실행 파일 SHA-256</dt><dd><code>{tool.executable.sha256}</code></dd>
-            <dt>원본 아카이브 SHA-256</dt><dd><code>{tool.archiveSha256}</code></dd>
-            <dt>고지 파일</dt><dd>{tool.notices.map(file=>file.file.split("/").slice(2).join("/")).join(", ")}</dd></dl>
+          <summary>{tool.name} {tool.version} · {tool.noticesMatch ? translate("고지 확인") : translate("고지 확인 필요")}</summary>
+          <p>{tool.executableMatches ? translate("패키징 당시 실행 파일과 일치") : translate("패키징 당시와 실행 파일 해시가 다름")}</p>
+          <dl><dt>{translate("패키징 시 실행 파일 SHA-256")}</dt><dd><code>{tool.executable.sha256}</code></dd>
+            <dt>{translate("원본 아카이브 SHA-256")}</dt><dd><code>{tool.archiveSha256}</code></dd>
+            <dt>{translate("고지 파일")}</dt><dd>{tool.notices.map(file=>file.file.split("/").slice(2).join("/")).join(", ")}</dd></dl>
         </details>)}
       </details>}
       <AnalyzerExtras notes={notes} paths={result?.paths || []} visit={visit} readonly={readonly} save={onSave}/>
       {error && <p role="alert">{error}</p>}
       {historyError && <p role="status">{historyError}</p>}
-      {runs.length > 0 && <details className="analyzer-history"><summary>이 기기의 분석 이력 · {runs.length}건</summary>
-        <label>열어 볼 분석<select value={currentRun} disabled={busy} onChange={event => openRun(event.target.value)}>
+      {runs.length > 0 && <details className="analyzer-history"><summary>{translate("이 기기의 분석 이력 · {0}건", runs.length)}</summary>
+        <label>{translate("열어 볼 분석")}<select value={currentRun} disabled={busy} onChange={event => openRun(event.target.value)}>
           {runs.map(run => <option value={run.id} key={run.id}>{new Date(run.at).toLocaleString()} · {run.input.target} · {run.report.version || run.report.title}</option>)}
         </select></label>
-        <label>비교 기준<select value={comparison} disabled={busy} onChange={event => {
+        <label>{translate("비교 기준")}<select value={comparison} disabled={busy} onChange={event => {
           setComparison(event.target.value);
           setPrevious(runs.find(run => run.id === event.target.value)?.report ?? null);
-        }}><option value="">비교 안 함</option>{runs.filter(run => run.id !== currentRun && run.report.title === result?.title).map(run =>
+        }}><option value="">{translate("비교 안 함")}</option>{runs.filter(run => run.id !== currentRun && run.report.title === result?.title).map(run =>
           <option value={run.id} key={run.id}>{new Date(run.at).toLocaleString()} · {run.input.target} · {run.report.version}</option>)}</select></label>
       </details>}
       {result && (
@@ -419,42 +400,42 @@ export default function Analyzer({
           <h3 ref={reportHeading} tabIndex={-1}>
             {result.title} {result.version}
           </h3>
-          {resultInput && <dl className="analysis-input" aria-label="실행 당시 분석 설정">
-            <div><dt>분석 대상</dt><dd>{resultInput.target}</dd></div>
+          {resultInput && <dl className="analysis-input" aria-label={translate("실행 당시 분석 설정")}>
+            <div><dt>{translate("분석 대상")}</dt><dd>{resultInput.target}</dd></div>
             {(result.version || resultInput.renderVersion) && <div>
-              <dt>Kubernetes 버전</dt><dd>{result.version || resultInput.renderVersion}</dd>
+              <dt>{translate("Kubernetes 버전")}</dt><dd>{result.version || resultInput.renderVersion}</dd>
             </div>}
-            {resultInput.helm && <div><dt>Helm 릴리스 / 네임스페이스</dt><dd>{resultInput.helm}</dd></div>}
+            {resultInput.helm && <div><dt>{translate("Helm 릴리스 / 네임스페이스")}</dt><dd>{resultInput.helm}</dd></div>}
             {resultInput.values && <div><dt>Helm values</dt><dd>{resultInput.values}</dd></div>}
-            {!!resultInput.engines?.length && <div><dt>엔진</dt><dd>{resultInput.engines.join(" · ")}</dd></div>}
-            {resultInput.scope && <div><dt>분석 범위</dt>
-              <dd>{resultInput.scope.files}개 파일 · 추가 {resultInput.scope.added} · 변경 {resultInput.scope.changed} · 제거 {resultInput.scope.removed}
-                {resultInput.scope.reused && " · 동일 입력 결과 재사용"}</dd></div>}
-            {!!resultInput.settings?.skipLarge && <div><dt>크기 제한</dt><dd>{resultInput.settings.skipLarge}개 파일 건너뜀</dd></div>}
+            {!!resultInput.engines?.length && <div><dt>{translate("엔진")}</dt><dd>{resultInput.engines.join(" · ")}</dd></div>}
+            {resultInput.scope && <div><dt>{translate("분석 범위")}</dt>
+              <dd>{resultInput.scope.files}{translate("개 파일 · 추가") + " "}{resultInput.scope.added}{" " + translate("· 변경") + " "}{resultInput.scope.changed}{" " + translate("· 제거") + " "}{resultInput.scope.removed}
+                {resultInput.scope.reused && (" " + translate("· 동일 입력 결과 재사용"))}</dd></div>}
+            {!!resultInput.settings?.skipLarge && <div><dt>{translate("크기 제한")}</dt><dd>{resultInput.settings.skipLarge}{translate("개 파일 건너뜀")}</dd></div>}
           </dl>}
-          {previous && <details><summary>직전 분석과 변경 비교</summary>
-            {compareInput && <section aria-label="분석 설정 차이">
-              <strong>{settingDiffs.length ? "실행 설정 차이" : "실행 설정 동일"}</strong>
+          {previous && <details><summary>{translate("직전 분석과 변경 비교")}</summary>
+            {compareInput && <section aria-label={translate("분석 설정 차이")}>
+              <strong>{settingDiffs.length ? translate("실행 설정 차이") : translate("실행 설정 동일")}</strong>
               {settingDiffs.length>0 && <ul>{settingDiffs.map(item=><li key={item.key}>
-                {settingLabels[item.key] || item.key} · {item.before || "없음"} → {item.after || "없음"}
+                {translate(settingLabels[item.key] || item.key)} · {item.before || translate("없음")} → {item.after || translate("없음")}
               </li>)}</ul>}
             </section>}
             {(["추가","해소"] as const).map(label=>{
               const [left,right]=label==="추가"?[result,previous]:[previous,result];
               const entries=(r:Report)=>[...r.rows.map(row=>JSON.stringify(row)),...r.paths.map(p=>JSON.stringify([p.status,...p.nodes,...p.evidence]))];
               const other=new Set(entries(right)), changed=[...new Set(entries(left))].filter(v=>!other.has(v));
-              return <section key={label}><strong>{label} {changed.length}건</strong><ul>{changed.map(v=><li key={v}>{JSON.parse(v).filter(Boolean).join(" · ")}</li>)}</ul></section>
+              return <section key={label}><strong>{translate(label)} {changed.length}건</strong><ul>{changed.map(v=><li key={v}>{JSON.parse(v).filter(Boolean).join(" · ")}</li>)}</ul></section>
             })}</details>}
-          {result.rules && <p>규칙 {result.rules}</p>}
+          {result.rules && <p>{translate("규칙") + " "}{result.rules}</p>}
           {result.steps.length > 0 && <p>{result.steps.join(" → ")}</p>}
-          {evidenceFiles.length>0 && <details><summary>파일별 경로 근거 · {evidenceFiles.length}개 파일</summary>
+          {evidenceFiles.length>0 && <details><summary>{translate("파일별 경로 근거 ·") + " "}{evidenceFiles.length}{translate("개 파일")}</summary>
             {evidenceFiles.map(([file,indices])=><div key={file} className="evidence-file"><strong>{file}</strong>
-              {[...indices].map(i=><button key={i} onClick={()=>visit(i)}>경로 {i+1}</button>)}</div>)}</details>}
+              {[...indices].map(i=><button key={i} onClick={()=>visit(i)}>{translate("경로") + " "}{i+1}</button>)}</div>)}</details>}
           {result.paths.slice(0, pathLimit).map((p, i) => (
             <details key={pathKeys[i]} id={"network-path-"+i} open
               onFocus={()=>{readingPath.current=JSON.stringify(p.nodes);}} onClick={()=>{readingPath.current=JSON.stringify(p.nodes);}}>
               <summary>
-                {p.status} · 경로 {i + 1}
+                {p.status}{" " + translate("· 경로") + " "}{i + 1}
               </summary>
               <NetworkPath
                 path={p}
@@ -463,26 +444,23 @@ export default function Analyzer({
             </details>
           ))}
           {pathLimit < result.paths.length && (
-            <button onClick={() => setPathLimit((n) => n + 25)}>
-              경로 더 보기 ({pathLimit}/{result.paths.length})
+            <button onClick={() => setPathLimit((n) => n + 25)}>{translate("경로 더 보기 (")}{pathLimit}/{result.paths.length})
             </button>
           )}
-          <h3>발견 및 조치 · {result.rows.length}건</h3>
-          {result.rows.some(row=>row[0]==="업그레이드 조치") && <p>
-            조치 완료 {result.rows.filter(row=>row[0]==="업그레이드 조치" && actionStates[actionKey(row)]==="완료").length}
+          <h3>{translate("발견 및 조치 · {0}건", result.rows.length)}</h3>
+          {result.rows.some(row=>row[0]==="업그레이드 조치") && <p>{translate("조치 완료") + " "}{result.rows.filter(row=>row[0]==="업그레이드 조치" && actionStates[actionKey(row)]==="완료").length}
             / {result.rows.filter(row=>row[0]==="업그레이드 조치").length}건
           </p>}
           <ul>
             {result.rows.slice(0, findingLimit).map((row, i) => (
               <li key={i} id={"analyzer-finding-"+i} tabIndex={-1}>
                 {row.filter(Boolean).join(" · ")}
-                {row[0]==="업그레이드 조치" && <label className="analyzer-action-state">
-                  상태 <select value={actionStates[actionKey(row)] || "미검토"} disabled={readonly} aria-label={"조치 상태 · "+row[1]+" "+row[3]}
+                {row[0]==="업그레이드 조치" && <label className="analyzer-action-state">{translate("상태") + " "}<select value={actionStates[actionKey(row)] || "미검토"} disabled={readonly} aria-label={(translate("조치 상태 ·") + " ")+row[1]+" "+row[3]}
                     onChange={event=>markAction(actionKey(row),event.target.value as ActionStatus)}>
-                    {stateLabels.map(state=><option key={state}>{state}</option>)}
+                    {stateLabels.map(state=><option key={state} value={state}>{translate(state)}</option>)}
                   </select>
                 </label>}
-                {pathsByEvidence.get(row[3])?.map(index => <button key={index} type="button" onClick={()=>visit(index)}>경로 {index+1} 보기</button>)}
+                {pathsByEvidence.get(row[3])?.map(index => <button key={index} type="button" onClick={()=>visit(index)}>{translate("경로") + " "}{index+1}{" " + translate("보기")}</button>)}
                 {localScan && result.rowSources[i] && (
                   <AnalyzerEvidence
                     key={result.rowSources[i].session}
@@ -494,13 +472,12 @@ export default function Analyzer({
             ))}
           </ul>
           {findingLimit < result.rows.length && (
-            <button onClick={() => setFindingLimit((n) => n + 100)}>
-              발견 더 보기 ({findingLimit}/{result.rows.length})
+            <button onClick={() => setFindingLimit((n) => n + 100)}>{translate("발견 더 보기 (")}{findingLimit}/{result.rows.length})
             </button>
           )}
           {result.notes.length > 0 && (
             <details>
-              <summary>검사 범위 및 진단</summary>
+              <summary>{translate("검사 범위 및 진단")}</summary>
               {result.notes.map((n, i) => (
                 <p key={i}>{n}</p>
               ))}
@@ -512,8 +489,8 @@ export default function Analyzer({
               setBusy(true);
               try {
                 const actions=result.rows.filter(row=>row[0]==="업그레이드 조치");
-                const tracking=actions.length ? "\n\n## 업그레이드 조치 상태\n" + actions.map(row=>
-                  "- " + (actionStates[actionKey(row)] || "미검토") + " · " + [row[1],row[3]].join(" / ").replace(/[\r\n]+/g," ").replaceAll("<","&lt;").replaceAll("[","&#91;")).join("\n") : "";
+                const tracking=actions.length ? ("\n\n" + translate("## 업그레이드 조치 상태") + "\n") + actions.map(row=>
+                  "- " + (actionStates[actionKey(row)] || translate("미검토")) + " · " + [row[1],row[3]].join(" / ").replace(/[\r\n]+/g," ").replaceAll("<","&lt;").replaceAll("[","&#91;")).join("\n") : "";
                 await onSave(result.title, analyzerMarkdown(result)+tracking);
               } catch (e) {
                 setError(String(e));
@@ -521,9 +498,7 @@ export default function Analyzer({
                 setBusy(false);
               }
             }}
-          >
-            보고서를 하위 노트로 저장
-          </button></footer>
+          >{translate("보고서를 하위 노트로 저장")}</button></footer>
         </>
       )}
     </section>

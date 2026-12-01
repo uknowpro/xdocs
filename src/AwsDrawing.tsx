@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import CanvasSearch from "./CanvasSearch";
 import { useRef, useState } from "react";
 import { drawingSVG, services } from "../shared/aws-drawing.mjs";
@@ -91,7 +92,7 @@ export function AwsDrawing({
     <section className="aws-editor" data-search-scope>
       <div className="canvas-findbar">
         <CanvasSearch
-          label="AWS 구성요소 찾기"
+          label={translate("AWS 구성요소 찾기")}
           entries={all.map((n) => {
             const owner =
               "region" in n
@@ -101,10 +102,10 @@ export function AwsDrawing({
                   : undefined;
             const type =
               "region" in n
-                ? "계정"
+                ? translate("계정")
                 : "kind" in n
                   ? services[n.kind].label
-                  : "연결선";
+                  : translate("연결선");
             return {
               id: n.id,
               label: n.label || type,
@@ -130,7 +131,7 @@ export function AwsDrawing({
       <div
         ref={paper}
         className="aws-paper"
-        aria-label="AWS 구성도"
+        aria-label={translate("AWS 구성도")}
         onPointerDown={(e) => {
           const id = (e.target as Element)
             .closest("[data-id]")
@@ -174,10 +175,8 @@ export function AwsDrawing({
         dangerouslySetInnerHTML={{ __html: drawingSVG(data, selected) }}
       />
       <aside className="aws-inspector" ref={inspector}>
-        <strong>AWS 드로잉</strong>
-        <label>
-          조직 이름
-          <input
+        <strong>{translate("AWS 드로잉")}</strong>
+        <label>{translate("조직 이름")}<input
             readOnly={readonly}
             maxLength={200}
             value={data.organization}
@@ -207,30 +206,24 @@ export function AwsDrawing({
             });
             setSelected(id);
           }}
-        >
-          계정·리전 추가
-        </button>
-        <label>
-          선택한 항목
-          <select
+        >{translate("계정·리전 추가")}</button>
+        <label>{translate("선택한 항목")}<select
             value={selected}
             onChange={(e) => {
               setSelected(e.target.value);
               setTarget("");
             }}
           >
-            <option value="">항목 선택</option>
+            <option value="">{translate("항목 선택")}</option>
             {all.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.label || "연결선"}
+                {a.label || translate("연결선")}
               </option>
             ))}
           </select>
         </label>
         {(account || item || arrow) && (
-          <label>
-            표시 이름
-            <input
+          <label>{translate("표시 이름")}<input
               maxLength={200}
               readOnly={readonly}
               data-name
@@ -244,9 +237,7 @@ export function AwsDrawing({
           </label>
         )}
         {account && (
-          <label>
-            리전
-            <input
+          <label>{translate("리전")}<input
               maxLength={200}
               readOnly={readonly}
               value={account.region}
@@ -255,9 +246,7 @@ export function AwsDrawing({
           </label>
         )}
         {item && (
-          <label>
-            소속 계정
-            <select
+          <label>{translate("소속 계정")}<select
               disabled={readonly}
               value={item.account}
               onChange={(e) => field("items", { account: e.target.value })}
@@ -270,9 +259,7 @@ export function AwsDrawing({
             </select>
           </label>
         )}
-        <label>
-          서비스
-          <select
+        <label>{translate("서비스")}<select
             disabled={readonly}
             value={kind}
             onChange={(e) => setKind(e.target.value as keyof typeof services)}
@@ -305,18 +292,14 @@ export function AwsDrawing({
             });
             setSelected(id);
           }}
-        >
-          서비스 추가
-        </button>
+        >{translate("서비스 추가")}</button>
         {item && (
           <>
-            <label>
-              연결 대상
-              <select
+            <label>{translate("연결 대상")}<select
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
               >
-                <option value="">서비스 선택</option>
+                <option value="">{translate("서비스 선택")}</option>
                 {data.items
                   .filter((i) => i.id !== item.id)
                   .map((i) => (
@@ -342,23 +325,14 @@ export function AwsDrawing({
                 setSelected(id);
                 setTarget("");
               }}
-            >
-              방향선 추가
-            </button>
+            >{translate("방향선 추가")}</button>
           </>
         )}
         {selected && (
-          <button className="text-button" disabled={readonly} onClick={remove}>
-            선택 삭제
-          </button>
+          <button className="text-button" disabled={readonly} onClick={remove}>{translate("선택 삭제")}</button>
         )}
-        <button className="button" onClick={download}>
-          드로잉 SVG 저장
-        </button>
-        <small>
-          계정과 서비스를 끌어 배치합니다. 방향선은 설계 설명이며 배포 코드에
-          추가되지 않습니다.
-        </small>
+        <button className="button" onClick={download}>{translate("드로잉 SVG 저장")}</button>
+        <small>{translate("계정과 서비스를 끌어 배치합니다. 방향선은 설계 설명이며 배포 코드에 추가되지 않습니다.")}</small>
       </aside>
     </section>
   );

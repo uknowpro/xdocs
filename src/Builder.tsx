@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { builderHarness } from "./xcode-harness";
 import { validHarness,type Harness } from "./xcode-session";
 import HarnessPlan from "./HarnessPlan";
@@ -119,14 +120,14 @@ export default function Builder({
                     name: note.title,
                     noteLines: true,
                     rows: [
-                      ["본문"],
+                      [translate("본문")],
                       ...note.body.split(/\r?\n/).map((line) => [line]),
                     ],
                   },
                 ],
               }
             : decodeWorkbook(note.body);
-        if (!book) throw Error("시트 테이블 페이지를 선택하세요.");
+        if (!book) throw Error(translate("시트 테이블 페이지를 선택하세요."));
         if (!ignore) setLoaded({ id: note.id, book });
       })().catch((e) => {
         if (!ignore) setError(String(e));
@@ -154,9 +155,9 @@ export default function Builder({
   const input = [
     config.prompt,
     ...config.rules.map((r) => r.instruction),
-    ...(context ? ["MCP 참고 자료", context] : []),
+    ...(context ? [translate("MCP 참고 자료"), context] : []),
     ...(config.outputFormat === "evidence-json" ? ['JSON 객체 하나로 응답하세요. summary는 요약 문자열, evidence는 입력에 포함된 모든 고유 cell 주소의 문자열 배열입니다.'] : []),
-    "입력 데이터",
+    translate("입력 데이터"),
     content,
   ].join("\n\n");
   const currentReply = reply?.input === input ? reply.text : "";
@@ -204,16 +205,13 @@ export default function Builder({
     <section className="builder-panel">
       <h2>Builder</h2>
       <details>
-        <summary>하네스 공유와 복제</summary>
+        <summary>{translate("하네스 공유와 복제")}</summary>
         {config.origin && (
-          <small>
-            원본 페이지 {config.origin.page} · 버전{" "}
+          <small>{translate("원본 페이지") + " "}{config.origin.page}{" " + translate("· 버전")}{" "}
             {config.origin.revision.slice(0, 12)}
           </small>
         )}
-        <label>
-          사본 이름
-          <input
+        <label>{translate("사본 이름")}<input
             value={copyTitle}
             onChange={(e) => setCopyTitle(e.target.value)}
             maxLength={100}
@@ -226,9 +224,7 @@ export default function Builder({
               onCopy(copyTitle.trim(), { ...config, source: "", sheet: "" }),
             )
           }
-        >
-          워크스페이스에 사본 저장
-        </button>
+        >{translate("워크스페이스에 사본 저장")}</button>
         <button
           disabled={working || readonly || !copyTitle.trim()}
           onClick={() =>
@@ -240,9 +236,7 @@ export default function Builder({
               ),
             )
           }
-        >
-          워크스페이스 템플릿으로 게시
-        </button>
+        >{translate("워크스페이스 템플릿으로 게시")}</button>
         <button
           onClick={() => {
             const data = JSON.stringify(
@@ -259,22 +253,18 @@ export default function Builder({
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
-        >
-          하네스 파일 내보내기
-        </button>
+        >{translate("하네스 파일 내보내기")}</button>
         <button disabled={!validHarness(sessionHarness)} onClick={()=>{
           const url=URL.createObjectURL(new Blob([JSON.stringify(sessionHarness,null,2)],{type:"application/json"}));
           const a=document.createElement("a");a.href=url;a.download="builder-xcode-harness.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-        }}>xcode 단계 지침 내보내기</button>
+        }}>{translate("xcode 단계 지침 내보내기")}</button>
         <button type="button" disabled={readonly || working || !validHarness(sessionHarness)}
-          onClick={()=>void run(()=>onSession(sessionHarness))}>이 하네스로 xcode 세션 만들기</button>
+          onClick={()=>void run(()=>onSession(sessionHarness))}>{translate("이 하네스로 xcode 세션 만들기")}</button>
         <HarnessPlan harness={sessionHarness}/>
         <button
           disabled={working || readonly}
           onClick={() => fileInput.current?.click()}
-        >
-          하네스 파일 가져오기
-        </button>
+        >{translate("하네스 파일 가져오기")}</button>
         <input
           hidden
           ref={fileInput}
@@ -286,12 +276,12 @@ export default function Builder({
             if (f)
               void run(async () => {
                 if (f.size > 250000)
-                  throw Error("하네스 파일은 250 KB 이하만 지원합니다.");
+                  throw Error(translate("하네스 파일은 250 KB 이하만 지원합니다."));
                 const c = decodeBuilder(
                   encodeBuilder(JSON.parse(await f.text())),
                 );
                 if (!c)
-                  throw Error("지원하는 Builder 하네스 파일을 선택하세요.");
+                  throw Error(translate("지원하는 Builder 하네스 파일을 선택하세요."));
                 onChange({
                   version: 1,
                   rules: c.rules,
@@ -305,12 +295,10 @@ export default function Builder({
         />
       </details>
       <fieldset disabled={readonly || working}>
-        <legend>업무 하네스</legend>
+        <legend>{translate("업무 하네스")}</legend>
         {notes.some((n) => n.body.includes(publishedHarness)) && (
-          <label>
-            워크스페이스 템플릿
-            <select
-              aria-label="워크스페이스 템플릿"
+          <label>{translate("워크스페이스 템플릿")}<select
+              aria-label={translate("워크스페이스 템플릿")}
               value=""
               onChange={(e) => {
                 const item = notes.find((n) => n.id === e.target.value);
@@ -321,7 +309,7 @@ export default function Builder({
                       ? await api.readNote(item.id)
                       : item;
                   const c = decodeBuilder(full.body);
-                  if (!c) throw Error("템플릿을 읽을 수 없습니다.");
+                  if (!c) throw Error(translate("템플릿을 읽을 수 없습니다."));
                   onChange({
                     ...c,
                     source: "",
@@ -331,7 +319,7 @@ export default function Builder({
                 });
               }}
             >
-              <option value="">저장된 버전 적용</option>
+              <option value="">{translate("저장된 버전 적용")}</option>
               {notes
                 .filter((n) => n.body.includes(publishedHarness))
                 .map((n) => (
@@ -342,9 +330,7 @@ export default function Builder({
             </select>
           </label>
         )}
-        <label>
-          하네스 템플릿
-          <select
+        <label>{translate("하네스 템플릿")}<select
             value=""
             onChange={(e) => {
               const next = newBuilder(e.target.value);
@@ -358,22 +344,22 @@ export default function Builder({
               });
             }}
           >
-            <option value="">템플릿 적용</option>
+            <option value="">{translate("템플릿 적용")}</option>
             {Object.entries(presets).map(([id, p]) => (
               <option key={id} value={id}>
-                {p.label}
+                {translate(p.label)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          {config.input === "note" ? "입력 노트" : "시트 페이지"}
+          {config.input === "note" ? translate("입력 노트") : translate("시트 페이지")}
           <select
-            aria-label={config.input === "note" ? "입력 노트" : "시트 페이지"}
+            aria-label={config.input === "note" ? translate("입력 노트") : translate("시트 페이지")}
             value={config.source}
             onChange={(e) => patch({ source: e.target.value, sheet: "" })}
           >
-            <option value="">페이지 선택</option>
+            <option value="">{translate("페이지 선택")}</option>
             {notes
               .filter(
                 (n) =>
@@ -392,13 +378,11 @@ export default function Builder({
           </select>
         </label>
         {book && config.input !== "note" && (
-          <label>
-            워크시트
-            <select
+          <label>{translate("워크시트")}<select
               value={sheet?.id || ""}
               onChange={(e) => patch({ sheet: e.target.value })}
             >
-              {!sheet && <option value="">시트 선택</option>}
+              {!sheet && <option value="">{translate("시트 선택")}</option>}
               {book.sheets.map((s) => (
                 <option value={s.id} key={s.id}>
                   {s.name}
@@ -411,16 +395,14 @@ export default function Builder({
           const fields = (
           <div className="builder-stage" key={i}>
             {i > 0 && (
-              <label>
-                단계 입력
-                <select
+              <label>{translate("단계 입력")}<select
                   value={rule.input || "source"}
                   onChange={(e) =>
                     updateRule(i, { input: e.target.value as Rule["input"] })
                   }
                 >
-                  <option value="source">원본 전체</option>
-                  <option value="previous">이전 단계에서 찾은 행</option>
+                  <option value="source">{translate("원본 전체")}</option>
+                  <option value="previous">{translate("이전 단계에서 찾은 행")}</option>
                 </select>
               </label>
             )}
@@ -433,20 +415,14 @@ export default function Builder({
                   onChange={(e) =>
                     updateRule(i, { stopOnEmpty: e.target.checked })
                   }
-                />{" "}
-                결과가 없으면 다음 단계 중단
-              </span>
+                />{" "}{translate("결과가 없으면 다음 단계 중단")}</span>
             </label>
-            <label>
-              단계 이름
-              <input
+            <label>{translate("단계 이름")}<input
                 value={rule.label}
                 onChange={(e) => updateRule(i, { label: e.target.value })}
               />
             </label>
-            <label>
-              검토 방식
-              <select
+            <label>{translate("검토 방식")}<select
                 value={rule.kind}
                 onChange={(e) =>
                   updateRule(i, { kind: e.target.value as Rule["kind"] })
@@ -459,9 +435,7 @@ export default function Builder({
                 ))}
               </select>
             </label>
-            <label>
-              대상 열
-              <select
+            <label>{translate("대상 열")}<select
                 value={rule.column}
                 onChange={(e) =>
                   updateRule(i, { column: Number(e.target.value) })
@@ -469,24 +443,20 @@ export default function Builder({
               >
                 {Array.from({ length: columns }, (_, c) => (
                   <option key={c} value={c}>
-                    {sheet?.rows[0]?.[c] || c + 1 + "열"}
+                    {sheet?.rows[0]?.[c] || c + 1 + translate("열")}
                   </option>
                 ))}
               </select>
             </label>
             {rule.kind === "contains" && (
-              <label>
-                찾을 문구
-                <input
+              <label>{translate("찾을 문구")}<input
                   value={rule.keyword || ""}
                   onChange={(e) => updateRule(i, { keyword: e.target.value })}
                 />
               </label>
             )}
             {rule.kind === "over" && (
-              <label>
-                초과 기준
-                <input
+              <label>{translate("초과 기준")}<input
                   type="number"
                   value={rule.threshold}
                   onChange={(e) =>
@@ -495,9 +465,7 @@ export default function Builder({
                 />
               </label>
             )}
-            <label>
-              모델 지침
-              <input
+            <label>{translate("모델 지침")}<input
                 value={rule.instruction}
                 onChange={(e) => updateRule(i, { instruction: e.target.value })}
               />
@@ -518,33 +486,27 @@ export default function Builder({
                   [rules[i - 1], rules[i]] = [rules[i], rules[i - 1]];
                   patch({ rules });
                 }}
-              >
-                위로
-              </button>
+              >{translate("위로")}</button>
               <button disabled={i === config.rules.length - 1} onClick={() => {
                 const rules = [...config.rules];
                 [rules[i], rules[i + 1]] = [rules[i + 1], rules[i]];
                 patch({ rules });
-              }}>아래로</button>
+              }}>{translate("아래로")}</button>
               <button
                 onClick={() =>
                   patch({
                     rules: [
                       ...config.rules,
-                      { ...rule, label: rule.label + " 사본" },
+                      { ...rule, label: rule.label + (" " + translate("사본")) },
                     ],
                   })
                 }
-              >
-                단계 복제
-              </button>
+              >{translate("단계 복제")}</button>
               <button
                 onClick={() =>
                   patch({ rules: config.rules.filter((_, j) => i !== j) })
                 }
-              >
-                삭제
-              </button>
+              >{translate("삭제")}</button>
             </div>
           </div>);
           return config.rules.length < 4 ? fields : <details key={i} open={i===0}>
@@ -559,53 +521,48 @@ export default function Builder({
               ],
             })
           }
-        >
-          검토 단계 추가
-        </button>
+        >{translate("검토 단계 추가")}</button>
         <details>
-          <summary>다른 Builder에서 단계 가져오기</summary>
-          <label>원본 Builder
-            <select disabled={working || readonly} defaultValue="" onChange={e=>{
+          <summary>{translate("다른 Builder에서 단계 가져오기")}</summary>
+          <label>{translate("원본 Builder")}<select disabled={working || readonly} defaultValue="" onChange={e=>{
               const note=notes.find(n=>n.id===e.target.value);
               setStepSource(null);
               if(note) void run(async()=>{
                 const source=note.unloaded && api.readNote ? await api.readNote(note.id) : note;
                 const page=decodeBuilder(source.body);
-                if(!page) throw Error("Builder 페이지를 선택하세요.");
+                if(!page) throw Error(translate("Builder 페이지를 선택하세요."));
                 setStepSource(page);
               });
             }}>
-              <option value="">페이지 선택</option>
+              <option value="">{translate("페이지 선택")}</option>
               {notes.filter(n=>n.body.includes("```xdocs-builder") || n.unloaded).map(n=><option key={n.id} value={n.id}>{n.title}</option>)}
             </select>
           </label>
-          {stepSource && <label>추가할 단계<select disabled={readonly} value="" onChange={e=>{
+          {stepSource && <label>{translate("추가할 단계")}<select disabled={readonly} value="" onChange={e=>{
             const step=stepSource.rules[Number(e.target.value)];
             if(step) patch({rules:[...config.rules,{...step}]});
-          }}><option value="" disabled>단계 선택</option>{stepSource.rules.map((r,i)=><option key={i} value={i}>{i+1}. {r.label}</option>)}</select></label>}
+          }}><option value="" disabled>{translate("단계 선택")}</option>{stepSource.rules.map((r,i)=><option key={i} value={i}>{i+1}. {r.label}</option>)}</select></label>}
         </details>
-        <label>
-          프롬프트 방식
-          <select
+        <label>{translate("프롬프트 방식")}<select
             value=""
             onChange={(e) =>
               patch({ prompt: prompts[e.target.value as keyof typeof prompts] })
             }
           >
-            <option value="">방식 선택</option>
+            <option value="">{translate("방식 선택")}</option>
             {Object.entries({
-              evidence: "근거 인용",
-              brief: "업무 메모",
-              rubric: "평가표",
-              json: "구조화 추출",
-              compare: "사례 비교",
-              checklist: "체크리스트",
-              questions: "명확화 질문",
-              actions: "조치 추출",
-              triage: "요청 분류",
-              translation: "이중 언어 요약",
-              timeline: "시간순 정리",
-              risks: "위험 검토",
+              evidence: translate("근거 인용"),
+              brief: translate("업무 메모"),
+              rubric: translate("평가표"),
+              json: translate("구조화 추출"),
+              compare: translate("사례 비교"),
+              checklist: translate("체크리스트"),
+              questions: translate("명확화 질문"),
+              actions: translate("조치 추출"),
+              triage: translate("요청 분류"),
+              translation: translate("이중 언어 요약"),
+              timeline: translate("시간순 정리"),
+              risks: translate("위험 검토"),
             }).map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
@@ -613,10 +570,8 @@ export default function Builder({
             ))}
           </select>
         </label>
-        <label>
-          프롬프트
-          <textarea
-            aria-label="프롬프트"
+        <label>{translate("프롬프트")}<textarea
+            aria-label={translate("프롬프트")}
             value={config.prompt}
             onChange={(e) => patch({ prompt: e.target.value })}
           />
@@ -624,36 +579,34 @@ export default function Builder({
       </fieldset>
       {result && (
         <>
-          <h3>검토 결과 · {result.total}건</h3>
+          <h3>{translate("검토 결과 ·") + " "}{result.total}건</h3>
           <details>
-            <summary>단계별 실행 결과</summary>
+            <summary>{translate("단계별 실행 결과")}</summary>
             {result.steps.map((step, i) => (
               <p key={i}>
-                {step.label} · 입력 {step.inputs}행 · 검출 {step.matches}행 ·{" "}
+                {step.label}{" " + translate("· 입력") + " "}{step.inputs}{translate("행 · 검출") + " "}{step.matches}{translate("행 ·")}{" "}
                 {step.ms.toFixed(1)}ms
               </p>
             ))}
           </details>
           {result.total > 200 && (
-            <p>앞의 200건을 표시하고 모델 입력에 사용합니다.</p>
+            <p>{translate("앞의 200건을 표시하고 모델 입력에 사용합니다.")}</p>
           )}
           <pre>
             {result.findings
               .map(
                 (f) =>
-                  f.cell + " · " + f.label + " · " + (f.value || "(빈 셀)"),
+                  f.cell + " · " + f.label + " · " + (f.value || translate("(빈 셀)")),
               )
-              .join("\n") || "검토 조건에 맞는 행이 없습니다."}
+              .join("\n") || translate("검토 조건에 맞는 행이 없습니다.")}
           </pre>
           {api.builderModel && !readonly && (
             <details>
-              <summary>연결한 모델로 초안 작성</summary>
+              <summary>{translate("연결한 모델로 초안 작성")}</summary>
               {api.saveBuilderProfile && (
                 <>
-                  <label>
-                    저장된 모델 프로필
-                    <select
-                      aria-label="저장된 모델 프로필"
+                  <label>{translate("저장된 모델 프로필")}<select
+                      aria-label={translate("저장된 모델 프로필")}
                       value={
                         profiles.some(
                           (p) =>
@@ -678,24 +631,20 @@ export default function Builder({
                         }
                       }}
                     >
-                      <option value="">직접 입력</option>
+                      <option value="">{translate("직접 입력")}</option>
                       {profiles.map((p) => (
                         <option key={p.name}>{p.name}</option>
                       ))}
                     </select>
                   </label>
-                  <label>
-                    프로필 이름
-                    <input
+                  <label>{translate("프로필 이름")}<input
                       value={profile}
                       onChange={(e) => setProfile(e.target.value)}
                     />
                   </label>
                 </>
               )}
-              <label>
-                Chat Completions 주소
-                <input
+              <label>{translate("Chat Completions 주소")}<input
                   value={endpoint}
                   onChange={(e) => {
                     setEndpoint(e.target.value);
@@ -704,16 +653,12 @@ export default function Builder({
                   }}
                 />
               </label>
-              <label>
-                모델 이름
-                <input
+              <label>{translate("모델 이름")}<input
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
                 />
               </label>
-              <label>
-                API 키
-                <input
+              <label>{translate("API 키")}<input
                   type="password"
                   autoComplete="off"
                   value={key}
@@ -729,9 +674,7 @@ export default function Builder({
                         type="checkbox"
                         checked={remember}
                         onChange={(e) => setRemember(e.target.checked)}
-                      />{" "}
-                      입력한 키를 OS 키 저장소로 보호
-                    </span>
+                      />{" "}{translate("입력한 키를 OS 키 저장소로 보호")}</span>
                   </label>
                   <button
                     disabled={working || !profile.trim() || !model.trim()}
@@ -750,57 +693,51 @@ export default function Builder({
                         if (remember) setKey("");
                       })
                     }
-                  >
-                    프로필 저장 · 같은 이름 교체
-                  </button>
+                  >{translate("프로필 저장 · 같은 이름 교체")}</button>
                 </>
               )}
               {api.builderResources && (
                 <BuilderContext onText={setContext} disabled={working} />
               )}
-              <label>응답 형식
-                <select value={config.outputFormat || "text"} onChange={e => patch({outputFormat: e.target.value as Config["outputFormat"]})}>
-                  <option value="text">자유 형식</option>
-                  <option value="evidence-json">근거 목록 JSON 검증</option>
+              <label>{translate("응답 형식")}<select value={config.outputFormat || "text"} onChange={e => patch({outputFormat: e.target.value as Config["outputFormat"]})}>
+                  <option value="text">{translate("자유 형식")}</option>
+                  <option value="evidence-json">{translate("근거 목록 JSON 검증")}</option>
                 </select>
               </label>
               <details>
-                <summary>전송할 지침과 셀 보기</summary>
+                <summary>{translate("전송할 지침과 셀 보기")}</summary>
                 <pre>{input}</pre>
               </details>
               <button
                 disabled={working || !model.trim()}
                 onClick={() => void sendModel()}
               >
-                {failedInput === input ? "같은 모델로 재시도" : "모델로 전송"}
+                {failedInput === input ? translate("같은 모델로 재시도") : translate("모델로 전송")}
               </button>
               {failedInput === input && alternatives.length > 0 && (
                 <>
-                  <label>대체 모델 프로필
-                    <select value={fallback?.name ?? ""} onChange={e => setAlternate(e.target.value)}>
-                      <option value="">프로필 선택</option>
+                  <label>{translate("대체 모델 프로필")}<select value={fallback?.name ?? ""} onChange={e => setAlternate(e.target.value)}>
+                      <option value="">{translate("프로필 선택")}</option>
                       {alternatives.map(p => <option key={p.name}>{p.name}</option>)}
                     </select>
                   </label>
                   {fallback && <p>{fallback.model} · {fallback.endpoint}</p>}
-                  <button disabled={working || !fallback} onClick={() => fallback && void sendModel(fallback)}>
-                    대체 모델로 전송
-                  </button>
+                  <button disabled={working || !fallback} onClick={() => fallback && void sendModel(fallback)}>{translate("대체 모델로 전송")}</button>
                 </>
               )}
             </details>
           )}
           {currentReply && (
             <>
-              <p>응답 모델 · {reply?.model}</p>
+              <p>{translate("응답 모델 ·") + " "}{reply?.model}</p>
               <pre>{currentReply}</pre>
               {assessment && (
                 <div role="status">
                   {assessment.error || (
                     <>
-                      <p>근거 검토 · 누락 {assessment.missing?.length}건 · 입력에 없는 주소 {assessment.unknown?.length}건</p>
-                      {!!assessment.missing?.length && <p>누락 · {assessment.missing.join(", ")}</p>}
-                      {!!assessment.unknown?.length && <p>입력에 없는 주소 · {assessment.unknown.join(", ")}</p>}
+                      <p>{translate("근거 검토 · 누락") + " "}{assessment.missing?.length}{translate("건 · 입력에 없는 주소") + " "}{assessment.unknown?.length}건</p>
+                      {!!assessment.missing?.length && <p>{translate("누락 ·") + " "}{assessment.missing.join(", ")}</p>}
+                      {!!assessment.unknown?.length && <p>{translate("입력에 없는 주소 ·") + " "}{assessment.unknown.join(", ")}</p>}
                     </>
                   )}
                 </div>
@@ -809,18 +746,16 @@ export default function Builder({
                 onClick={() =>
                   setComparison({ label: reply!.model, input, text: currentReply })
                 }
-              >
-                현재 응답을 비교 기준으로 저장
-              </button>
+              >{translate("현재 응답을 비교 기준으로 저장")}</button>
             </>
           )}
           {comparison && (
             <details>
-              <summary>모델 응답 비교 · {comparison.label}</summary>
-              <p>{comparison.input === input ? "동일 입력" : "입력 변경됨"}</p>
+              <summary>{translate("모델 응답 비교 ·") + " "}{comparison.label}</summary>
+              <p>{comparison.input === input ? translate("동일 입력") : translate("입력 변경됨")}</p>
               <pre>{comparison.text}</pre>
               {currentReply && <pre>{currentReply}</pre>}
-              <button onClick={() => setComparison(null)}>비교 종료</button>
+              <button onClick={() => setComparison(null)}>{translate("비교 종료")}</button>
             </details>
           )}
           <button
@@ -830,11 +765,11 @@ export default function Builder({
                 async () =>
                   await onSave(
                     [
-                      "# 업무 검토 결과",
-                      "[[" + source!.id + "|원본 페이지]]",
-                      "검출 " +
+                      translate("# 업무 검토 결과"),
+                      "[[" + source!.id + translate("|원본 페이지]]"),
+                      (translate("검출") + " ") +
                         result.total +
-                        "건 · 수록 " +
+                        (translate("건 · 수록") + " ") +
                         result.findings.length +
                         "건",
                       ...result.findings.map(
@@ -844,7 +779,7 @@ export default function Builder({
                           " · " +
                           f.label +
                           " · " +
-                          (f.value || "(빈 셀)").replace(/[\r\n]+/g, " "),
+                          (f.value || translate("(빈 셀)")).replace(/[\r\n]+/g, " "),
                       ),
                       currentReply &&
                         currentReply
@@ -857,9 +792,7 @@ export default function Builder({
                   ),
               )
             }
-          >
-            결과를 하위 노트로 저장
-          </button>
+          >{translate("결과를 하위 노트로 저장")}</button>
         </>
       )}
       {error && <p role="alert">{error}</p>}

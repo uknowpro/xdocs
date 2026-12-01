@@ -1,7 +1,8 @@
+import { translate } from "./locale";
 import { useEffect, useId, useRef, useState } from "react";
 import { chatCompletionsEndpoint, sameChatEndpoint } from "../desktop/builder-model.mjs";
 import { api } from "./api";
-import { diagnosticFailure, recordConnectionProbe, testXcodeConnection } from "./xcode-diagnostic";
+import { ConnectionTestCanceled, diagnosticFailure, recordConnectionProbe, testXcodeConnection } from "./xcode-diagnostic";
 import ConnectionProbeHistory from "./ConnectionProbeHistory";
 import { serverOrigin } from "./xcode-queue";
 import type { ModelProfile } from "./types";
@@ -87,7 +88,7 @@ export default function XcodeDefaults() {
     setError("");
     const connection = { ...draft, profile };
     try {
-      const text = await testXcodeConnection({ ...connection, key: key.trim() }, "text", request.id, request.controller.signal);
+      const { text } = await testXcodeConnection({ ...connection, key: key.trim() }, "text", request.id, request.controller.signal);
       if (testRequest.current === request) {
         if (key.trim()) testedToken.current = { endpoint: connection.endpoint, model: connection.model, passed: true };
         else recordConnectionProbe(connection, "text", true);
@@ -96,7 +97,7 @@ export default function XcodeDefaults() {
     } catch (cause) {
       if (testRequest.current === request) {
         const message = diagnosticFailure(cause);
-        if (!request.controller.signal.aborted && !/전송을 취소/.test(message)) {
+        if (!request.controller.signal.aborted && !(cause instanceof ConnectionTestCanceled)) {
           if (key.trim()) testedToken.current = { endpoint: connection.endpoint, model: connection.model, passed: false };
           else recordConnectionProbe(connection, "text", false);
         }
@@ -125,7 +126,7 @@ export default function XcodeDefaults() {
       const endpoint = draft.endpoint.trim();
       const model = draft.model.trim();
       chatCompletionsEndpoint(endpoint);
-      if (!model) throw Error("서버에서 사용하는 모델명을 입력하세요.");
+      if (!model) throw Error(translate("서버에서 사용하는 모델명을 입력하세요."));
       const next: SessionConnection = {
         endpoint,
         model,
@@ -133,7 +134,7 @@ export default function XcodeDefaults() {
       };
       if (key.trim()) {
         const name =
-          "xcode 기본 · " + model.slice(0, 45) + " · " + crypto.randomUUID();
+          (translate("xcode 기본 ·") + " ") + model.slice(0, 45) + " · " + crypto.randomUUID();
         const updated = await api.saveXcodeProfile({
           ...next,
           name,
@@ -151,7 +152,7 @@ export default function XcodeDefaults() {
       setDraft(next);
       setKey("");
       testedToken.current = undefined;
-      setStatus("기본 연결을 저장했습니다.");
+      setStatus(translate("기본 연결을 저장했습니다."));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -166,25 +167,23 @@ export default function XcodeDefaults() {
     setKey("");
     testedToken.current = undefined;
     setError("");
-    setStatus("기본 연결을 해제했습니다.");
+    setStatus(translate("기본 연결을 해제했습니다."));
   }
 
   return (
     <section className="xcode-defaults" aria-labelledby={heading}>
-      <h3 id={heading}>새 세션의 기본 모델</h3>
-      <p className="xcode-defaults-current">{saved ? <>저장된 모델 <strong>{saved.model}</strong></> : "저장된 기본 모델 없음"}</p>
-      <p>이 기기에서 만드는 새 세션은 저장한 API 주소, 모델명, 토큰을 바로 사용합니다.</p>
+      <h3 id={heading}>{translate("새 세션의 기본 모델")}</h3>
+      <p className="xcode-defaults-current">{saved ? <>{translate("저장된 모델") + " "}<strong>{saved.model}</strong></> : translate("저장된 기본 모델 없음")}</p>
+      <p>{translate("이 기기에서 만드는 새 세션은 저장한 API 주소, 모델명, 토큰을 바로 사용합니다.")}</p>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <fieldset disabled={busy || testing} aria-label="xcode 기본 연결">
+        <fieldset disabled={busy || testing} aria-label={translate("xcode 기본 연결")}>
           {!!profiles.length && (
-            <label>
-              저장된 모델 프로필
-              <select
+            <label>{translate("저장된 모델 프로필")}<select
                 value={profile}
                 onChange={(event) => {
                   const item = profiles.find(
@@ -203,7 +202,7 @@ export default function XcodeDefaults() {
                   );
                 }}
               >
-                <option value="">직접 입력</option>
+                <option value="">{translate("직접 입력")}</option>
                 {profiles.map((item) => (
                   <option key={item.name} value={item.name}>
                     {item.name}
@@ -212,9 +211,7 @@ export default function XcodeDefaults() {
               </select>
             </label>
           )}
-          <label>
-            API 주소
-            <input
+          <label>{translate("API 주소")}<input
               id="settings-model-endpoint"
               required
               value={draft.endpoint}
@@ -222,9 +219,7 @@ export default function XcodeDefaults() {
               onChange={event => update({ ...draft, endpoint: event.target.value })}
             />
           </label>
-          <label>
-            모델명
-            <input
+          <label>{translate("모델명")}<input
               id="settings-model-name"
               required
               value={draft.model}
@@ -233,9 +228,7 @@ export default function XcodeDefaults() {
               }
             />
           </label>
-          <label>
-            API 토큰 (선택)
-            <input
+          <label>{translate("API 토큰 (선택)")}<input
               id="settings-model-token"
               type="password"
               autoComplete="off"
@@ -248,37 +241,29 @@ export default function XcodeDefaults() {
                 setError("");
               }}
               placeholder={
-                profile && selected?.hasKey ? "저장된 토큰 사용" : undefined
+                profile && selected?.hasKey ? translate("저장된 토큰 사용") : undefined
               }
             />
             <small className="token-status" aria-live="polite">
-              {tokenNeedsApproval ? "입력한 토큰을 유지했습니다. 새 서버에서 사용하려면 아래에서 확인하세요." :
-                key.trim() ? "저장 시 이 기기에 보관" : profile && selected?.hasKey ? "이 기기에 저장됨" :
-                connectionChanged && savedToken ? "기존 토큰은 저장된 연결에 남아 있습니다. 편집 중인 연결에는 적용되지 않습니다." : "저장된 토큰 없음"}
+              {tokenNeedsApproval ? translate("입력한 토큰을 유지했습니다. 새 서버에서 사용하려면 아래에서 확인하세요.") :
+                key.trim() ? translate("저장 시 이 기기에 보관") : profile && selected?.hasKey ? translate("이 기기에 저장됨") :
+                connectionChanged && savedToken ? translate("기존 토큰은 저장된 연결에 남아 있습니다. 편집 중인 연결에는 적용되지 않습니다.") : translate("저장된 토큰 없음")}
             </small>
           </label>
-          {tokenNeedsApproval && <button type="button" className="button small" onClick={() => setKeyOrigin(origin)}>
-            변경한 주소에서 입력한 토큰 사용
-          </button>}
+          {tokenNeedsApproval && <button type="button" className="button small" onClick={() => setKeyOrigin(origin)}>{translate("변경한 주소에서 입력한 토큰 사용")}</button>}
         </fieldset>
-        {saved && <small className="connection-scope-note">기본 연결은 새 세션에 적용됩니다. 열린 세션에서 적용하려면 세션 설정의 기본 연결을 선택하세요.</small>}
+        {saved && <small className="connection-scope-note">{translate("기본 연결은 새 세션에 적용됩니다. 열린 세션에서 적용하려면 세션 설정의 기본 연결을 선택하세요.")}</small>}
         <ConnectionProbeHistory connection={{ ...draft, profile }} />
         <div className="xcode-defaults-actions configuration-actions">
           <div className="row">
             {api.xcodeChat && <button type="button" className="button" disabled={busy || testing || tokenNeedsApproval} onClick={() => void testConnection()}>
-              {testing ? "연결 테스트 중…" : "연결 테스트"}
+              {testing ? translate("연결 테스트 중…") : translate("연결 테스트")}
             </button>}
-            <button type="submit" className="button" disabled={busy || testing || tokenNeedsApproval}>
-              기본 연결 저장
-            </button>
+            <button type="submit" className="button" disabled={busy || testing || tokenNeedsApproval}>{translate("기본 연결 저장")}</button>
             {saved && (
-              <button type="button" className="button" onClick={clear} disabled={busy || testing}>
-                기본 연결 해제
-              </button>
+              <button type="button" className="button" onClick={clear} disabled={busy || testing}>{translate("기본 연결 해제")}</button>
             )}
-            {saved && connectionChanged && <button type="button" className="button" onClick={() => update(saved)} disabled={busy || testing}>
-              저장된 연결로 되돌리기
-            </button>}
+            {saved && connectionChanged && <button type="button" className="button" onClick={() => update(saved)} disabled={busy || testing}>{translate("저장된 연결로 되돌리기")}</button>}
           </div>
           {status && <p role="status">{status}</p>}
           {error && <p role="alert">{error}</p>}

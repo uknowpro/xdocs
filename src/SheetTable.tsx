@@ -1,3 +1,4 @@
+import { getLanguage, translate } from "./locale";
 import {coordinates} from "./workspace-input";
 import { usePaneHeight } from "./usePaneHeight";
 import { placePopup } from "./popup-position";
@@ -100,7 +101,7 @@ export default function SheetTable({
     );
   };
   const summary = showSummary ? summarizeCells(selection()) : undefined;
-  const formatNumber = (value: number) => Number.isFinite(value) ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(value) : "표시 범위 초과";
+  const formatNumber = (value: number) => Number.isFinite(value) ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(value) : translate("표시 범위 초과");
   const columnWidths = Array.from({ length: columns }, (_, c) => preferences.widths[c] ?? 145);
   const widthOffsets = [41];
   for (const width of columnWidths) widthOffsets.push(widthOffsets.at(-1)! + width);
@@ -127,7 +128,7 @@ export default function SheetTable({
   function updatePreferences(next: SheetView, reset = false) {
     setViewPreferences(values => ({ ...values, [sheet.id]: next }));
     try { saveSheetView(sheet.id, next); }
-    catch { setMessage("시트 보기 설정을 이 기기에 저장하지 못했습니다."); }
+    catch { setMessage(translate("시트 보기 설정을 이 기기에 저장하지 못했습니다.")); }
     if (reset) {
       setIgnoredFilter(false);
       setFrozenOrder(undefined);
@@ -206,7 +207,7 @@ export default function SheetTable({
   function applyPaste(review: PasteReview, clearBlanks: boolean) {
     if (readonly || review.sheet !== sheet.id || review.expected !== JSON.stringify(sheet)) {
       setPasteReview(undefined);
-      setMessage("시트 내용이 바뀌었습니다. 대상 셀을 확인하고 다시 붙여넣으세요.");
+      setMessage(translate("시트 내용이 바뀌었습니다. 대상 셀을 확인하고 다시 붙여넣으세요."));
       return;
     }
     const rows = sheet.rows.slice();
@@ -224,7 +225,7 @@ export default function SheetTable({
     if (editSheet({ ...sheet, rows })) setPasteReview(undefined);
   }
   function rename() {
-    const name = prompt("시트 이름", sheet.name)?.trim();
+    const name = prompt(translate("시트 이름"), sheet.name)?.trim();
     if (name)
       commit({
         ...workbook,
@@ -241,7 +242,7 @@ export default function SheetTable({
         ...workbook.sheets,
         {
           id,
-          name: `시트 ${workbook.sheets.length + 1}`,
+          name: translate("시트 {0}", workbook.sheets.length + 1),
           rows: Array.from({length:10},()=>["","","",""]),
         },
       ],
@@ -489,7 +490,7 @@ export default function SheetTable({
     restoreSelection(next, redo ? op.afterSelection : op.beforeSelection);
   }
   function axisButton(axis:"row"|"column", index:number, label:string) {
-    return <button type="button" className="sheet-axis" aria-label={label+(axis==="row"?"행 선택":"열 선택")}
+    return <button type="button" className="sheet-axis" aria-label={translate(axis === "row" ? "{0}행 선택" : "{0}열 선택", label)}
       onClick={e=>selectAxis(axis,index,e.shiftKey)}>{label}</button>;
   }
   function renderRow(r: number, header = false) {
@@ -527,7 +528,7 @@ export default function SheetTable({
               selectedRowSet.has(r) && c >= minC && c <= maxC ? "selected" : ""
             }
           >
-            {header && <button type="button" className="sheet-column-select" aria-label={letter(c)+"열 선택"} onClick={e=>selectAxis("column",c,e.shiftKey)}>▾</button>}
+            {header && <button type="button" className="sheet-column-select" aria-label={translate("{0}열 선택", letter(c))} onClick={e=>selectAxis("column",c,e.shiftKey)}>▾</button>}
             <textarea
               rows={1}
               data-multiline={sheet.rows[r]?.[c]?.includes("\n") || undefined}
@@ -589,7 +590,7 @@ export default function SheetTable({
     );
   }
   return (
-    <section className="sheet-book" aria-label="시트 탭형 테이블" onKeyDown={e => {
+    <section className="sheet-book" aria-label={translate("시트 탭형 테이블")} onKeyDown={e => {
       if (readonly || editing.current || e.altKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
       if (!(e.target instanceof Element) || !e.target.closest(".sheet-grid-settings, .sheet-scroll, .sheet-toolbar")) return;
       e.preventDefault();
@@ -597,7 +598,7 @@ export default function SheetTable({
       if (!e.repeat) stepHistory(e.shiftKey);
     }}>
       <div className="sheet-toolbar">
-        <button type="button" className="button" title="시트 찾기 (Ctrl/Cmd+F)" aria-label="시트 찾기" aria-expanded={finding} onClick={openFind}><Search size={14}/></button>
+        <button type="button" className="button" title={translate("시트 찾기 (Ctrl/Cmd+F)")} aria-label={translate("시트 찾기")} aria-expanded={finding} onClick={openFind}><Search size={14}/></button>
         <button
           className="button"
           onClick={async () => {
@@ -605,13 +606,11 @@ export default function SheetTable({
               await navigator.clipboard.writeText(toTSV(selection(includeHiddenRows)));
               setMessage("");
             } catch {
-              setMessage("클립보드에 복사하지 못했습니다.");
+              setMessage(translate("클립보드에 복사하지 못했습니다."));
             }
           }}
         >
-          <Copy size={14} />
-          선택 복사
-        </button>
+          <Copy size={14} />{translate("선택 복사")}</button>
 
         <button
           className="button"
@@ -620,9 +619,7 @@ export default function SheetTable({
             onNote(sheet.name, `# ${sheet.name}\n\n${sheetMarkdown(sheet)}\n`)
           }
         >
-          <FileText size={14} />
-          노트 표로 복제
-        </button>
+          <FileText size={14} />{translate("노트 표로 복제")}</button>
         {!readonly && (
           <button
             className="button"
@@ -631,7 +628,7 @@ export default function SheetTable({
               const first = selectedRows[0];
               const isContiguous = selectedRows.every((row, i) => row === first + i);
               const range = isContiguous ? `${sheet.name}!${letter(minC)}${first + 1}:${letter(maxC)}${selectedRows.at(-1)! + 1}` :
-                `${sheet.name} · 선택한 ${selectedRows.length}행`;
+                translate("{0} · 선택한 {1}행", sheet.name, selectedRows.length);
               onNote(
                 range,
                 "# " +
@@ -645,22 +642,18 @@ export default function SheetTable({
                   "\n",
               );
             }}
-          >
-            선택 범위를 노트로 복제
-          </button>
+          >{translate("선택 범위를 노트로 복제")}</button>
         )}
         {!readonly && (
-          <CompactActions label="시트 작업">
-            <button className="button" onClick={rename}>
-              이름 변경
-            </button>
+          <CompactActions label={translate("시트 작업")}>
+            <button className="button" onClick={rename}>{translate("이름 변경")}</button>
             <button
               className="button"
               disabled={workbook.sheets.length === 1}
               onClick={() => {
                 if (
                   confirm(
-                    `“${sheet.name}” 시트를 삭제할까요? 변경 이력에서 복원할 수 있습니다.`,
+                    translate("“{0}” 시트를 삭제할까요? 변경 이력에서 복원할 수 있습니다.", sheet.name),
                   )
                 ) {
                   commit({
@@ -674,41 +667,37 @@ export default function SheetTable({
                   setEnd([0, 0]);
                 }
               }}
-            >
-              시트 삭제
-            </button>
+            >{translate("시트 삭제")}</button>
           </CompactActions>
         )}
       </div>
-      {finding && <div className="sheet-find" role="search" aria-label="현재 시트 찾기"
+      {finding && <div className="sheet-find" role="search" aria-label={translate("현재 시트 찾기")}
         onKeyDown={e=>{if(e.key==="Escape"){setFinding(false);revealCell(...anchor,true);}}}>
-        <input ref={findInput} aria-label="찾을 값" placeholder="찾을 값" value={query}
+        <input ref={findInput} aria-label={translate("찾을 값")} placeholder={translate("찾을 값")} value={query}
           onChange={e=>{setQuery(e.target.value);setHit(-1);}}
           onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();stepMatch(e.shiftKey?-1:1);}}}/>
-        <small role="status">{query && (matches.length ? (hit>=0 && hit<matches.length ? (hit+1)+" / " : "")+matches.length+"개" : "검색 결과 없음")}</small>
-        <button type="button" aria-label="이전 검색 결과" disabled={!matches.length} onClick={()=>stepMatch(-1)}><ChevronLeft size={14}/></button>
-        <button type="button" aria-label="다음 검색 결과" disabled={!matches.length} onClick={()=>stepMatch(1)}><ChevronRight size={14}/></button>
+        <small role="status">{query && (matches.length ? (hit>=0 && hit<matches.length ? (hit+1)+" / " : "")+matches.length+"개" : translate("검색 결과 없음"))}</small>
+        <button type="button" aria-label={translate("이전 검색 결과")} disabled={!matches.length} onClick={()=>stepMatch(-1)}><ChevronLeft size={14}/></button>
+        <button type="button" aria-label={translate("다음 검색 결과")} disabled={!matches.length} onClick={()=>stepMatch(1)}><ChevronRight size={14}/></button>
         <form onSubmit={e=>{e.preventDefault();goToAddress();}}>
-          <input aria-label="셀 주소" placeholder="A1" value={address} aria-invalid={invalidAddress} onChange={e=>{setAddress(e.target.value);setInvalidAddress(false);}}/>
-          <button>이동</button>
+          <input aria-label={translate("셀 주소")} placeholder="A1" value={address} aria-invalid={invalidAddress} onChange={e=>{setAddress(e.target.value);setInvalidAddress(false);}}/>
+          <button>{translate("이동")}</button>
         </form>
-        {invalidAddress && <small role="alert">현재 시트 안의 주소를 입력하세요.</small>}
-        <button type="button" aria-label="시트 찾기 닫기" onClick={()=>{setFinding(false);revealCell(...anchor,true);}}><X size={14}/></button>
+        {invalidAddress && <small role="alert">{translate("현재 시트 안의 주소를 입력하세요.")}</small>}
+        <button type="button" aria-label={translate("시트 찾기 닫기")} onClick={()=>{setFinding(false);revealCell(...anchor,true);}}><X size={14}/></button>
       </div>}
       {message && <p role="status">{message}</p>}
-      {pasteReview && pasteReview.sheet === sheet.id && <section className="sheet-paste-review" aria-label="붙여넣기 확인">
-        <strong>붙여넣기 확인</strong>
-        <p>{pasteReview.rows.length}행 · 최대 {Math.max(...pasteReview.cells.map(row => row.length))}열 · 기존 값 {pasteReview.overwritten}개 변경</p>
-        {!!(pasteReview.newRows || pasteReview.newColumns) && <p>추가할 영역 · {pasteReview.newRows}행 · {pasteReview.newColumns}열</p>}
-        {pasteReview.blanks > 0 && <label><input type="checkbox" checked={clearBlankCells} onChange={event => setClearBlankCells(event.target.checked)}/>
-          빈 셀로 기존 값 {pasteReview.blanks}개 지우기</label>}
-        <div className="row"><button type="button" onClick={() => setPasteReview(undefined)}>취소</button>
-          <button type="button" onClick={() => applyPaste(pasteReview, clearBlankCells)}>선택 범위에 붙여넣기</button></div>
+      {pasteReview && pasteReview.sheet === sheet.id && <section className="sheet-paste-review" aria-label={translate("붙여넣기 확인")}>
+        <strong>{translate("붙여넣기 확인")}</strong>
+        <p>{translate("{0}행 · 최대 {1}열 · 기존 값 {2}개 변경", pasteReview.rows.length, Math.max(...pasteReview.cells.map(row => row.length)), pasteReview.overwritten)}</p>
+        {!!(pasteReview.newRows || pasteReview.newColumns) && <p>{translate("추가할 영역 · {0}행 · {1}열", pasteReview.newRows, pasteReview.newColumns)}</p>}
+        {pasteReview.blanks > 0 && <label><input type="checkbox" checked={clearBlankCells} onChange={event => setClearBlankCells(event.target.checked)}/>{translate("빈 셀로 기존 값") + " "}{pasteReview.blanks}{translate("개 지우기")}</label>}
+        <div className="row"><button type="button" onClick={() => setPasteReview(undefined)}>{translate("취소")}</button>
+          <button type="button" onClick={() => applyPaste(pasteReview, clearBlankCells)}>{translate("선택 범위에 붙여넣기")}</button></div>
       </section>}
       <div className="sheet-grid-settings">
         <span>
-          <strong>{sheet.name}</strong> · {sheet.rows.length.toLocaleString()}행
-        </span>
+          <strong>{sheet.name}</strong> · {translate("{0}행", sheet.rows.length.toLocaleString(getLanguage()))}</span>
         <label className="sheet-header-option">
           <input
             type="checkbox"
@@ -718,44 +707,41 @@ export default function SheetTable({
               const checked = e.target.checked;
               if (editSheet({ ...sheet, firstRowHeader: checked })) measureViewport();
             }}
-          />
-          첫 행을 헤더로 사용
-        </label>
+          />{translate("첫 행을 헤더로 사용")}</label>
         <div className="sheet-view-tools">
-      <details className="sheet-view-options"><summary>정렬·필터·열 설정</summary>
+      <details className="sheet-view-options"><summary>{translate("정렬·필터·열 설정")}</summary>
         <div className="sheet-view-fields">
-          <label>설정할 열<select value={settingsColumn} onChange={event => setViewColumn(Number(event.target.value))}>
+          <label>{translate("설정할 열")}<select value={settingsColumn} onChange={event => setViewColumn(Number(event.target.value))}>
             {columnWidths.map((_, c) => <option key={c} value={c}>{letter(c)}{sheet.firstRowHeader && sheet.rows[0]?.[c] ? ` · ${sheet.rows[0][c]}` : ""}</option>)}
           </select></label>
-          <label>열 너비<input type="number" min={72} max={420} step={1} key={sheet.id + ":" + settingsColumn + ":" + columnWidths[settingsColumn]}
+          <label>{translate("열 너비")}<input type="number" min={72} max={420} step={1} key={sheet.id + ":" + settingsColumn + ":" + columnWidths[settingsColumn]}
             defaultValue={columnWidths[settingsColumn]} onBlur={event => {
               const width = Math.max(72, Math.min(420, Math.round(Number(event.target.value) || 145)));
               if (width !== columnWidths[settingsColumn]) updatePreferences({ ...preferences, widths:{...preferences.widths,[settingsColumn]:width} });
               else event.target.value = String(width);
             }} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
-          <label>열 고정<select aria-label="고정할 열 범위" value={requestedPins}
+          <label>{translate("열 고정")}<select aria-label={translate("고정할 열 범위")} value={requestedPins}
             onChange={event => updatePreferences({ ...preferences, pinned:Number(event.target.value) })}>
-            <option value="0">고정 없음</option>{columnWidths.map((_, c) => <option key={c} value={c+1}>{letter(c)}열까지</option>)}
+            <option value="0">{translate("고정 없음")}</option>{columnWidths.map((_, c) => <option key={c} value={c+1}>{translate("{0}열까지", letter(c))}</option>)}
           </select></label>
-          <label>정렬<select value={preferences.sort?.column === settingsColumn ? preferences.sort.order : "source"}
+          <label>{translate("정렬")}<select value={preferences.sort?.column === settingsColumn ? preferences.sort.order : "source"}
             onChange={event => {
               const order = event.target.value as SortOrder;
               updatePreferences({ ...preferences, sort: order === "source" ? undefined : { column:settingsColumn, order } }, true);
-            }}><option value="source">원본 순서</option><option value="asc">오름차순</option><option value="desc">내림차순</option></select></label>
-          <label>필터<select value={preferences.filter?.column === settingsColumn ? preferences.filter.kind : "all"} onChange={event => {
+            }}><option value="source">{translate("원본 순서")}</option><option value="asc">{translate("오름차순")}</option><option value="desc">{translate("내림차순")}</option></select></label>
+          <label>{translate("필터")}<select value={preferences.filter?.column === settingsColumn ? preferences.filter.kind : "all"} onChange={event => {
             const kind = event.target.value as "all" | NonNullable<SheetView["filter"]>["kind"];
             updatePreferences({ ...preferences, filter: kind === "all" ? undefined : { column:settingsColumn, kind, text:"" } }, true);
-          }}><option value="all">모두 표시</option><option value="contains">텍스트 포함</option><option value="empty">빈 값</option><option value="filled">값 있음</option></select></label>
-          {preferences.filter?.kind === "contains" && preferences.filter.column === settingsColumn && <label>포함할 텍스트
-            <input value={preferences.filter.text} onChange={event => updatePreferences({ ...preferences, filter: { ...preferences.filter!, text:event.target.value } }, true)} />
+          }}><option value="all">{translate("모두 표시")}</option><option value="contains">{translate("텍스트 포함")}</option><option value="empty">{translate("빈 값")}</option><option value="filled">{translate("값 있음")}</option></select></label>
+          {preferences.filter?.kind === "contains" && preferences.filter.column === settingsColumn && <label>{translate("포함할 텍스트")}<input value={preferences.filter.text} onChange={event => updatePreferences({ ...preferences, filter: { ...preferences.filter!, text:event.target.value } }, true)} />
           </label>}
         </div>
-        {pinned !== requestedPins && <small>창 너비에 맞춰 앞 {pinned}개 열을 고정합니다.</small>}
+        {pinned !== requestedPins && <small>{translate("창 너비에 맞춰 앞") + " "}{pinned}{translate("개 열을 고정합니다.")}</small>}
       </details>
       {ignoredFilter && preferences.filter && <button type="button" className="button small" onClick={() => {
         resetViewport(); setIgnoredFilter(false);
-      }}>저장한 필터 다시 적용</button>}
-      {filter && <label className="sheet-filter-copy"><input type="checkbox" checked={includeHiddenRows} onChange={event => setIncludeHiddenRows(event.target.checked)}/>복사할 때 숨긴 행 포함</label>}
+      }}>{translate("저장한 필터 다시 적용")}</button>}
+      {filter && <label className="sheet-filter-copy"><input type="checkbox" checked={includeHiddenRows} onChange={event => setIncludeHiddenRows(event.target.checked)}/>{translate("복사할 때 숨긴 행 포함")}</label>}
       <SheetSchema key={sheet.id} rows={sheet.rows} hasHeader={Boolean(sheet.firstRowHeader)} columns={columns} letter={letter}
         openCell={(row,column) => revealCell(row,column,true)} />
         </div>
@@ -847,19 +833,17 @@ export default function SheetTable({
           rowMenu.trigger.focus({ preventScroll: true });
           setRowMenu(null);
         }}
-        aria-label="행 작업" role="group" onToggle={e => {
+        aria-label={translate("행 작업")} role="group" onToggle={e => {
           if (!e.currentTarget.matches(":popover-open")) setRowMenu(null);
         }}>
         <button type="button" onClick={() => deleteRows([rowMenu.row])}>
-          <Trash2 size={14}/> {rowMenu.row + 1 - headerRows}행 삭제
-        </button>
+          <Trash2 size={14}/> {translate("{0}행 삭제", rowMenu.row + 1 - headerRows)}</button>
         {rowMenu.selected.length > 1 && <button type="button"
           onClick={() => deleteRows(rowMenu.selected)}>
-          <Trash2 size={14}/> 선택한 {rowMenu.selected.length}개 행 삭제
-        </button>}
+          <Trash2 size={14}/>{" "}{translate("선택한 {0}개 행 삭제", rowMenu.selected.length)}</button>}
       </div>}
       <div className="sheet-footer">
-        <div className="sheet-tabs" role="tablist" aria-label="워크시트">
+        <div className="sheet-tabs" role="tablist" aria-label={translate("워크시트")}>
           {workbook.sheets.map((s) => (
             <button
               key={s.id}
@@ -878,20 +862,20 @@ export default function SheetTable({
             </button>
           ))}
           {!readonly && (
-            <button aria-label="시트 추가" onClick={add}>
+            <button aria-label={translate("시트 추가")} onClick={add}>
               <Plus size={16} />
             </button>
           )}
         </div>
         <div className="sheet-pages">
           <span>
-            {dataRowCount ? `${firstVisible + 1} / ${dataRowCount.toLocaleString()}행` : "0행"}
+            {dataRowCount ? translate("{0} / {1}행", firstVisible + 1, dataRowCount.toLocaleString()) : translate("0행")}
           </span>
           <SheetExport key={sheet.id} book={workbook} current={sheet.id} visibleRows={orderedRows} filtered={Boolean(filter || preferences.sort)} />
           <details className="sheet-summary" onToggle={event => setShowSummary(event.currentTarget.open)}>
-            <summary>선택 집계</summary>
-            {summary && <p>{summary.count.toLocaleString()}셀 · 빈 셀 {summary.blanks.toLocaleString()}개 · 숫자 {summary.numberCount.toLocaleString()}개
-              {summary.average !== undefined && <> · 합계 {formatNumber(summary.sum)} · 평균 {formatNumber(summary.average)}</>}</p>}
+            <summary>{translate("선택 집계")}</summary>
+            {summary && <p>{summary.count.toLocaleString()}{translate("셀 · 빈 셀") + " "}{summary.blanks.toLocaleString()}{translate("개 · 숫자") + " "}{summary.numberCount.toLocaleString()}개
+              {summary.average !== undefined && <>{" " + translate("· 합계") + " "}{formatNumber(summary.sum)}{" " + translate("· 평균") + " "}{formatNumber(summary.average)}</>}</p>}
           </details>
           {!readonly && (
             <button
@@ -907,9 +891,7 @@ export default function SheetTable({
                   ),
                 });
               }}
-            >
-              10행 추가
-            </button>
+            >{translate("10행 추가")}</button>
           )}
           {!readonly && (
             <button
@@ -928,9 +910,7 @@ export default function SheetTable({
                   ),
                 });
               }}
-            >
-              열 추가
-            </button>
+            >{translate("열 추가")}</button>
           )}
         </div>
       </div>

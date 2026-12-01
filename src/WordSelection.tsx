@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useState } from "react";
 import { api } from "./api";
 
@@ -32,30 +33,23 @@ export default function WordSelection({
     }
   }
   return (
-    <section className="word-selection" aria-label="Word 선택 영역">
+    <section className="word-selection" aria-label={translate("Word 선택 영역")}>
       <header>
-        <strong>Word 선택 영역</strong>
-        <button onClick={close} aria-label="Word 선택 영역 닫기">
-          닫기
-        </button>
+        <strong>{translate("Word 선택 영역")}</strong>
+        <button onClick={close} aria-label={translate("Word 선택 영역 닫기")}>{translate("닫기")}</button>
       </header>
       <fieldset disabled={working || disabled}>
-        <legend>Windows Word 연결</legend>
-        <p>
-          Word에서 본문을 선택하고 Windows PowerShell로 도우미를 실행하세요.
-          VMware에서는 도우미를 양쪽에서 열 수 있는 개인 공유 폴더에 저장하세요.
-        </p>
+        <legend>{translate("Windows Word 연결")}</legend>
+        <p>{translate("Word에서 본문을 선택하고 Windows PowerShell로 도우미를 실행하세요. VMware에서는 도우미를 양쪽에서 열 수 있는 개인 공유 폴더에 저장하세요.")}</p>
         <div className="word-actions">
           <button
             onClick={() =>
               void action(async () => {
                 if (await api.wordHelper!())
-                  setNotice("도우미를 저장했습니다. Windows에서 실행하세요.");
+                  setNotice(translate("도우미를 저장했습니다. Windows에서 실행하세요."));
               })
             }
-          >
-            Windows 도우미 저장
-          </button>
+          >{translate("Windows 도우미 저장")}</button>
           <button
             onClick={() =>
               void action(async () => {
@@ -64,22 +58,18 @@ export default function WordSelection({
                 attach(captured.name, captured.text);
                 setSelection(captured);
                 setText("");
-                setNotice("선택한 텍스트를 메시지에 첨부했습니다.");
+                setNotice(translate("선택한 텍스트를 메시지에 첨부했습니다."));
               })
             }
-          >
-            Word 선택 영역 가져오기
-          </button>
+          >{translate("Word 선택 영역 가져오기")}</button>
         </div>
         {selection && (
           <>
             <details>
-              <summary>{selection.name} · 원문 확인</summary>
+              <summary>{selection.name}{" " + translate("· 원문 확인")}</summary>
               <pre>{selection.text}</pre>
             </details>
-            <label>
-              Word에 반영할 수정안
-              <textarea
+            <label>{translate("Word에 반영할 수정안")}<textarea
                 value={text}
                 maxLength={50000}
                 onChange={(e) => setText(e.target.value)}
@@ -90,9 +80,7 @@ export default function WordSelection({
                 <button
                   disabled={answer.length > 50000}
                   onClick={() => setText(answer)}
-                >
-                  최근 답변 사용
-                </button>
+                >{translate("최근 답변 사용")}</button>
               )}
               <button
                 disabled={!text.trim()}
@@ -102,13 +90,11 @@ export default function WordSelection({
                     setSelection(undefined);
                     setText("");
                     setNotice(
-                      "수정안을 보냈습니다. Windows에서 확인 후 Word 문서를 저장하세요.",
+                      translate("수정안을 보냈습니다. Windows에서 확인 후 Word 문서를 저장하세요."),
                     );
                   })
                 }
-              >
-                Word에 수정안 보내기
-              </button>
+              >{translate("Word에 수정안 보내기")}</button>
             </div>
           </>
         )}

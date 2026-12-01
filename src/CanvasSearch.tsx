@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useEffect, useId, useRef, useState } from "react";
 
 type Entry = { id: string; label: string; detail: string };
@@ -117,7 +118,7 @@ export default function CanvasSearch({
         <div
           className="canvas-search-results"
           role="listbox"
-          aria-label={label + " 결과"}
+          aria-label={label + (" " + translate("결과"))}
           id={list}
         >
           {matches.map((e, i) => (
@@ -135,7 +136,7 @@ export default function CanvasSearch({
               <small>{e.detail}</small>
             </button>
           ))}
-          {!matches.length && <span>검색 결과가 없습니다.</span>}
+          {!matches.length && <span>{translate("검색 결과가 없습니다.")}</span>}
         </div>
       )}
     </div>

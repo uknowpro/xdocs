@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useEffect, useState } from "react";
 import { FileText, X } from "lucide-react";
 import { api } from "./api";
@@ -44,7 +45,7 @@ export default function Attachments({ body }: { body: string }) {
   }, [key]);
   if (!paths.length) return null;
   return (
-    <section className="attachments" aria-label="노트 첨부파일">
+    <section className="attachments" aria-label={translate("노트 첨부파일")}>
       {error && <p role="alert">{error}</p>}
       {paths.map((p) =>
         urls[p]?.mime === "application/octet-stream" ? (
@@ -55,9 +56,7 @@ export default function Attachments({ body }: { body: string }) {
               void api.openAttachment?.(p).catch((e) => setError(String(e)))
             }
           >
-            <FileText size={20} />
-            원본 파일 열기
-          </button>
+            <FileText size={20} />{translate("원본 파일 열기")}</button>
         ) : urls[p]?.mime === "application/pdf" ? (
           <button
             key={p}
@@ -65,14 +64,12 @@ export default function Attachments({ body }: { body: string }) {
             onClick={() => setPdf(urls[p].url)}
           >
             <FileText size={20} />
-            <span>PDF 문서 열기</span>
+            <span>{translate("PDF 문서 열기")}</span>
           </button>
         ) : urls[p] ? (
-          <img key={p} src={urls[p].url} alt="노트 첨부 이미지" />
+          <img key={p} src={urls[p].url} alt={translate("노트 첨부 이미지")} />
         ) : (
-          <p key={p} className="small-text muted">
-            첨부파일 불러오는 중…
-          </p>
+          <p key={p} className="small-text muted">{translate("첨부파일 불러오는 중…")}</p>
         ),
       )}
       {pdf && (
@@ -80,13 +77,11 @@ export default function Attachments({ body }: { body: string }) {
           <section
             className="dialog pdf-dialog"
             role="dialog"
-            aria-label="PDF 보기"
+            aria-label={translate("PDF 보기")}
           >
             <button className="button" onClick={() => setPdf("")}>
-              <X size={16} />
-              닫기
-            </button>
-            <iframe src={pdf} title="PDF 문서" />
+              <X size={16} />{translate("닫기")}</button>
+            <iframe src={pdf} title={translate("PDF 문서")} />
           </section>
         </div>
       )}

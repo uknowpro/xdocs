@@ -151,6 +151,26 @@ try {
   }
   await page.getByRole("button", { name: "라이선스 정보 닫기" }).click();
   await page.screenshot({ path: "test-results/electron-desktop.png" });
+  await page.getByRole("button", { name: "환경 설정", exact: true }).click();
+  await page.getByLabel("앱 언어").selectOption("en");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = async (_window, options) => {
+      globalThis.testPickerTitle = options.title;
+      return { canceled: true, filePaths: [] };
+    };
+  });
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Workspace", exact: true }).click();
+  await settings.getByRole("button", { name: "Change folder" }).click();
+  await expect.poll(() => app.evaluate(() => globalThis.testPickerTitle)).toBe("Select a Markdown vault");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
+  await page.locator(".page-tree").getByRole("button", { name: "두 번째 노트", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "두 번째 노트", exact: true })).toBeVisible();
+  console.log("PASS Electron: language selection, native dialog title and language persistence");
+
   console.log(
     "PASS Electron: real file save, SQLite header, new note, Markdown/HTML/PDF export",
   );

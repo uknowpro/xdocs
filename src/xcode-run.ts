@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { InputFile, SessionSettingsDraft, SessionToken } from "./xcode-session";
 import {
@@ -30,6 +31,7 @@ function createRun(scope: string, page: string) {
     outcome:"" as ""|"failed"|"complete",
     preview: "",
     phase: "",
+    phaseKind: "" as "" | "diagnostic" | "waiting",
     approval: undefined as {stage:string;start:number;end:number} | undefined,
     error: "",
     prompt: savedPrompt,
@@ -152,10 +154,12 @@ function createRun(scope: string, page: string) {
           next.draftError = "";
         } catch { next.draftError = "초안을 기기에 저장하지 못했습니다."; }
       }
+      if (next.phase !== undefined) next.phaseKind ??= "";
       const changed = next.waiting !== undefined || next.queuePaused !== undefined || next.queueHeld !== undefined || "pauseReason" in next || "recoveryItem" in next ||
         (next.outcome!==undefined && next.outcome!==state.outcome) ||
         (next.busy !== undefined && next.busy !== state.busy) ||
-        (next.phase !== undefined && next.phase !== state.phase);
+        (next.phase !== undefined && next.phase !== state.phase) ||
+        (next.phaseKind !== undefined && next.phaseKind !== state.phaseKind);
       state = { ...state, ...next };
       if (changed) for (const notify of activity) notify();
       for (const notify of listeners) notify();
@@ -185,28 +189,28 @@ function subscribeActivity(cb: () => void) {
   };
 }
 export type SessionActivity = QueueSummary & {
-  page:string; phase:string; outcome:string; busy:boolean;
+  page:string; phase:string; phaseKind:""|"diagnostic"|"waiting"; outcome:string; busy:boolean;
 };
 export function queuePauseLabel(reason?: QueuePauseReason) {
   switch (reason) {
-    case "quota": return "사용량 또는 요청 한도에 도달함";
-    case "connection": return "모델 연결이 끊김";
-    case "stopped": return "요청 중지";
-    case "unconfirmed": return "전송 결과 확인 필요";
+    case "quota": return translate("사용량 또는 요청 한도에 도달함");
+    case "connection": return translate("모델 연결이 끊김");
+    case "stopped": return translate("요청 중지");
+    case "unconfirmed": return translate("전송 결과 확인 필요");
     default: return "";
   }
 }
 export function sessionStatus(activity?: SessionActivity) {
   const count = activity?.queued ?? 0;
-  const badge = count ? (activity?.held || !activity?.busy ? "일시정지" : "응답 중") + " · 대기 " + count + "개" : "";
-  if (!activity) return {state:"idle", label:"대기 중인 요청 없음", badge};
+  const badge = count ? translate("{0} · 대기 {1}개", translate(activity?.held || !activity?.busy ? "일시정지" : "응답 중"), count) : "";
+  if (!activity) return {state:"idle", label:translate("대기 중인 요청 없음"), badge};
   if (!activity.busy && activity.reason && activity.reason !== "stopped")
     return {state:"failed", label:queuePauseLabel(activity.reason), badge};
   if (!activity.busy && count) return {state:"waiting", label:badge, badge};
-  if (!activity.busy && activity.outcome === "complete") return {state:"complete", label:"새 답변 도착", badge};
-  if (!activity.busy && activity.outcome === "failed") return {state:"failed", label:"요청 실패", badge};
-  const waiting = /대기열|초 후/.test(activity.phase);
-  return {state:waiting ? "waiting" : "running", label:[activity.phase || "요청 준비 중",badge].filter(Boolean).join(" · "), badge};
+  if (!activity.busy && activity.outcome === "complete") return {state:"complete", label:translate("새 답변 도착"), badge};
+  if (!activity.busy && activity.outcome === "failed") return {state:"failed", label:translate("요청 실패"), badge};
+  const waiting = activity.phaseKind === "waiting";
+  return {state:waiting ? "waiting" : "running", label:[activity.phase || translate("요청 준비 중"),badge].filter(Boolean).join(" · "), badge};
 }
 export function useSessionActivity(scope?: string): SessionActivity[] {
   const [restored,setRestored]=useState<{scope:string; summaries:Map<string,QueueSummary>}>();
@@ -219,13 +223,13 @@ export function useSessionActivity(scope?: string): SessionActivity[] {
   },[scope]);
   const live:SessionActivity[]=JSON.parse(useSyncExternalStore(subscribeActivity, () => JSON.stringify(
     [...runs.values()].filter(run => run.scope === scope).flatMap(run => {
-      const { busy, phase, outcome, waiting, queueHeld, pauseReason } = run.snapshot();
+      const { busy, phase, phaseKind, outcome, waiting, queueHeld, pauseReason } = run.snapshot();
       const state = run.snapshot();
       const items = waiting.filter(item => !busy || item.id !== run.activeItem);
       const next = items.find(item => item.id !== (state.failedInput?.id ?? state.recoveryItem));
       const queued = items.length;
       return busy || outcome || queued || pauseReason ? [{
-        page: run.page, busy, phase, outcome, queued, next: queuePreview(next), held: queueHeld, reason: pauseReason,
+        page: run.page, busy, phase, phaseKind, outcome, queued, next: queuePreview(next), held: queueHeld, reason: pauseReason,
       }] : [];
     })
   )));
@@ -233,7 +237,7 @@ export function useSessionActivity(scope?: string): SessionActivity[] {
     for (const [page,summary] of restored.summaries) {
       const run=runs.get(JSON.stringify([scope,page]));
       if (!run?.snapshot().queueReady && !live.some(item=>item.page===page))
-        live.push({ page, ...summary, phase: "", outcome: "", busy: false });
+        live.push({ page, ...summary, phase: "", phaseKind: "", outcome: "", busy: false });
     }
   }
   return live;

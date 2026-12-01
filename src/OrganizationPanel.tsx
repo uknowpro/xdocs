@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import {createTwoFilesPatch} from "diff";
 import { useEffect, useState } from "react";
 import { Building2, LogIn, RefreshCw, X } from "lucide-react";
@@ -45,25 +46,23 @@ export default function OrganizationPanel({
         className="dialog recovery-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="조직 연결"
+        aria-label={translate("조직 연결")}
         onClick={(e) => e.stopPropagation()}
       >
         <header>
           <h2>
-            <Building2 size={20} />
-            조직 연결
-          </h2>
+            <Building2 size={20} />{translate("조직 연결")}</h2>
           <button
             className="icon-button"
-            aria-label="조직 연결 닫기"
+            aria-label={translate("조직 연결 닫기")}
             onClick={onClose}
           >
             <X size={18} />
           </button>
         </header>
-        {connectedWorkspace && <p className="small-text">사용 중 · {connectedWorkspace}</p>}
-        <ol className="organization-steps" aria-label="조직 연결 단계">
-          {([["server", "서버"], ["login", "SSO 로그인"], ["workspace", "워크스페이스"]] as const).map(([id, title]) => (
+        {connectedWorkspace && <p className="small-text">{translate("사용 중 ·") + " "}{connectedWorkspace}</p>}
+        <ol className="organization-steps" aria-label={translate("조직 연결 단계")}>
+          {([["server", translate("서버")], ["login", translate("SSO 로그인")], ["workspace", translate("워크스페이스")]] as const).map(([id, title]) => (
             <li key={id} aria-current={step === id ? "step" : undefined}>{title}</li>
           ))}
         </ol>
@@ -81,23 +80,21 @@ export default function OrganizationPanel({
             }
           });
         }}>
-          <label className="server-field">
-            서버 주소
-            <input required value={server} disabled={busy} onChange={event => setServer(event.target.value)}
+          <label className="server-field">{translate("서버 주소")}<input required value={server} disabled={busy} onChange={event => setServer(event.target.value)}
               placeholder="https://notes.example.com" />
           </label>
           <div className="configuration-actions organization-actions">
             <button type="submit" className="button primary" disabled={busy || !isDesktop || !server.trim()}>
-              <LogIn size={15} />{step === "login" ? "브라우저 로그인 대기 중…" : "브라우저에서 SSO 로그인"}
+              <LogIn size={15} />{step === "login" ? translate("브라우저 로그인 대기 중…") : translate("브라우저에서 SSO 로그인")}
             </button>
           </div>
         </form>}
-        {step === "workspace" && <section className="organization-choices" aria-label="조직 워크스페이스 선택">
-          <h3>워크스페이스 선택</h3>
+        {step === "workspace" && <section className="organization-choices" aria-label={translate("조직 워크스페이스 선택")}>
+          <h3>{translate("워크스페이스 선택")}</h3>
           <p className="small-text">{server}</p>
-          {!list.length && <p>접근할 수 있는 워크스페이스가 없습니다.</p>}
+          {!list.length && <p>{translate("접근할 수 있는 워크스페이스가 없습니다.")}</p>}
         </section>}
-        {!isDesktop && <p className="small-text muted">조직 연결은 데스크톱 앱에서 사용할 수 있습니다.</p>}
+        {!isDesktop && <p className="small-text muted">{translate("조직 연결은 데스크톱 앱에서 사용할 수 있습니다.")}</p>}
         {error && (
           <p className="error-banner" role="alert">
             {error}
@@ -109,10 +106,10 @@ export default function OrganizationPanel({
               <strong>{w.name}</strong>
               <small>
                 {w.role === "reader"
-                  ? "열람 전용"
+                  ? translate("열람 전용")
                   : w.role === "owner"
-                    ? "관리자"
-                    : "편집 가능"}
+                    ? translate("관리자")
+                    : translate("편집 가능")}
               </small>
             </span>
             <button
@@ -121,9 +118,7 @@ export default function OrganizationPanel({
               onClick={() =>
                 void run(async () => onOpen(await api.organizationOpen!(w.id)))
               }
-            >
-              열기
-            </button>
+            >{translate("열기")}</button>
           </div>
         ))}
         {(step === "workspace" || connectedWorkspace) && <div className="configuration-actions organization-actions">
@@ -131,41 +126,39 @@ export default function OrganizationPanel({
             setList([]);
             setError("");
             setStep("server");
-          }}>다른 서버 연결</button>}
+          }}>{translate("다른 서버 연결")}</button>}
           <button className="button" disabled={busy || !api.organizationLogout}
-            onClick={() => void run(async () => onOpen(await api.organizationLogout!()))}>로그아웃</button>
+            onClick={() => void run(async () => onOpen(await api.organizationLogout!()))}>{translate("로그아웃")}</button>
         </div>}
         {conflicts.length > 0 && (
           <>
-            <h3>동기화 충돌</h3>
-            <p className="small-text muted">
-              변경을 비교한 뒤 문서마다 처리할 작업을 선택하세요.
-            </p>
+            <h3>{translate("동기화 충돌")}</h3>
+            <p className="small-text muted">{translate("변경을 비교한 뒤 문서마다 처리할 작업을 선택하세요.")}</p>
             {conflicts.map((c) => (
               <div key={c.id} className="conflict-entry">
                 <strong>{c.title}</strong>
                 <details>
-                  <summary>내용 비교</summary>
-                  <div className="conflict-versions"><section><h4>내 변경</h4>
+                  <summary>{translate("내용 비교")}</summary>
+                  <div className="conflict-versions"><section><h4>{translate("내 변경")}</h4>
                   <pre>{c.body}</pre>
-                  </section><section><h4>서버 버전</h4>
-                  <pre>{c.server.body ?? "삭제된 문서"}</pre></section></div>
+                  </section><section><h4>{translate("서버 버전")}</h4>
+                  <pre>{c.server.body ?? translate("삭제된 문서")}</pre></section></div>
                 </details>
-                <details><summary>줄 단위 변경 보기</summary><pre className="review-diff">{createTwoFilesPatch("서버 버전","내 변경",c.server.body || "",c.body)}</pre></details>
+                <details><summary>{translate("줄 단위 변경 보기")}</summary><pre className="review-diff">{createTwoFilesPatch(translate("서버 버전"),translate("내 변경"),c.server.body || "",c.body)}</pre></details>
                 <div className="row conflict-actions">
                   {api.organizationRetryConflict && !c.server.deleted && Number.isSafeInteger(c.server.version) &&
                     <button className="button" disabled={busy} onClick={()=>{
-                      if(!confirm("이 문서의 내 변경을 검토한 서버 버전에 적용할까요?"))return;
+                      if(!confirm(translate("이 문서의 내 변경을 검토한 서버 버전에 적용할까요?")))return;
                       void run(async()=>{
                         const updated=await api.organizationRetryConflict!(c.id,c.server.version!);
                         const refreshed=await api.organizationConflicts!();
                         setConflicts(refreshed);
                         if(refreshed.some(item=>item.id===c.id)) {
-                          setError("서버에 새 변경이 있습니다. 이 문서의 최신 차이를 다시 확인하세요.");return;
+                          setError(translate("서버에 새 변경이 있습니다. 이 문서의 최신 차이를 다시 확인하세요."));return;
                         }
                         onOpen(updated);
                       });
-                    }}>이 문서만 재시도</button>}
+                    }}>{translate("이 문서만 재시도")}</button>}
                   <button
                     className="button"
                     disabled={busy}
@@ -174,32 +167,25 @@ export default function OrganizationPanel({
                         onOpen(await api.organizationResolve!(c.id, "copy")),
                       )
                     }
-                  >
-                    내 변경 사본 보존
-                  </button>
+                  >{translate("내 변경 사본 보존")}</button>
                   <button
                     className="button"
                     disabled={busy}
                     onClick={() => {
-                      if (confirm("내 변경을 버리고 서버 버전을 사용할까요?"))
+                      if (confirm(translate("내 변경을 버리고 서버 버전을 사용할까요?")))
                         void run(async () =>
                           onOpen(
                             await api.organizationResolve!(c.id, "server"),
                           ),
                         );
                     }}
-                  >
-                    서버 버전 사용
-                  </button>
+                  >{translate("서버 버전 사용")}</button>
                 </div>
               </div>
             ))}
           </>
         )}
-        <p className="small-text muted" style={{ marginTop: 20 }}>
-          조직 문서는 15초마다 동기화를 시도합니다. 네트워크가 끊겨도 편집
-          내용은 이 기기의 변경 대기열에 남습니다.
-        </p>
+        <p className="small-text muted" style={{ marginTop: 20 }}>{translate("조직 문서는 15초마다 동기화를 시도합니다. 네트워크가 끊겨도 편집 내용은 이 기기의 변경 대기열에 남습니다.")}</p>
       </section>
     </div>
   );

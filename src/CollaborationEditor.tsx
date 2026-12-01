@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { editText } from "../shared/collab-blocks.mjs";
 import { useEffect, useRef, useState } from "react";
 import * as Y from "yjs";
@@ -29,7 +30,7 @@ export default function CollaborationEditor({
   >([]);
   const cursor = useRef({ client: crypto.randomUUID(), block: "", offset: 0 });
   const [text, setText] = useState(""),
-    [status, setStatus] = useState("연결 중…"),
+    [status, setStatus] = useState(translate("연결 중…")),
     [error, setError] = useState(""),
     [ready, setReady] = useState(false);
   const document = useRef<Y.Doc | null>(null),
@@ -43,7 +44,7 @@ export default function CollaborationEditor({
         await queue.current;
         return true;
       } catch {
-        setError("공동 편집 변경이 저장되지 않았습니다. 내용을 복사해 주세요.");
+        setError(translate("공동 편집 변경이 저장되지 않았습니다. 내용을 복사해 주세요."));
         return false;
       }
     });
@@ -81,12 +82,12 @@ export default function CollaborationEditor({
       }
       Y.applyUpdate(doc, decode(p.state), "remote");
       setStatus(
-        p.pending ? "이 기기에 저장됨 · 동기화 대기" : "서버와 동기화됨",
+        p.pending ? translate("이 기기에 저장됨 · 동기화 대기") : translate("서버와 동기화됨"),
       );
     };
     const update = (_update: Uint8Array, origin: unknown) => {
       if (origin !== "local") return;
-      setStatus("이 기기에 저장 중…");
+      setStatus(translate("이 기기에 저장 중…"));
       const packet = {
         id: note.id,
         generation: generation.current,
@@ -96,12 +97,12 @@ export default function CollaborationEditor({
         .catch(() => {})
         .then(() => api.collaborationUpdate!(packet))
         .then(() => {
-          if (!disposed) setStatus("이 기기에 저장됨 · 동기화 대기");
+          if (!disposed) setStatus(translate("이 기기에 저장됨 · 동기화 대기"));
         })
         .catch((e) => {
           if (!disposed) {
             setError(String(e));
-            setStatus("저장 실패 · 내용을 복사해 주세요");
+            setStatus(translate("저장 실패 · 내용을 복사해 주세요"));
           }
           throw e;
         });
@@ -132,7 +133,7 @@ export default function CollaborationEditor({
       } catch (e) {
         if (!disposed) {
           setError(String(e));
-          setStatus("연결 대기 · 기기에 보관됨");
+          setStatus(translate("연결 대기 · 기기에 보관됨"));
         }
       } finally {
         busy = false;
@@ -182,7 +183,7 @@ export default function CollaborationEditor({
       onClose();
     } catch {
       setError(
-        "저장되지 않은 변경이 있습니다. 내용을 복사한 뒤 다시 시도해 주세요.",
+        translate("저장되지 않은 변경이 있습니다. 내용을 복사한 뒤 다시 시도해 주세요."),
       );
     }
   }
@@ -192,22 +193,16 @@ export default function CollaborationEditor({
         className="dialog collaboration-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="실시간 공동 편집"
+        aria-label={translate("실시간 공동 편집")}
       >
         <header>
           <h2>
-            <Users size={18} />
-            공동 편집 · {note.title}
+            <Users size={18} />{translate("공동 편집 ·") + " "}{note.title}
           </h2>
           <button className="button" onClick={() => void close()}>
-            <X size={16} />
-            닫기
-          </button>
+            <X size={16} />{translate("닫기")}</button>
         </header>
-        <p className="small-text muted">
-          Markdown 블록 공동 편집 · 약 1초 간격으로 변경을 병합합니다. 오프라인
-          변경은 이 기기에 보존합니다.
-        </p>
+        <p className="small-text muted">{translate("Markdown 블록 공동 편집 · 약 1초 간격으로 변경을 병합합니다. 오프라인 변경은 이 기기에 보존합니다.")}</p>
         {error && (
           <p className="error-banner" role="alert">
             {error}
@@ -217,18 +212,17 @@ export default function CollaborationEditor({
           <div className="collaboration-blocks">
             {blocks.map((block, index) => (
               <div className="collaboration-block" key={block.id}>
-                <div className="small-text muted">
-                  블록 {index + 1}{" "}
+                <div className="small-text muted">{translate("블록") + " "}{index + 1}{" "}
                   {peers
                     .filter((peer) => peer.block === block.id)
                     .map((peer) => (
                       <span className="tag" key={peer.id}>
-                        {peer.label} · 커서 {(peer.offset || 0) + 1}
+                        {peer.label}{" " + translate("· 커서") + " "}{(peer.offset || 0) + 1}
                       </span>
                     ))}
                 </div>
                 <textarea
-                  aria-label={`공동 편집 블록 ${index + 1}`}
+                  aria-label={translate("공동 편집 블록 {0}", index + 1)}
                   disabled={!ready}
                   value={block.text}
                   onChange={(e) => change(e.target.value, block.id)}
@@ -255,18 +249,14 @@ export default function CollaborationEditor({
                         "local",
                       );
                   }}
-                >
-                  블록 삭제
-                </button>
+                >{translate("블록 삭제")}</button>
               </div>
             ))}
-            <button className="button" disabled={!ready} onClick={addBlock}>
-              블록 추가
-            </button>
+            <button className="button" disabled={!ready} onClick={addBlock}>{translate("블록 추가")}</button>
           </div>
         ) : (
           <textarea
-            aria-label="공동 편집 본문"
+            aria-label={translate("공동 편집 본문")}
             disabled={!ready}
             value={text}
             onChange={(e) => change(e.target.value)}
@@ -278,8 +268,7 @@ export default function CollaborationEditor({
         )}
         <footer>
           <span role="status">
-            {status} · {participants}명 참여 중
-          </span>
+            {status} · {participants}{translate("명 참여 중")}</span>
           <button
             className="button"
             disabled={!ready}
@@ -291,9 +280,7 @@ export default function CollaborationEditor({
                 setError(String(e));
               }
             }}
-          >
-            내 내용 사본 보존
-          </button>
+          >{translate("내 내용 사본 보존")}</button>
         </footer>
       </section>
     </div>

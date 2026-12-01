@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import NetworkIntentEditor, {type NetworkIntent} from "./NetworkIntentEditor";
 import {serviceGlyph} from "../shared/service-glyph.mjs";
 import schemaChanges from "../shared/schema-changes.mjs";
@@ -223,7 +224,7 @@ export function ArchitectureStart({
       (catalogMode === "전체" || catalogMode === templateMode(t)) &&
       (!query ||
         [t.name, t.study, t.id, ...t.kinds].some((v) =>
-          (v + " " + (COMPONENTS[v]?.label || "")).toLowerCase().includes(query),
+          (v + " " + translate(v) + " " + (COMPONENTS[v]?.label || "")).toLowerCase().includes(query),
         )),
   );
   const chosen = matches.find((t) => t.id === templateId) || matches[0];
@@ -269,68 +270,59 @@ export function ArchitectureStart({
       <section
         className="dialog architecture-start"
         role="dialog"
-        aria-label="xinfra 캔버스 만들기"
+        aria-label={translate("xinfra 캔버스 만들기")}
       >
         <header>
-          <h2>xinfra · 아키텍처 설계</h2>
-          <button aria-label="아키텍처 만들기 닫기" onClick={onClose}>
+          <h2>{translate("xinfra · 아키텍처 설계")}</h2>
+          <button aria-label={translate("아키텍처 만들기 닫기")} onClick={onClose}>
             <X size={18} />
           </button>
         </header>
         <div className="catalog-content">
-        <p>구성 요소를 배치하고 연결해 코드와 문서를 함께 만드세요.</p>
+        <p>{translate("구성 요소를 배치하고 연결해 코드와 문서를 함께 만드세요.")}</p>
         <div className="arch-start-options">
           <button
             className="button"
             disabled={busy}
             onClick={() => void create(newArchitecture())}
           >
-            <Plus size={16} />빈 캔버스
-          </button>
+            <Plus size={16} />{translate("빈 캔버스")}</button>
           <button
             className="button"
             disabled={busy}
             onClick={() => void create(architectureExample())}
           >
-            <LayoutGrid size={16} />
-            멀티클라우드 예제
-          </button>
+            <LayoutGrid size={16} />{translate("멀티클라우드 예제")}</button>
           <button
             className="button"
             disabled={busy}
             onClick={() =>
               void create({
                 ...newArchitecture(),
-                title: "AWS · 계정 간 백업",
+                title: translate("AWS · 계정 간 백업"),
                 drawing: backupDrawing() as Drawing,
               })
             }
           >
-            <Cloud size={16} />
-            AWS 백업 드로잉 예제
-          </button>
+            <Cloud size={16} />{translate("AWS 백업 드로잉 예제")}</button>
           <button
             className="button"
             disabled={busy || !api.importArchitecture}
             onClick={() => void importTerraform()}
           >
-            <Upload size={16} />
-            Terraform 가져오기
-          </button>
+            <Upload size={16} />{translate("Terraform 가져오기")}</button>
           <button
             className="button"
             disabled={busy || !api.importArchitecture}
             onClick={() => void importTerraform(true)}
-          >
-            로컬 모듈 포함 폴더 가져오기
-          </button>
+          >{translate("로컬 모듈 포함 폴더 가져오기")}</button>
         </div>
         <fieldset disabled={busy} className="architecture-catalog">
-          <legend>템플릿 카탈로그 · {matches.length}종</legend>
+          <legend>{translate("템플릿 카탈로그 · {0}종", matches.length)}</legend>
           <label className="catalog-field">
-            <span>공급자</span>
+            <span>{translate("공급자")}</span>
             <select
-              aria-label="공급자"
+              aria-label={translate("공급자")}
               value={provider}
               onChange={(e) => {
                 setProvider(e.target.value);
@@ -341,117 +333,102 @@ export function ArchitectureStart({
                 );
               }}
             >
-              {["AWS", "Azure", "GCP","멀티클라우드"].map((p) => (
-                <option key={p}>{p}</option>
+              {["AWS", "Azure", "GCP", "멀티클라우드"].map((p) => (
+                <option value={p} key={p}>{translate(p)}</option>
               ))}
             </select>
           </label>
           <label className="catalog-field">
-            <span>업무 시나리오</span>
+            <span>{translate("업무 시나리오")}</span>
             <select value={scenario} onChange={e => setScenario(e.target.value)}>
-              <option value="">전체 시나리오</option>
-              {availableScenarios(provider).map(name => <option key={name}>{name}</option>)}
+              <option value="">{translate("전체 시나리오")}</option>
+              {availableScenarios(provider).map(name => <option value={name} key={name}>{translate(name)}</option>)}
             </select>
           </label>
           <label className="catalog-field">
-            <span>템플릿 검색</span>
+            <span>{translate("템플릿 검색")}</span>
             <input
               value={catalogSearch}
               onChange={(e) => setCatalogSearch(e.target.value)}
-              placeholder="이름 또는 Terraform 리소스"
+              placeholder={translate("이름 또는 Terraform 리소스")}
             />
           </label>
-          <div className="catalog-modes" role="group" aria-label="템플릿 편집 방식">
+          <div className="catalog-modes" role="group" aria-label={translate("템플릿 편집 방식")}>
             {catalogModes(provider).map((mode) => (
               <button key={mode} type="button" aria-pressed={catalogMode === mode}
-                onClick={() => setCatalogMode(mode)}>{mode}</button>
+                onClick={() => setCatalogMode(mode)}>{translate(mode)}</button>
             ))}
           </div>
           {matches.length > 0 && (
-            <div className="template-gallery" role="group" aria-label="설계 템플릿">
+            <div className="template-gallery" role="group" aria-label={translate("설계 템플릿")}>
               {matches.map(t => (
                 <div key={t.id} className="template-card">
                 <button type="button" className="template-select"
-                  aria-label={t.name} aria-pressed={chosen?.id === t.id}
+                  aria-label={translate(t.name)} aria-pressed={chosen?.id === t.id}
                   onClick={() => setTemplateId(t.id)}>
                   <TemplateThumbnail id={t.id} />
-                  <strong>{t.name}</strong>
+                  <strong>{translate(t.name)}</strong>
                   <small>{t.study}</small>
                 </button>
-                <button className="thumbnail-reference" onClick={() => void openChosen(t.id,true)}>참조 열기 · {reviewedPaths[t.id as keyof typeof reviewedPaths][0].join(" → ")}</button>
+                <button className="thumbnail-reference" onClick={() => void openChosen(t.id,true)}>{translate("참조 열기 ·") + " "}{reviewedPaths[t.id as keyof typeof reviewedPaths][0].join(" → ")}</button>
                 </div>
               ))}
             </div>
           )}
           {chosen && <>
             <p className="catalog-study">{chosen.study}</p>
-            <details><summary>필수 입력과 준비 사항</summary>
-              <p>기본값 없는 루트 변수 · {catalogInspection[chosen.id as keyof typeof catalogInspection].inputs.join(", ") || "없음"}</p>
+            <details><summary>{translate("필수 입력과 준비 사항")}</summary>
+              <p>{translate("기본값 없는 루트 변수 ·") + " "}{catalogInspection[chosen.id as keyof typeof catalogInspection].inputs.join(", ") || translate("없음")}</p>
               {chosen.review?.operations && <p>{chosen.review.operations}</p>}
-              {chosen.id === "efs-backup-copy" && <p>AWS Organizations에서 계정 간 백업을 활성화하고 대상 계정 역할, 백업 볼트 및 KMS 키 권한을 확인하세요.</p>}
-              {chosen.id === "batch-parity" && <p>대상 프로젝트에서 BigQuery와 BigQuery Data Transfer API를 활성화하고 예약 쿼리 실행 권한을 확인하세요.</p>}
-              {!chosen.review?.operations && <p>{chosen.provider} 배포 계정의 인증, 리전, 리소스 생성 권한을 확인하세요.</p>}
+              {chosen.id === "efs-backup-copy" && <p>{translate("AWS Organizations에서 계정 간 백업을 활성화하고 대상 계정 역할, 백업 볼트 및 KMS 키 권한을 확인하세요.")}</p>}
+              {chosen.id === "batch-parity" && <p>{translate("대상 프로젝트에서 BigQuery와 BigQuery Data Transfer API를 활성화하고 예약 쿼리 실행 권한을 확인하세요.")}</p>}
+              {!chosen.review?.operations && <p>{chosen.provider}{" " + translate("배포 계정의 인증, 리전, 리소스 생성 권한을 확인하세요.")}</p>}
             </details>
             <button type="button" className="button" aria-expanded={previewId === chosen.id}
-              onClick={() => setPreviewId(previewId === chosen.id ? "" : chosen.id)}>구성도 확대 미리보기</button>
+              onClick={() => setPreviewId(previewId === chosen.id ? "" : chosen.id)}>{translate("구성도 확대 미리보기")}</button>
             {previewId === chosen.id && <TemplatePreview key={chosen.id} template={chosen}/>}
           </>}
-          {chosen?.review && <details><summary>운영 전제와 검증 방법</summary>
+          {chosen?.review && <details><summary>{translate("운영 전제와 검증 방법")}</summary>
             <p>{chosen.review.operations}</p><p>{chosen.review.reliability}</p><p>{chosen.review.security}</p><p>{chosen.review.cost}</p><p>{chosen.review.performance}</p></details>}
           {chosen ? (
             <details>
-              <summary>구성 리소스 {chosen.kinds.length}종</summary>
+              <summary>{translate("구성 리소스") + " "}{chosen.kinds.length}종</summary>
               <p>
                 {chosen.kinds.map((k) => COMPONENTS[k]?.label || k).join(" · ")}
               </p>
             </details>
           ) : (
             <div className="catalog-empty" role="status">
-              <p>일치하는 템플릿이 없습니다.</p>
-              <button type="button" onClick={() => { setCatalogSearch(""); setCatalogMode("전체"); setScenario(""); }}>
-                검색 조건 초기화
-              </button>
+              <p>{translate("일치하는 템플릿이 없습니다.")}</p>
+              <button type="button" onClick={() => { setCatalogSearch(""); setCatalogMode("전체"); setScenario(""); }}>{translate("검색 조건 초기화")}</button>
             </div>
           )}
           {chosen && "repo" in chosen && (
-            <small>
-              Terraform 원본 기반 · {String(chosen.repo)} ·{" "}
+            <small>{translate("Terraform 원본 기반 ·") + " "}{String(chosen.repo)} ·{" "}
               {"revision" in chosen && String(chosen.revision).slice(0, 7)}
             </small>
           )}
         </fieldset>
 
-        <p className="muted small-text">
-          AWS · Azure · Azure Verified Modules · GCP · Kubernetes. .tf와
-          .tf.json 파일 선택은 데스크톱 앱에서 지원합니다.
-        </p>
+        <p className="muted small-text">{translate("AWS · Azure · Azure Verified Modules · GCP · Kubernetes. .tf와 .tf.json 파일 선택은 데스크톱 앱에서 지원합니다.")}</p>
         {preview && (
           <section className="infra-preview">
             <h3>
-              {preview.nodes.length}개 컴포넌트 · {preview.sources.length}개
-              원본 파일
-            </h3>
+              {preview.nodes.length}{translate("개 컴포넌트 ·") + " "}{preview.sources.length}{translate("개 원본 파일")}</h3>
             <p>{preview.sources.map((f) => f.name).join(", ")}</p>
-            <p>
-              원본 설정·변수 기본값·주석도 노트에 보관합니다. 비밀정보를 먼저
-              제거하세요. 조직 보관함에서는 원본도 동기화됩니다.
-            </p>
+            <p>{translate("원본 설정·변수 기본값·주석도 노트에 보관합니다. 비밀정보를 먼저 제거하세요. 조직 보관함에서는 원본도 동기화됩니다.")}</p>
             <label>
               <input
                 type="checkbox"
                 checked={accepted}
                 onChange={(e) => setAccepted(e.target.checked)}
-              />
-              원본 설정을 이 노트에 보관하는 것을 확인했습니다.
-            </label>
+              />{translate("원본 설정을 이 노트에 보관하는 것을 확인했습니다.")}</label>
             <p>
               <button
                 className="button primary"
                 disabled={!accepted || busy}
                 onClick={() => void create(preview)}
-              >
-                다이어그램으로 가져오기
-              </button>
+              >{translate("다이어그램으로 가져오기")}</button>
             </p>
           </section>
         )}
@@ -464,9 +441,7 @@ export function ArchitectureStart({
             className="button primary"
             disabled={!chosen || busy}
             onClick={() => void openChosen()}
-          >
-            템플릿으로 시작
-          </button>
+          >{translate("템플릿으로 시작")}</button>
         </footer>
         </>}
       </section>
@@ -605,7 +580,7 @@ export default function ArchitectureDocument({
       groups.set(id,group);
     }
     return Object.fromEntries([...groups].map(([id,group])=>[
-      id,[...group.actions].join(" · ") + (planDisplay==="instances" && group.count>1 ? " · 인스턴스 "+group.count : ""),
+      id,[...group.actions].join(" · ") + (planDisplay==="instances" && group.count>1 ? (" " + translate("· 인스턴스") + " ")+group.count : ""),
     ]));
   },[planRows,model,planDisplay]);
   const [moduleFocus,setModuleFocus] = useState<{file:string;address:string}|null>(null);
@@ -788,7 +763,7 @@ export default function ArchitectureDocument({
               f.ref && before.props[key] !== after.props[key],
           )
         ) {
-          setError("배치 잠금을 해제한 후 변경하세요.");
+          setError(translate("배치 잠금을 해제한 후 변경하세요."));
           return;
         }
       }
@@ -837,7 +812,7 @@ export default function ArchitectureDocument({
   function select(n: ArchitectureNode) {
     if (connecting && node) {
       if (COMPONENTS[node.kind]?.generic && !node.imported) {
-        if (node.id===n.id || !compatibleFields(node.kind,n.kind).length) {setError("호환되는 참조 속성이 없습니다.");return;}
+        if (node.id===n.id || !compatibleFields(node.kind,n.kind).length) {setError(translate("호환되는 참조 속성이 없습니다."));return;}
         setRefChoice(n.id);
         return;
       }
@@ -846,7 +821,7 @@ export default function ArchitectureDocument({
       );
       if (!match || node.imported) {
         setError(
-          "이 두 컴포넌트에는 지원하는 연결이 없습니다. 속성의 연결 대상을 확인하세요.",
+          translate("이 두 컴포넌트에는 지원하는 연결이 없습니다. 속성의 연결 대상을 확인하세요."),
         );
         return;
       }
@@ -890,7 +865,7 @@ export default function ArchitectureDocument({
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
-      setStatus("코드 묶음을 내보냈습니다.");
+      setStatus(translate("코드 묶음을 내보냈습니다."));
     } catch (e) {
       setError(String(e));
     }
@@ -1114,7 +1089,7 @@ export default function ArchitectureDocument({
     return () => observer.disconnect();
   },[tab,caseView,boundary,viewScale]);
   useLayoutEffect(() => {
-    const code = viewer.current?.querySelector<HTMLElement>('pre[aria-label="Terraform 코드"]');
+    const code = viewer.current?.querySelector<HTMLElement>('pre[data-terraform-code]');
     const line = code?.querySelector<HTMLElement>('[data-declaration="'+CSS.escape(selected)+'"]');
     if (!code || !line || !railOpen) return;
     code.scrollTop += line.getBoundingClientRect().top - code.getBoundingClientRect().top - 12;
@@ -1138,14 +1113,14 @@ export default function ArchitectureDocument({
       ref={section}
       data-search-scope
       className="architecture-document"
-      aria-label="xinfra 캔버스 편집기"
+      aria-label={translate("xinfra 캔버스 편집기")}
     >
       <header className="arch-command-row">
         <div className="arch-header">
           <textarea
             rows={1}
             onKeyDown={e=>{if(e.key==="Enter" && !e.nativeEvent.isComposing)e.preventDefault();}}
-            aria-label="아키텍처 제목"
+            aria-label={translate("아키텍처 제목")}
             value={model.title}
             readOnly={readonly}
             onChange={(e) => change({ ...model, title: e.target.value.replace(/[\r\n]+/g," ") })}
@@ -1153,19 +1128,19 @@ export default function ArchitectureDocument({
         <span className="arch-count">
           {tab === "drawing"
             ? (model.drawing?.accounts.length ?? 0) +
-              "개 계정 영역 · " +
+              (translate("개 계정 영역 ·") + " ") +
               (model.drawing?.items.length ?? 0) +
-              "개 서비스"
-            : model.nodes.length + "개 컴포넌트 · " + edges.length + "개 연결"}
+              translate("개 서비스")
+            : translate("{0}개 컴포넌트 · {1}개 연결", model.nodes.length, edges.length)}
         </span>
       </div>
       <div className="arch-toolbar">
         <div className="segmented">
           {[
-            ["canvas", "설계"],
-            ["drawing", "AWS 드로잉"],
-            ["code", "코드 추출"],
-            ["review", "WAF 검토"],
+            ["canvas", translate("설계")],
+            ["drawing", translate("AWS 드로잉")],
+            ["code", translate("코드 추출")],
+            ["review", translate("WAF 검토")],
           ].map(([id, label]) => (
             <button
               key={id}
@@ -1185,12 +1160,12 @@ export default function ArchitectureDocument({
         </div>
         <div className="arch-tools">
           {tab === "canvas" && <>
-            <button aria-expanded={paletteOpen} aria-label="리소스 팔레트" title="리소스 팔레트" onClick={()=>setPaletteOpen(!paletteOpen)}><PanelLeft size={16}/></button>
-            <button aria-expanded={railOpen} aria-label="Terraform·속성 패널" title="Terraform·속성 패널" onClick={()=>setRailOpen(!railOpen)}><PanelRight size={16}/></button>
+            <button aria-expanded={paletteOpen} aria-label={translate("리소스 팔레트")} title={translate("리소스 팔레트")} onClick={()=>setPaletteOpen(!paletteOpen)}><PanelLeft size={16}/></button>
+            <button aria-expanded={railOpen} aria-label={translate("Terraform·속성 패널")} title={translate("Terraform·속성 패널")} onClick={()=>setRailOpen(!railOpen)}><PanelRight size={16}/></button>
           </>}
           <button
-            title="실행 취소"
-            aria-label="아키텍처 실행 취소"
+            title={translate("실행 취소")}
+            aria-label={translate("아키텍처 실행 취소")}
             disabled={readonly || !undo.current.length}
             onClick={() => {
               const prev = undo.current.pop();
@@ -1204,8 +1179,8 @@ export default function ArchitectureDocument({
             <Undo2 size={16} />
           </button>
           <button
-            title="다시 실행"
-            aria-label="아키텍처 다시 실행"
+            title={translate("다시 실행")}
+            aria-label={translate("아키텍처 다시 실행")}
             disabled={readonly || !redo.current.length}
             onClick={() => {
               const next = redo.current.pop();
@@ -1227,7 +1202,7 @@ export default function ArchitectureDocument({
         cancel={() => setIncomingTerraform(undefined)} apply={next => {
           if (change(next, true)) {
             setIncomingTerraform(undefined);
-            setStatus("Terraform 원문을 갱신했습니다. 도면 배치는 유지했습니다.");
+            setStatus(translate("Terraform 원문을 갱신했습니다. 도면 배치는 유지했습니다."));
           }
         }} />}
       {tab === "drawing" && (
@@ -1240,7 +1215,7 @@ export default function ArchitectureDocument({
       {tab === "canvas" && (
         <div className="canvas-findbar">
           <CanvasSearch
-            label="리소스 찾기"
+            label={translate("리소스 찾기")}
             entries={searchEntries}
             onChoose={openDetail}
           />
@@ -1248,16 +1223,14 @@ export default function ArchitectureDocument({
             <button
               className="button small"
               onClick={() => openDetail(node.id)}
-            >
-              속성 열기
-            </button>
+            >{translate("속성 열기")}</button>
           )}
           {!readonly && !model.sources.length && (
             <CanvasSearch
               label={
                 contextParent
-                  ? contextParent.label + " 안에 추가"
-                  : "컴포넌트 추가"
+                  ? contextParent.label + (" " + translate("안에 추가"))
+                  : translate("컴포넌트 추가")
               }
               shortcutKey="+"
               resultLimit={100}
@@ -1272,9 +1245,9 @@ export default function ArchitectureDocument({
       {tab === "canvas" && (
         <div className={"arch-editor inspector-" + detail} data-palette={paletteOpen} data-rail={railOpen} style={inspectorWidth.style}>
           <aside className="arch-palette" hidden={!paletteOpen}>
-            <strong>컴포넌트</strong>
+            <strong>{translate("컴포넌트")}</strong>
             <select
-              aria-label="컴포넌트 공급자"
+              aria-label={translate("컴포넌트 공급자")}
               value={group}
               onChange={(e) => {setGroup(e.target.value); setCatalogService(""); setPaletteLimit(50); setPaletteQuery("");}}
             >
@@ -1282,18 +1255,18 @@ export default function ArchitectureDocument({
                 "전체",
                 ...new Set(Object.values(builtInComponents).map((c: any) => c.group)),
               ].map((g) => (
-                <option key={g}>{g}</option>
+                <option value={g} key={g}>{translate(g)}</option>
               ))}
             </select>
-            <select aria-label="컴포넌트 종류" value={paletteMode} onChange={e => {setPaletteMode(e.target.value); setCatalogService(""); setPaletteLimit(50);}}>
-              <option value="all">모든 컴포넌트</option>
-              <option value="resource">인프라 리소스</option>
-              <option value="service">서비스 도식</option>
+            <select aria-label={translate("컴포넌트 종류")} value={paletteMode} onChange={e => {setPaletteMode(e.target.value); setCatalogService(""); setPaletteLimit(50);}}>
+              <option value="all">{translate("모든 컴포넌트")}</option>
+              <option value="resource">{translate("인프라 리소스")}</option>
+              <option value="service">{translate("서비스 도식")}</option>
             </select>
-            <select aria-label="클라우드 서비스" value={catalogService} onChange={e=>{setCatalogService(e.target.value);setPaletteLimit(50);}}>
-              <option value="">모든 서비스</option>{serviceOptions.map(service=><option key={service}>{service}</option>)}
+            <select aria-label={translate("클라우드 서비스")} value={catalogService} onChange={e=>{setCatalogService(e.target.value);setPaletteLimit(50);}}>
+              <option value="">{translate("모든 서비스")}</option>{serviceOptions.map(service=><option key={service}>{service}</option>)}
             </select>
-            <input className="palette-search" type="search" aria-label="추가할 리소스 검색" placeholder="리소스 검색" value={paletteQuery} onChange={e=>{setPaletteQuery(e.target.value); setPaletteLimit(50);}}/>
+            <input className="palette-search" type="search" aria-label={translate("추가할 리소스 검색")} placeholder={translate("리소스 검색")} value={paletteQuery} onChange={e=>{setPaletteQuery(e.target.value); setPaletteLimit(50);}}/>
             {visibleMatches.map(([kind, c],i) => {
                 const service=c.service||c.group;
                 const previous=visibleMatches[i-1]?.[1];
@@ -1321,14 +1294,13 @@ export default function ArchitectureDocument({
                   </button></Fragment>
                 );
               })}
-            {!matches.length && <small>검색 결과가 없습니다.</small>}
+            {!matches.length && <small>{translate("검색 결과가 없습니다.")}</small>}
             {!matches.length && !readonly && paletteMode !== "resource" && ["AWS", "Azure", "GCP"].includes(group) &&
               paletteQuery.trim().length > 0 && paletteQuery.trim().length <= 200 &&
               <button onClick={() => add("service_" + group.toLowerCase() + "__custom", undefined, undefined, undefined, paletteQuery.trim())}>
-                “{paletteQuery.trim()}” 서비스 도식 추가
-              </button>}
+                “{paletteQuery.trim()}{translate("” 서비스 도식 추가")}</button>}
 
-            {matches.length > paletteLimit && <button onClick={() => setPaletteLimit(limit => limit + 50)}>더 보기 ({paletteLimit}/{matches.length})</button>}
+            {matches.length > paletteLimit && <button onClick={() => setPaletteLimit(limit => limit + 50)}>{translate("더 보기 (")}{paletteLimit}/{matches.length})</button>}
           </aside>
           <div className="arch-workspace" ref={workspacePane}>
             {mutedSelector && <style>{mutedSelector + "{opacity:0.25}"}</style>}
@@ -1356,31 +1328,27 @@ export default function ArchitectureDocument({
                   return true;
                 }} />}
               {focused && <div className="focused-reference">
-                <strong>{focused.label}</strong><button onClick={showSites}>Terraform 속성 보기</button>
-                <button onClick={() => {setPathFocus(false);setSitesOpen(false);setSite(undefined);}}>전체 도면 보기</button>
-                {sitesOpen && sites.length !== 1 && <div>{sites.length ? sites.map((s,i) => <button key={i} onClick={() => jumpToSite(s)}>{s.property} · {s.file}:{s.line}</button>) : "현재 파일에서 이 참조의 원본 위치를 확인할 수 없습니다."}</div>}
+                <strong>{focused.label}</strong><button onClick={showSites}>{translate("Terraform 속성 보기")}</button>
+                <button onClick={() => {setPathFocus(false);setSitesOpen(false);setSite(undefined);}}>{translate("전체 도면 보기")}</button>
+                {sitesOpen && sites.length !== 1 && <div>{sites.length ? sites.map((s,i) => <button key={i} onClick={() => jumpToSite(s)}>{s.property} · {s.file}:{s.line}</button>) : translate("현재 파일에서 이 참조의 원본 위치를 확인할 수 없습니다.")}</div>}
               </div>}
-              <button type="button" disabled={!node} aria-pressed={focusRelated} onClick={() => setFocusRelated(!focusRelated)}>연결 집중 보기</button>
+              <button type="button" disabled={!node} aria-pressed={focusRelated} onClick={() => setFocusRelated(!focusRelated)}>{translate("연결 집중 보기")}</button>
               <div className="segmented">
-                {model.caseStudyId && <button aria-pressed={caseView} className={caseView ? "selected" : ""} onClick={() => setCaseView(true)}>사례 구성도</button>}
+                {model.caseStudyId && <button aria-pressed={caseView} className={caseView ? "selected" : ""} onClick={() => setCaseView(true)}>{translate("사례 구성도")}</button>}
                 <button
                   aria-pressed={!caseView && boundary}
                   className={!caseView && boundary ? "selected" : ""}
                   onClick={() => {setCaseView(false); setBoundary(true)}}
-                >
-                  경계 도면
-                </button>
+                >{translate("경계 도면")}</button>
                 <button
                   aria-pressed={!caseView && !boundary}
                   className={!caseView && !boundary ? "selected" : ""}
                   onClick={() => {setCaseView(false); setBoundary(false)}}
-                >
-                  자유 배치·참조선
-                </button>
+                >{translate("자유 배치·참조선")}</button>
               </div>
-              <select aria-label="도면 배율" value={viewScale} onChange={e => setViewScale(e.target.value as typeof viewScale)}>
-                <option value="fit">전체 맞춤</option><option value="actual">100%</option>
-                <option value="selection" disabled={!node}>선택 항목 맞춤</option>
+              <select aria-label={translate("도면 배율")} value={viewScale} onChange={e => setViewScale(e.target.value as typeof viewScale)}>
+                <option value="fit">{translate("전체 맞춤")}</option><option value="actual">100%</option>
+                <option value="selection" disabled={!node}>{translate("선택 항목 맞춤")}</option>
                 {viewScale==="manual" && <option value="manual">{Math.round(zoom*100)}%</option>}
               </select>
             </div>
@@ -1397,7 +1365,7 @@ export default function ArchitectureDocument({
               if (event.key==="Enter" || event.key===" ") { event.preventDefault(); (event.target as Element).dispatchEvent(new MouseEvent("click",{bubbles:true})); }
             }}>
               <div dangerouslySetInnerHTML={{__html:caseDiagram(model,selected,planLabels,viewScale==="selection")}}/>
-              {Object.hasOwn(expandedCases,model.caseStudyId) && <nav aria-label="사례 핵심 Terraform 연결" className="firewall-path">
+              {Object.hasOwn(expandedCases,model.caseStudyId) && <nav aria-label={translate("사례 핵심 Terraform 연결")} className="firewall-path">
                 {reviewedPaths[model.caseStudyId as keyof typeof reviewedPaths].map(([from,to]) => {
                   const source = model.nodes.find(item=>item.address===from);
                   const target = model.nodes.find(item=>item.address===to);
@@ -1406,7 +1374,7 @@ export default function ArchitectureDocument({
                     onClick={()=>openDetail(source.id)}>{source.label} → {target.label}</button>;
                 })}
               </nav>}
-              {model.caseStudyId === firewallCase && <nav aria-label="스포크 송신 경로" className="firewall-path">
+              {model.caseStudyId === firewallCase && <nav aria-label={translate("스포크 송신 경로")} className="firewall-path">
                 {firewallSteps.map(([address,label]) => {
                   const target=model.nodes.find(n=>n.address===address);
                   return target && <button key={address} aria-pressed={selected===target.id} onClick={()=>{
@@ -1416,13 +1384,13 @@ export default function ArchitectureDocument({
                   }}>{label}</button>;
                 })}
               </nav>}
-              <p>실선은 구성에 정의한 경로이고 점선 화살표는 운영자가 수행할 단계입니다. 리소스를 선택하면 속성과 원본 코드를 볼 수 있습니다.</p>
+              <p>{translate("실선은 구성에 정의한 경로이고 점선 화살표는 운영자가 수행할 단계입니다. 리소스를 선택하면 속성과 원본 코드를 볼 수 있습니다.")}</p>
             </div> : boundary && model.nodes.length > 0 ? (
               <>
                 <p className="boundary-hint">
                   {connecting
-                    ? "연결할 대상 컴포넌트를 선택하세요."
-                    : "항목을 선택해 속성을 편집하거나 상위 경계의 제목으로 끌어 소속을 변경하세요."}
+                    ? translate("연결할 대상 컴포넌트를 선택하세요.")
+                    : translate("항목을 선택해 속성을 편집하거나 상위 경계의 제목으로 끌어 소속을 변경하세요.")}
                 </p>
                 <NetworkLayout focused={focused} onReference={showSites} planLabels={planLabels} focusRelated={focusRelated}
                   fit={viewScale==="fit" || viewScale==="selection"} magnify={viewScale==="selection"}
@@ -1440,18 +1408,18 @@ export default function ArchitectureDocument({
                 <div className="arch-canvas-tools">
                   <span>
                     {connecting
-                      ? "연결할 대상 컴포넌트를 클릭하세요."
-                      : "끌어서 배치 · 컴포넌트를 선택해 속성 편집"}
+                      ? translate("연결할 대상 컴포넌트를 클릭하세요.")
+                      : translate("끌어서 배치 · 컴포넌트를 선택해 속성 편집")}
                   </span>
                   <button
-                    aria-label="아키텍처 축소"
+                    aria-label={translate("아키텍처 축소")}
                     onClick={() => {setViewScale("manual"); setZoom(Math.max(0.1, zoom - 0.1));}}
                   >
                     <ZoomOut size={15} />
                   </button>
                   <span>{Math.round(zoom * 100)}%</span>
                   <button
-                    aria-label="아키텍처 확대"
+                    aria-label={translate("아키텍처 확대")}
                     onClick={() => {setViewScale("manual"); setZoom(Math.min(2, zoom + 0.1));}}
                   >
                     <ZoomIn size={15} />
@@ -1460,9 +1428,7 @@ export default function ArchitectureDocument({
                   <button
                     disabled={readonly}
                     onClick={() => change(layoutArchitecture(model))}
-                  >
-                    정렬
-                  </button>
+                  >{translate("정렬")}</button>
                 </div>
                 <div
                   className="arch-viewport"
@@ -1585,7 +1551,7 @@ export default function ArchitectureDocument({
                           <button
                             key={n.id}
                             data-free-id={n.id}
-                            aria-label={"컴포넌트 " + n.label}
+                            aria-label={(translate("컴포넌트") + " ") + n.label}
                             className={
                               "arch-node " +
                               (selected === n.id ? "selected " : "") +
@@ -1658,19 +1624,19 @@ export default function ArchitectureDocument({
                               <strong>{n.label}</strong>
                               <small>
                                 {planLabels[n.id] || (n.imported
-                                  ? "Terraform 원본"
+                                  ? translate("Terraform 원본")
                                   : COMPONENTS[n.kind]?.group)}
                               </small>
                             </span>
-                            {bad && <b title="설정 필요">!</b>}
+                            {bad && <b title={translate("설정 필요")}>!</b>}
                           </button>
                         );
                       })}
                       {!model.nodes.length && (
                         <div className="arch-empty">
                           <Box size={35} />
-                          <h3>아키텍처를 그려보세요</h3>
-                          <p>왼쪽 컴포넌트를 클릭하거나 이곳으로 끌어오세요.</p>
+                          <h3>{translate("아키텍처를 그려보세요")}</h3>
+                          <p>{translate("왼쪽 컴포넌트를 클릭하거나 이곳으로 끌어오세요.")}</p>
                         </div>
                       )}
                     </div>
@@ -1680,7 +1646,7 @@ export default function ArchitectureDocument({
             )}
           </div>
           <div className="arch-review-rail" hidden={!railOpen} data-code-only={codeOnly}>
-          {railOpen && <PanelResize label="Terraform·속성 패널 너비" edge="left" min={240} max={520} width={inspectorWidth.width} resize={inspectorWidth.resize} />}
+          {railOpen && <PanelResize label={translate("Terraform·속성 패널 너비")} edge="left" min={240} max={520} width={inspectorWidth.width} resize={inspectorWidth.resize} />}
           <aside
             className="arch-properties"
             onKeyDown={(e) => {
@@ -1693,12 +1659,12 @@ export default function ArchitectureDocument({
             {node ? (
               <>
                 <header>
-                  <strong>컴포넌트 속성</strong>
-                  <button aria-label="속성 닫기" onClick={closeDetail}>
+                  <strong>{translate("컴포넌트 속성")}</strong>
+                  <button aria-label={translate("속성 닫기")} onClick={closeDetail}>
                     <X size={16} />
                   </button>
                   <button
-                    aria-label="컴포넌트 삭제"
+                    aria-label={translate("컴포넌트 삭제")}
                     disabled={
                       readonly ||
                       node.imported ||
@@ -1713,18 +1679,16 @@ export default function ArchitectureDocument({
                   </button>
                 </header>
                 {node && <details className="component-transforms">
-                  <summary>코드 추출 지원</summary>
+                  <summary>{translate("코드 추출 지원")}</summary>
                   {(() => { const coverage=componentTransforms(node); return <dl>
-                    <dt>Terraform</dt><dd>{({original:"원본 파일 보존",schema:"공급자 스키마로 생성",native:"전용 코드로 생성","":"도면 전용"})[coverage.terraform]}</dd>
-                    <dt>CloudFormation</dt><dd>{coverage.cloudformation?"내보내기 가능":"전용 매핑 없음"}</dd>
-                    <dt>Manifest · Helm</dt><dd>{coverage.manifest && coverage.helm?"내보내기 가능":"대상 리소스 아님"}</dd>
+                    <dt>Terraform</dt><dd>{({original:translate("원본 파일 보존"),schema:translate("공급자 스키마로 생성"),native:translate("전용 코드로 생성"),"":translate("도면 전용")})[coverage.terraform]}</dd>
+                    <dt>CloudFormation</dt><dd>{coverage.cloudformation?translate("내보내기 가능"):translate("전용 매핑 없음")}</dd>
+                    <dt>Manifest · Helm</dt><dd>{coverage.manifest && coverage.helm?translate("내보내기 가능"):translate("대상 리소스 아님")}</dd>
                   </dl>; })()}
                 </details>}
 
-                <label>
-                  표시 이름
-                  <input
-                    aria-label="컴포넌트 표시 이름"
+                <label>{translate("표시 이름")}<input
+                    aria-label={translate("컴포넌트 표시 이름")}
                     readOnly={readonly}
                     value={node.label}
                     onChange={(e) => updateNode({ label: e.target.value })}
@@ -1732,26 +1696,24 @@ export default function ArchitectureDocument({
                 </label>
                 {node.label !== (node.address || node.kind) && <p className="small-text muted">{node.address || node.kind}</p>}
                 {nodeCodePath && (
-                  <button type="button" className="code-jump" onClick={showNodeCode}>
-                    Terraform 선언 보기 <span aria-hidden="true">↗</span>
+                  <button type="button" className="code-jump" onClick={showNodeCode}>{translate("Terraform 선언 보기") + " "}<span aria-hidden="true">↗</span>
                   </button>
                 )}
                 {AVM_MODULES[node.kind as keyof typeof AVM_MODULES] && (
                   <p className="arch-module">
                     {AVM_MODULES[node.kind as keyof typeof AVM_MODULES].source}
-                    <br />
-                    고정 버전{" "}
+                    <br />{translate("고정 버전")}{" "}
                     {AVM_MODULES[node.kind as keyof typeof AVM_MODULES].version}
                   </p>
                 )}
                 {!node.imported && COMPONENTS[node.kind]?.generic && <>
                   <ResourceFields key={node.id} kind={node.kind} packed={packedSchema(node.kind)} raw={node.props.arguments} disabled={!!readonly || !!model.presentation?.locked?.includes(node.id)} change={argumentsJson=>updateNode({props:{...node.props,arguments:argumentsJson}})}/>
-                  {node.schemaFingerprint!==resourceSchema(node.kind)?.fingerprint && <details><summary>공급자 스키마 검토</summary><p>{node.schemaFingerprint?"저장 이후 스키마가 변경되었습니다.":"이전 도면에 스키마 기록이 없습니다."} 속성 폼에서 현재 값을 확인하세요.</p>
-                    {migration && node.schemaFingerprint===migration.from && <p>{[["추가",migration.added],["삭제",migration.removed],["변경",migration.changed]].map(([label,fields])=>Array.isArray(fields) && fields.length?String(label)+" · "+fields.join(", "):"").filter(Boolean).join(" / ")}</p>}
-                    <button disabled={readonly || model.presentation?.locked?.includes(node.id)} onClick={()=>updateNode({schemaFingerprint:resourceSchema(node.kind)?.fingerprint})}>현재 스키마 확인 기록</button></details>}
-                  {connecting && refChoice && model.nodes.filter(t=>t.id===refChoice).map(target=><fieldset key={target.id}><legend>{target.label} 참조 속성</legend>
+                  {node.schemaFingerprint!==resourceSchema(node.kind)?.fingerprint && <details><summary>{translate("공급자 스키마 검토")}</summary><p>{node.schemaFingerprint?translate("저장 이후 스키마가 변경되었습니다."):translate("이전 도면에 스키마 기록이 없습니다.")}{" " + translate("속성 폼에서 현재 값을 확인하세요.")}</p>
+                    {migration && node.schemaFingerprint===migration.from && <p>{[[translate("추가됨"),migration.added],[translate("제거됨"),migration.removed],[translate("변경됨"),migration.changed]].map(([label,fields])=>Array.isArray(fields) && fields.length?String(label)+" · "+fields.join(", "):"").filter(Boolean).join(" / ")}</p>}
+                    <button disabled={readonly || model.presentation?.locked?.includes(node.id)} onClick={()=>updateNode({schemaFingerprint:resourceSchema(node.kind)?.fingerprint})}>{translate("현재 스키마 확인 기록")}</button></details>}
+                  {connecting && refChoice && model.nodes.filter(t=>t.id===refChoice).map(target=><fieldset key={target.id}><legend>{target.label}{" " + translate("참조 속성")}</legend>
                     {compatibleFields(node.kind,target.kind).map(k=><button key={k} onClick={()=>{
-                      try {const args=JSON.parse(node.props.arguments);args[k]="${"+terraformAddress(target)+"."+referenceTargets[k][1]+"}";updateNode({props:{...node.props,arguments:JSON.stringify(args,null,2)}});setConnecting(false);setRefChoice("");setError("");}catch{setError("Terraform 속성 JSON을 확인하세요.");}
+                      try {const args=JSON.parse(node.props.arguments);args[k]="${"+terraformAddress(target)+"."+referenceTargets[k][1]+"}";updateNode({props:{...node.props,arguments:JSON.stringify(args,null,2)}});setConnecting(false);setRefChoice("");setError("");}catch{setError(translate("Terraform 속성 JSON을 확인하세요."));}
                     }}>{k}</button>)}</fieldset>)}
                 </>}
                 {Object.entries(COMPONENTS[node.kind]?.fields || {})
@@ -1761,7 +1723,7 @@ export default function ArchitectureDocument({
                   .map(([k, f]: [string, any]) => (
                     <label key={k}>
                       {rules[node.kind]?.[0] === k
-                        ? "다른 경계로 이동 · " + f.label
+                        ? (translate("다른 경계로 이동 ·") + " ") + f.label
                         : f.label}
                       {f.ref ? (
                         <select
@@ -1783,7 +1745,7 @@ export default function ArchitectureDocument({
                               });
                           }}
                         >
-                          <option value="">연결할 대상 선택</option>
+                          <option value="">{translate("연결할 대상 선택")}</option>
                           {model.nodes
                             .filter((n) => n.kind === f.ref)
                             .map((n) => (
@@ -1836,10 +1798,8 @@ export default function ArchitectureDocument({
                     </label>
                   ))}
                 {node.imported && node.placementSource && (
-                  <label>
-                    다른 경계로 이동 · Terraform 소속 참조
-                    <select
-                      aria-label="Terraform 소속 참조"
+                  <label>{translate("다른 경계로 이동 · Terraform 소속 참조")}<select
+                      aria-label={translate("Terraform 소속 참조")}
                       disabled={
                         readonly ||
                         model.presentation?.locked?.includes(node.id)
@@ -1869,20 +1829,20 @@ export default function ArchitectureDocument({
                 {node.imported &&
                   (binding || node.placementUnknown || evidence) && (
                     <section
-                      aria-label="Terraform 배치 근거"
+                      aria-label={translate("Terraform 배치 근거")}
                       className="placement-evidence"
                     >
-                      <strong>Terraform 배치 근거</strong>
+                      <strong>{translate("Terraform 배치 근거")}</strong>
                       <p>
                         {scope
-                          ? "소속 경계 · " + scope.address
+                          ? (translate("소속 경계 ·") + " ") + scope.address
                           : indexed
-                            ? "참조 선언 · " +
+                            ? (translate("참조 선언 ·") + " ") +
                               indexed.address +
-                              " (each.key별 인스턴스 소속 미확정)"
+                              (" " + translate("(each.key별 인스턴스 소속 미확정)"))
                             : viaSubnet
-                              ? "NIC를 통한 소속 경계 · " + viaSubnet.address
-                              : "소속 미확정 · 원본 표현식을 유지합니다."}
+                              ? (translate("NIC를 통한 소속 경계 ·") + " ") + viaSubnet.address
+                              : translate("소속 미확정 · 원본 표현식을 유지합니다.")}
                       </p>
                       {placementField && evidence && (
                         <code>
@@ -1895,12 +1855,11 @@ export default function ArchitectureDocument({
                       {node.moduleTrace && (
                         <details key={node.id}>
                           <summary>
-                            {node.moduleTrace.address} · output 선언
-                          </summary>
+                            {node.moduleTrace.address}{" " + translate("· output 선언")}</summary>
                           <small>{node.moduleTrace.file}</small>
                           <code>value = {node.moduleTrace.expression}</code>
                           <details>
-                            <summary>출력 선언 원문 보기</summary>
+                            <summary>{translate("출력 선언 원문 보기")}</summary>
                             <pre>
                               {
                                 model.sources.find(
@@ -1944,8 +1903,7 @@ export default function ArchitectureDocument({
                         </details>
                       )}
                       {nic && (
-                        <button onClick={() => openDetail(nic.id)}>
-                          연결된 NIC · {nic.address}
+                        <button onClick={() => openDetail(nic.id)}>{translate("연결된 NIC ·") + " "}{nic.address}
                         </button>
                       )}
                       {binding && <small>{binding.file}</small>}
@@ -1953,18 +1911,12 @@ export default function ArchitectureDocument({
                         !nic &&
                         !evidence &&
                         !node.interfaceEvidence?.length && (
-                          <small>
-                            저장된 식을 표시할 수 없습니다. 가져온 Terraform
-                            원문을 확인하세요.
-                          </small>
+                          <small>{translate("저장된 식을 표시할 수 없습니다. 가져온 Terraform 원문을 확인하세요.")}</small>
                         )}
                     </section>
                   )}
                 {node.imported ? (
-                  <p className="small-text muted">
-                    소속을 옮기면 보관된 Terraform 사본의 직접 참조가 바뀝니다.
-                    단순 속성 변경은 override 파일로 추출합니다.
-                  </p>
+                  <p className="small-text muted">{translate("소속을 옮기면 보관된 Terraform 사본의 직접 참조가 바뀝니다. 단순 속성 변경은 override 파일로 추출합니다.")}</p>
                 ) : (
                   <button
                     className="button"
@@ -1972,7 +1924,7 @@ export default function ArchitectureDocument({
                     onClick={() => {setRefChoice("");setConnecting(!connecting);}}
                   >
                     <Link2 size={14} />
-                    {connecting ? "연결 취소" : "대상 클릭으로 연결"}
+                    {connecting ? translate("연결 취소") : translate("대상 클릭으로 연결")}
                   </button>
                 )}
                 {issues
@@ -1983,15 +1935,15 @@ export default function ArchitectureDocument({
                     </p>
                   ))}
                 <details>
-                  <summary>이 리소스를 참조하는 항목</summary>
+                  <summary>{translate("이 리소스를 참조하는 항목")}</summary>
                   {neighbours.filter(edge => edge.target === node.id).map((edge, index) =>
                     <button key={index} onClick={() => openDetail(edge.source)}>
                       {model.nodes.find(n => n.id === edge.source)?.label} · {edge.field}
                     </button>)}
-                  {!neighbours.some(edge => edge.target === node.id) && <p>들어오는 참조가 없습니다.</p>}
+                  {!neighbours.some(edge => edge.target === node.id) && <p>{translate("들어오는 참조가 없습니다.")}</p>}
                 </details>
                 <details>
-                  <summary>참조하는 대상</summary>
+                  <summary>{translate("참조하는 대상")}</summary>
                   {edges
                     .filter((e) => e.source === node.id)
                     .map((e: any, i: number) => (
@@ -2007,23 +1959,21 @@ export default function ArchitectureDocument({
                                 props: { ...node.props, [e.field]: "" },
                               })
                             }
-                          >
-                            연결 해제
-                          </button>
+                          >{translate("연결 해제")}</button>
                         )}
                       </p>
                     ))}
                 </details>
               </>
             ) : (
-              <p className="muted">컴포넌트를 선택하세요.</p>
+              <p className="muted">{translate("컴포넌트를 선택하세요.")}</p>
             )}
             <details className="arch-environment">
-              <summary>클라우드 환경 설정</summary>
-              {!model.sources.length && <details><summary>Terraform 공급자 버전</summary>
-                {Object.entries(catalogVersions).map(([key,version])=><p key={key}>{key} · {model.settings["provider_"+key]||"기존 버전 범위"}{model.settings["provider_"+key]!==version && " → "+version}</p>)}
+              <summary>{translate("클라우드 환경 설정")}</summary>
+              {!model.sources.length && <details><summary>{translate("Terraform 공급자 버전")}</summary>
+                {Object.entries(catalogVersions).map(([key,version])=><p key={key}>{key} · {model.settings["provider_"+key]||translate("기존 버전 범위")}{model.settings["provider_"+key]!==version && " → "+version}</p>)}
                 {Object.entries(catalogVersions).some(([key,v])=>model.settings["provider_"+key]!==v) &&
-                  <button disabled={readonly} onClick={()=>change({...model,settings:{...model.settings,...catalogSettings()}})}>내장 공급자 버전 적용</button>}
+                  <button disabled={readonly} onClick={()=>change({...model,settings:{...model.settings,...catalogSettings()}})}>{translate("내장 공급자 버전 적용")}</button>}
               </details>}
               {[
                 ["aws_region", "AWS Region"],
@@ -2048,10 +1998,7 @@ export default function ArchitectureDocument({
                   />
                 </label>
               ))}
-              <p className="small-text muted">
-                인증정보는 저장하지 않습니다. 계정 ID는 예제 변수 파일에
-                포함됩니다.
-              </p>
+              <p className="small-text muted">{translate("인증정보는 저장하지 않습니다. 계정 ID는 예제 변수 파일에 포함됩니다.")}</p>
             </details>
           </aside>
           <NetworkIntentEditor model={model} readonly={readonly} change={networkIntents=>change({...model,networkIntents})}/>
@@ -2064,20 +2011,20 @@ export default function ArchitectureDocument({
             requestAnimationFrame(()=>viewer.current?.scrollIntoView({block:"nearest"}));
           }}/>
           <DesignFragments model={model} notes={notes} save={saveFragment} insert={change} selected={selected} readonly={readonly}/>
-          {model.sources.length>0 && <details className="arch-review-issues"><summary>Terraform 편집 범위</summary>
+          {model.sources.length>0 && <details className="arch-review-issues"><summary>{translate("Terraform 편집 범위")}</summary>
             {model.sources.map(source=><details key={source.name}><summary>{source.name}</summary>
               {model.nodes.filter(n=>n.sourceFile===source.name).map(n=><div key={n.id}>
                 <button onClick={()=>openDetail(n.id)}>{n.address}</button>
-                <p>{Object.keys(n.props).length ? "편집 가능 속성 · "+Object.keys(n.props).join(", ") : "원문 보존"}
-                {n.placementSource && " · 배치 참조 편집 가능"}</p>
-                {(n.placementUnknown || n.unresolvedReferences?.length) ? <p>미해석 참조 · {n.unresolvedReferences?.join(", ") || n.placementValue}</p> : null}
+                <p>{Object.keys(n.props).length ? (translate("편집 가능 속성 ·") + " ")+Object.keys(n.props).join(", ") : translate("원문 보존")}
+                {n.placementSource && (" " + translate("· 배치 참조 편집 가능"))}</p>
+                {(n.placementUnknown || n.unresolvedReferences?.length) ? <p>{translate("미해석 참조 ·") + " "}{n.unresolvedReferences?.join(", ") || n.placementValue}</p> : null}
               </div>)}
-              {source.preservedDeclarations?.map(decl=><p key={decl}>원문 보존 · {decl}</p>)}
-              {!source.name.includes("/") && !source.preservedDeclarations && <p>기타 선언은 원문 보존 · 다시 가져오면 선언별 목록이 표시됩니다.</p>}
-              {source.name.includes("/") && <p>로컬 모듈 파일 · 원문 보존</p>}
+              {source.preservedDeclarations?.map(decl=><p key={decl}>{translate("원문 보존 ·") + " "}{decl}</p>)}
+              {!source.name.includes("/") && !source.preservedDeclarations && <p>{translate("기타 선언은 원문 보존 · 다시 가져오면 선언별 목록이 표시됩니다.")}</p>}
+              {source.name.includes("/") && <p>{translate("로컬 모듈 파일 · 원문 보존")}</p>}
             </details>)}</details>}
           <details className="arch-review-issues" open={impactOpen} onToggle={event => setImpactOpen(event.currentTarget.open)}>
-            <summary>변경 영향</summary>
+            <summary>{translate("변경 영향")}</summary>
             {impactOpen && <ArchitectureImpact placement={lastPlacement} before={openingModel.current} after={model} original={initialFiles}
               files={result.files} errors={result.errors} onNode={openDetail} onFile={path => {
                 setLiveFile(path); setCompareFile(true);
@@ -2085,25 +2032,25 @@ export default function ArchitectureDocument({
               }}/>}
           </details>
           <details className="arch-review-issues">
-            <summary>설계 이슈 ({issues.length})</summary>
+            <summary>{translate("설계 이슈 (")}{issues.length})</summary>
             {api.checkTerraform && <button onClick={async()=>{
-              try{const report=await api.checkTerraform!(model);if(report)setCliReport({model,message:report.tool+" validate · "+(report.valid?"통과":"확인 필요"),rows:report.diagnostics});}catch(e){setError(String(e));}
-            }}>로컬 Terraform 검증</button>}
+              try{const report=await api.checkTerraform!(model);if(report)setCliReport({model,message:report.tool+" validate · "+(report.valid?translate("통과"):translate("확인 필요")),rows:report.diagnostics});}catch(e){setError(String(e));}
+            }}>{translate("로컬 Terraform 검증")}</button>}
             {cliReport?.model===model && <div>{cliReport.message}{cliReport.rows.map((d,i)=><button key={i} onClick={()=>{
               const target=model.nodes.find(n=>terraformAddress(n)===d.address || (n.sourceFile===d.file && n.sourceLine===d.line));
               if(target)openDetail(target.id);else if(d.file)setLiveFile("terraform/"+d.file);
             }}>{d.file} {d.line||""} · {d.message}</button>)}</div>}
-            {issues.length === 0 && <p>발견된 이슈가 없습니다.</p>}
+            {issues.length === 0 && <p>{translate("발견된 이슈가 없습니다.")}</p>}
             {issues.map((issue, i) => <button key={i} onClick={() => openDetail(issue.id)}>
               {model.nodes.find(n => n.id === issue.id)?.label} · {issue.message}
             </button>)}
           </details>
         <details open ref={viewer} className="terraform-live">
-          <summary>Terraform 뷰어</summary>
+          <summary>{translate("Terraform 뷰어")}</summary>
           {livePath && (
             <>
               <select
-                aria-label="Terraform 파일"
+                aria-label={translate("Terraform 파일")}
                 value={livePath}
                 onChange={(e) => setLiveFile(e.target.value)}
               >
@@ -2113,15 +2060,15 @@ export default function ArchitectureDocument({
               </select>
               {declaration && livePath === nodeCodePath && <div className="tf-address">
                 <code title={livePath+" · "+declaration.address}>{livePath} · {declaration.address}</code>
-                <button type="button" aria-label="Terraform 주소 복사" title="Terraform 주소 복사" onClick={async()=>{
-                  try {await navigator.clipboard.writeText(declaration.address);setStatus("Terraform 주소를 복사했습니다.");}
-                  catch {setStatus("클립보드에 접근할 수 없습니다.");}
+                <button type="button" aria-label={translate("Terraform 주소 복사")} title={translate("Terraform 주소 복사")} onClick={async()=>{
+                  try {await navigator.clipboard.writeText(declaration.address);setStatus(translate("Terraform 주소를 복사했습니다."));}
+                  catch {setStatus(translate("클립보드에 접근할 수 없습니다."));}
                 }}><Copy size={14}/></button>
               </div>}
               {!!model.localModules?.length && <details className="local-module-tree">
-                <summary>로컬 모듈 ({model.localModules.length})</summary>
+                <summary>{translate("로컬 모듈 (")}{model.localModules.length})</summary>
                 {model.localModules.map(call=><details key={call.address}>
-                  <summary>{call.address}{call.indexed ? " · 다중 인스턴스 선언" : ""}</summary>
+                  <summary>{call.address}{call.indexed ? (" " + translate("· 다중 인스턴스 선언")) : ""}</summary>
                   {call.files.map(source=><button key={source} type="button" onClick={()=> {
                     setModuleFocus(null); setLiveFile("terraform/" + source); setCompareFile(false);
                   }}>{source}</button>)}
@@ -2129,21 +2076,17 @@ export default function ArchitectureDocument({
               </details>}
               {moduleFocus && livePath === "terraform/"+moduleFocus.file && <div>
                 <strong>{moduleFocus.address}</strong>
-                <pre aria-label="모듈 리소스 선언">{moduleDeclarationPreview(model.sources.find(s=>s.name===moduleFocus.file),moduleFocus.address)}</pre>
+                <pre aria-label={translate("모듈 리소스 선언")}>{moduleDeclarationPreview(model.sources.find(s=>s.name===moduleFocus.file),moduleFocus.address)}</pre>
               </div>}
               {declarations.length > 0 && (
                 <details ref={resourceCode}>
-                  <summary>리소스별 코드</summary>
-                  <label>
-                    Terraform 선언
-                    <select
-                      aria-label="Terraform 선언"
+                  <summary>{translate("리소스별 코드")}</summary>
+                  <label>{translate("Terraform 선언")}<select
+                      aria-label={translate("Terraform 선언")}
                       value={declaration?.id || ""}
                       onChange={(e) => openDetail(e.target.value,model,true)}
                     >
-                      <option value="" disabled>
-                        리소스 선택
-                      </option>
+                      <option value="" disabled>{translate("리소스 선택")}</option>
                       {declarations.map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.address}
@@ -2152,12 +2095,11 @@ export default function ArchitectureDocument({
                     </select>
                   </label>
                   {declaration && (
-                    <button type="button" className="code-jump" onClick={() => openDetail(declaration.id)}>
-                      캔버스에서 보기 <span aria-hidden="true">↗</span>
+                    <button type="button" className="code-jump" onClick={() => openDetail(declaration.id)}>{translate("캔버스에서 보기") + " "}<span aria-hidden="true">↗</span>
                     </button>
                   )}
                   {declaration && (
-                    <pre tabIndex={-1} aria-label="선택한 Terraform 선언">
+                    <pre tabIndex={-1} aria-label={translate("선택한 Terraform 선언")}>
                       {typeof declaration.block === "string"
                         ? declaration.block
                         : JSON.stringify(declaration.block, null, 2)}
@@ -2167,7 +2109,7 @@ export default function ArchitectureDocument({
               )}
               {parameters.length > 0 && (
                 <details>
-                  <summary>변수 · 로컬 값 · 출력 ({parameters.length})</summary>
+                  <summary>{translate("변수 · 로컬 값 · 출력 (")}{parameters.length})</summary>
                   {parameters.map((p) => (
                     <details key={p.kind + "." + p.name}>
                       <summary>{p.kind + "." + p.name}</summary>
@@ -2177,25 +2119,25 @@ export default function ArchitectureDocument({
                 </details>
               )}
               <div className="live-file-actions">
-                {!model.sources.length && <button type="button" aria-pressed={nativePreview} onClick={()=>{setNativePreview(!nativePreview);setCompareFile(false);}}>HCL 보기</button>}
-                <button type="button" aria-pressed={codeOnly} onClick={()=>setCodeOnly(!codeOnly)}>{codeOnly ? "속성 함께 보기" : "코드 크게 보기"}</button>
+                {!model.sources.length && <button type="button" aria-pressed={nativePreview} onClick={()=>{setNativePreview(!nativePreview);setCompareFile(false);}}>{translate("HCL 보기")}</button>}
+                <button type="button" aria-pressed={codeOnly} onClick={()=>setCodeOnly(!codeOnly)}>{codeOnly ? translate("속성 함께 보기") : translate("코드 크게 보기")}</button>
                 <button type="button" onClick={async () => {
-                  try { await navigator.clipboard.writeText(liveContent); setStatus("현재 파일을 복사했습니다."); }
-                  catch { setStatus("클립보드에 접근할 수 없습니다."); }
-                }}>현재 파일 복사</button>
-                <button type="button" aria-pressed={compareFile} onClick={() => setCompareFile(!compareFile)}>변경 줄 보기</button>
+                  try { await navigator.clipboard.writeText(liveContent); setStatus(translate("현재 파일을 복사했습니다.")); }
+                  catch { setStatus(translate("클립보드에 접근할 수 없습니다.")); }
+                }}>{translate("현재 파일 복사")}</button>
+                <button type="button" aria-pressed={compareFile} onClick={() => setCompareFile(!compareFile)}>{translate("변경 줄 보기")}</button>
                 {terraformFiles.filter(path => path !== livePath && path.endsWith("/zz_xdocs_override.tf.json")).map(path =>
-                  <button key={path} onClick={() => setLiveFile(path)}>변경 오버라이드 보기</button>)}
+                  <button key={path} onClick={() => setLiveFile(path)}>{translate("변경 오버라이드 보기")}</button>)}
               </div>
               {!compareFile && focused && site && sites.some(s => s.file === site.file && s.line === site.line) && livePath === "terraform/" + site.file &&
                 <div className="reference-location">{site.file}:{site.line} · {site.property}</div>}
-              {compareFile ? <div aria-label="페이지를 열었을 때와 비교">
-                {!fileChanges ? <p>파일이 커서 변경 줄 비교 시간을 초과했습니다.</p> :
+              {compareFile ? <div aria-label={translate("페이지를 열었을 때와 비교")}>
+                {!fileChanges ? <p>{translate("파일이 커서 변경 줄 비교 시간을 초과했습니다.")}</p> :
                   fileChanges.some(part => part.added || part.removed) ?
                     <pre>{fileChanges.filter(part => part.added || part.removed).map((part, i) =>
                       <span key={i} className={part.added ? "live-added" : "live-removed"}>{part.value.replace(/^./gm, line => (part.added ? "+ " : "− ") + line)}</span>)}</pre>
-                    : <p>페이지를 열었을 때와 같습니다.</p>}
-              </div> : <pre aria-label="Terraform 코드">
+                    : <p>{translate("페이지를 열었을 때와 같습니다.")}</p>}
+              </div> : <pre data-terraform-code aria-label={translate("Terraform 코드")}>
                 <code>{codeLines.map((part,index)=>{
                   const searched=focusSource && livePath==="terraform/"+focusSource.file ? focusSource.line : undefined;
                   const anchored = site && focused && sites.some(location=>location.file===site.file && location.line===site.line) && livePath === "terraform/" + site.file;
@@ -2208,7 +2150,7 @@ export default function ArchitectureDocument({
                     return <Fragment key={index}>{lines.slice(0,offset).join("\n")}{offset>0 && "\n"}<mark data-search-terraform={searched ? true:undefined} title={anchored ? site.property:undefined}>{lines[offset]}</mark>{offset<lines.length-1 && "\n"}{lines.slice(offset+1).join("\n")}</Fragment>;
                   }
                   return <button type="button" key={index} className="declaration-line" data-search-terraform={searched===part.number ? true:undefined} data-declaration={part.id} aria-current={part.id===selected ? "location" : undefined}
-                    title="캔버스에서 선언 선택" onClick={()=>{ openDetail(part.id,model,true); focusNode(part.id,false); }}
+                    title={translate("캔버스에서 선언 선택")} onClick={()=>{ openDetail(part.id,model,true); focusNode(part.id,false); }}
                     onKeyDown={event=>{
                       if (!["ArrowUp","ArrowDown"].includes(event.key)) return;
                       const targets = [...(viewer.current?.querySelectorAll<HTMLElement>("[data-declaration]") || [])];
@@ -2225,7 +2167,7 @@ export default function ArchitectureDocument({
             </p>
           ))}
           {!livePath && !result.errors.length && (
-            <p>표시할 Terraform 파일이 없습니다.</p>
+            <p>{translate("표시할 Terraform 파일이 없습니다.")}</p>
           )}
         </details>
           </div>
@@ -2235,13 +2177,13 @@ export default function ArchitectureDocument({
         <section className="arch-export">
           <div className="infra-actions">
             <select
-              aria-label="아키텍처 추출 형식"
+              aria-label={translate("아키텍처 추출 형식")}
               value={format}
               onChange={(e) => setFormat(e.target.value)}
             >
               {[
-                ["all", "전체 묶음"],
-                ["terraform", "Terraform (.tf.json / 원본)"],
+                ["all", translate("전체 묶음")],
+                ["terraform", translate("Terraform (.tf.json / 원본)")],
                 ["terraform-hcl", "Terraform HCL (.tf)"],
                 ["cloudformation", "AWS CloudFormation"],
                 ["manifest", "Kubernetes manifest"],
@@ -2258,22 +2200,18 @@ export default function ArchitectureDocument({
                 checked={only}
                 disabled={!node}
                 onChange={(e) => setOnly(e.target.checked)}
-              />
-              선택 컴포넌트 + 의존 대상
-            </label>
+              />{translate("선택 컴포넌트 + 의존 대상")}</label>
             <button
               className="button primary"
               disabled={!!result.errors.length}
               onClick={() => void download()}
             >
-              <Download size={15} />
-              코드 ZIP 내보내기
-            </button>
-            {model.sources.length > 0 && <CompactActions label="Terraform 작업">
+              <Download size={15} />{translate("코드 ZIP 내보내기")}</button>
+            {model.sources.length > 0 && <CompactActions label={translate("Terraform 작업")}>
             {!readonly && api.importArchitecture && <button type="button" className="button"
-              disabled={readingTerraform || Boolean(incomingTerraform)} onClick={() => void readUpdatedTerraform()}>Terraform 폴더 다시 가져오기</button>}
+              disabled={readingTerraform || Boolean(incomingTerraform)} onClick={() => void readUpdatedTerraform()}>{translate("Terraform 폴더 다시 가져오기")}</button>}
             <button type="button" className="button" aria-expanded={patchPanel}
-              onClick={() => setPatchPanel(!patchPanel)}>Terraform 변경분 추출</button>
+              onClick={() => setPatchPanel(!patchPanel)}>{translate("Terraform 변경분 추출")}</button>
             </CompactActions>}
           </div>
           {patchPanel && <TerraformPatchPanel model={model} baseline={openingModel.current} />}
@@ -2287,22 +2225,16 @@ export default function ArchitectureDocument({
               {e}
             </p>
           ))}
-          <p className="small-text muted">
-            계획과 배포는 실행하지 않습니다. 추출 후 Terraform validate, Helm
-            lint와 대상 환경 검토를 진행하세요.
-          </p>
+          <p className="small-text muted">{translate("계획과 배포는 실행하지 않습니다. 추출 후 Terraform validate, Helm lint와 대상 환경 검토를 진행하세요.")}</p>
           <div className="infra-actions">
             <button
               className="button"
               aria-expanded={comparison}
               onClick={() => setComparison(!comparison)}
-            >
-              IaC 변경 비교
-            </button>
+            >{translate("IaC 변경 비교")}</button>
             {comparison && (
               <>
-                <small>
-                  비교 기준 · {customBase ? "지정한 시점" : "페이지를 연 시점"}
+                <small>{translate("비교 기준 ·") + " "}{customBase ? translate("지정한 시점") : translate("페이지를 연 시점")}
                 </small>
                 <button
                   className="text-button"
@@ -2311,9 +2243,7 @@ export default function ArchitectureDocument({
                     setBaseline(model);
                     setCustomBase(true);
                   }}
-                >
-                  현재 설계를 기준으로 지정
-                </button>
+                >{translate("현재 설계를 기준으로 지정")}</button>
               </>
             )}
           </div>
@@ -2349,17 +2279,15 @@ export default function ArchitectureDocument({
                         await navigator.clipboard.writeText(
                           result.files[activeFile],
                         );
-                        setStatus("코드를 복사했습니다.");
+                        setStatus(translate("코드를 복사했습니다."));
                       } catch {
-                        setError("클립보드에 접근할 수 없습니다.");
+                        setError(translate("클립보드에 접근할 수 없습니다."));
                       }
                     }}
                   >
-                    <Copy size={14} />
-                    복사
-                  </button>
+                    <Copy size={14} />{translate("복사")}</button>
                 </header>
-                <pre aria-label="생성 코드">{result.files[activeFile]}</pre>
+                <pre aria-label={translate("생성 코드")}>{result.files[activeFile]}</pre>
               </div>
             </div>
           )}
@@ -2368,11 +2296,8 @@ export default function ArchitectureDocument({
       {tab === "review" && (
         <section className="arch-review">
           <ModuleContractReview />
-          <h2>Well-Architected 설계 검토</h2>
-          <p>
-            AVM 사용은 전체 워크로드의 WAF 준수나 인증을 의미하지 않습니다. 자동
-            합격 점수 대신 근거와 남은 검토 사항을 기록합니다.
-          </p>
+          <h2>{translate("Well-Architected 설계 검토")}</h2>
+          <p>{translate("AVM 사용은 전체 워크로드의 WAF 준수나 인증을 의미하지 않습니다. 자동 합격 점수 대신 근거와 남은 검토 사항을 기록합니다.")}</p>
           {architectureReview(model).map((p) => (
             <article key={p.id}>
               <h3>{p.label}</h3>
@@ -2383,8 +2308,8 @@ export default function ArchitectureDocument({
                 </p>
               ))}
               <textarea
-                aria-label={p.label + " 검토 기록"}
-                placeholder="설계 결정, 근거, 검토 담당자와 후속 작업…"
+                aria-label={p.label + (" " + translate("검토 기록"))}
+                placeholder={translate("설계 결정, 근거, 검토 담당자와 후속 작업…")}
                 readOnly={readonly}
                 value={p.note}
                 onChange={(e) =>

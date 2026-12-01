@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { selectedTableTSV } from "./tableClipboard";
 import { blockMark } from "../shared/note-links.mjs";
 import { useEffect, useRef, useState } from "react";
@@ -85,7 +86,7 @@ export default function BlockEditor({
         return Slice.maxOpen(Fragment.fromArray(paragraphs));
       },
       attributes: {
-        "aria-label": "블록 편집기",
+        "aria-label": translate("블록 편집기"),
         role: "textbox",
         "aria-multiline": "true",
       },
@@ -132,7 +133,7 @@ export default function BlockEditor({
   async function copyBlock(index:number) {
     if(!editor || !Number.isSafeInteger(index) || index<0 || index>=editor.state.doc.childCount) return;
     const block=editor.state.doc.child(index);
-    if(!["heading","paragraph"].includes(block.type.name)) {setLinkStatus("문단이나 제목을 선택하세요.");return;}
+    if(!["heading","paragraph"].includes(block.type.name)) {setLinkStatus(translate("문단이나 제목을 선택하세요."));return;}
     let anchor="";
     block.descendants(node=>{
       if(node.text===blockMark)
@@ -148,8 +149,8 @@ export default function BlockEditor({
     const text=block.textContent.replaceAll(blockMark,"").replace(/[|\[\]\r\n]+/g," ").trim().slice(0,80) || page.title.replace(/[|\[\]\r\n]+/g," ");
     try {
       await navigator.clipboard.writeText("[["+page.id+anchor+"|"+text+"]]");
-      setLinkStatus("블록 링크를 복사했습니다.");
-    } catch {setLinkStatus("클립보드에 접근할 수 없습니다.");}
+      setLinkStatus(translate("블록 링크를 복사했습니다."));
+    } catch {setLinkStatus(translate("클립보드에 접근할 수 없습니다."));}
   }
   return (
     <div
@@ -165,13 +166,13 @@ export default function BlockEditor({
     >
       <div className="editor-toolbar">
         <button
-          aria-label="블록 굵게"
+          aria-label={translate("블록 굵게")}
           onClick={() => editor.chain().focus().toggleBold().run()}
         >
           <Bold size={16} />
         </button>
         <button
-          aria-label="블록 소제목"
+          aria-label={translate("블록 소제목")}
           onClick={() =>
             editor.chain().focus().toggleHeading({ level: 2 }).run()
           }
@@ -179,37 +180,35 @@ export default function BlockEditor({
           <Heading2 size={17} />
         </button>
         <button
-          aria-label="블록 할 일"
+          aria-label={translate("블록 할 일")}
           onClick={() => editor.chain().focus().toggleTaskList().run()}
         >
           <ListTodo size={17} />
         </button>
         <button
-          aria-label="블록 코드"
+          aria-label={translate("블록 코드")}
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
         >
           <Code2 size={17} />
         </button>
-        <button aria-label="노트 링크 선택" onClick={() => setPicker(!picker)}>
+        <button aria-label={translate("노트 링크 선택")} onClick={() => setPicker(!picker)}>
           <Link2 size={17} />
         </button>
-        <button type="button" aria-label="현재 블록 링크 복사" title="현재 블록 링크 복사" onClick={()=>{
+        <button type="button" aria-label={translate("현재 블록 링크 복사")} title={translate("현재 블록 링크 복사")} onClick={()=>{
           const selection=editor.state.selection.$from;
           if(selection.depth)void copyBlock(selection.index(0));
         }}><Link2 size={15}/></button>
         <button onClick={() => setOutline(!outline)}>
-          <GripVertical size={16} />
-          블록 정렬
-        </button>
+          <GripVertical size={16} />{translate("블록 정렬")}</button>
       </div>
       {linkStatus && <small role="status">{linkStatus}</small>}
       {picker && (
         <div className="link-picker">
           <input
-            aria-label="연결할 노트 검색"
+            aria-label={translate("연결할 노트 검색")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="노트를 선택하세요"
+            placeholder={translate("노트를 선택하세요")}
           />
           {notes
             .filter((n) => n.title.includes(query))
@@ -255,14 +254,14 @@ export default function BlockEditor({
                 {i + 1}. {block.type}
               </span>
               <button
-                aria-label={`${i + 1}번 블록 위로`}
+                aria-label={translate("{0}번 블록 위로", i + 1)}
                 disabled={i === 0}
                 onClick={() => move(i, i - 1)}
               >
                 <ArrowUp size={14} />
               </button>
               <button
-                aria-label={`${i + 1}번 블록 아래로`}
+                aria-label={translate("{0}번 블록 아래로", i + 1)}
                 disabled={i === blocks.length - 1}
                 onClick={() => move(i, i + 1)}
               >

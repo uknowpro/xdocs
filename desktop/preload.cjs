@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("xdocs", {
+  setAppLanguage: (language) => ipcRenderer.invoke("appearance:language", language),
   ...(process.platform === "win32" ? {
     setWindowTitleBar: (color, symbolColor) =>
       ipcRenderer.invoke("appearance:title-bar", color, symbolColor),

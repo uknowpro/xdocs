@@ -1,3 +1,4 @@
+import { translate } from "./locale";
 import { useEffect, useMemo, useState } from "react";
 import { X, RotateCcw, History, Trash2 } from "lucide-react";
 import { historySelection } from "./history-selection";
@@ -57,11 +58,10 @@ export default function VaultTools({
   }
   async function purge(entries: TrashEntry[], all = false) {
     if (busy || readonly || !api.purgeTrash || !entries.length) return;
-    const target = all
-      ? "휴지통의 " + entries.length + "개 항목을"
-      : "‘" + entries[0].title + "’ 항목을";
-    if (!confirm(target + " 영구삭제할까요? 삭제 후에는 복원할 수 없습니다."))
-      return;
+    const prompt = all
+      ? translate("휴지통의 {0}개 항목을 영구삭제할까요? 삭제 후에는 복원할 수 없습니다.", entries.length)
+      : translate("‘{0}’ 항목을 영구삭제할까요? 삭제 후에는 복원할 수 없습니다.", entries[0].title);
+    if (!confirm(prompt)) return;
     setBusy(true);
     setError("");
     try {
@@ -88,17 +88,17 @@ export default function VaultTools({
         className="dialog recovery-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label={mode === "history" ? "변경 이력" : "휴지통"}
+        aria-label={mode === "history" ? translate("변경 이력") : translate("휴지통")}
         onClick={(e) => e.stopPropagation()}
       >
         <header>
           <h2>
             {mode === "history" ? <History size={20} /> : <Trash2 size={20} />}{" "}
-            {mode === "history" ? "변경 이력" : "휴지통"}
+            {mode === "history" ? translate("변경 이력") : translate("휴지통")}
           </h2>
           <button
             className="icon-button"
-            aria-label="복원 창 닫기"
+            aria-label={translate("복원 창 닫기")}
             onClick={onClose}
           >
             <X size={18} />
@@ -109,12 +109,10 @@ export default function VaultTools({
             className="button"
             disabled={busy || readonly || !trash.length}
             onClick={() => void purge(trash, true)}
-          >
-            휴지통 비우기
-          </button>
+          >{translate("휴지통 비우기")}</button>
         )}
         {error && <p role="alert">{error}</p>}
-        {!rows.length && <p className="muted">아직 보관된 항목이 없습니다.</p>}
+        {!rows.length && <p className="muted">{translate("아직 보관된 항목이 없습니다.")}</p>}
         {rows.map((n) => (
           <div className="recovery-row" key={n.key}>
             <button onClick={() => {
@@ -129,39 +127,35 @@ export default function VaultTools({
               disabled={busy || readonly}
               onClick={() => void restore(n.key)}
             >
-              <RotateCcw size={14} />
-              복원
-            </button>
+              <RotateCcw size={14} />{translate("복원")}</button>
             {mode === "trash" && api.purgeTrash && (
               <button
                 className="button"
                 disabled={busy || readonly}
-                aria-label={n.title + " 영구삭제"}
+                aria-label={n.title + (" " + translate("영구삭제"))}
                 onClick={() =>
                   void purge(trash.filter((item) => item.token === n.key))
                 }
-              >
-                영구삭제
-              </button>
+              >{translate("영구삭제")}</button>
             )}
           </div>
         ))}
-        {change && change.changes.length>0 ? <section aria-label="변경 구간 선택" className="history-sections">
+        {change && change.changes.length>0 ? <section aria-label={translate("변경 구간 선택")} className="history-sections">
           {change.changes.map(part=><details key={part.id}>
-            <summary>현재 {part.line}행 부근 · 변경 구간 {part.id}</summary>
+            <summary>{translate("현재") + " "}{part.line}{translate("행 부근 · 변경 구간") + " "}{part.id}</summary>
             <div className="conflict-versions">
-              <div><small>현재</small><pre>{part.current || "(없음)"}</pre></div>
-              <div><small>이력</small><pre>{part.older || "(없음)"}</pre></div>
+              <div><small>{translate("현재")}</small><pre>{part.current || translate("(없음)")}</pre></div>
+              <div><small>{translate("이력")}</small><pre>{part.older || translate("(없음)")}</pre></div>
             </div>
             <label><input type="checkbox" checked={parts.includes(part.id)} disabled={readonly || busy}
-              onChange={event=>setParts(event.target.checked?[...parts,part.id]:parts.filter(id=>id!==part.id))}/> 구간 {part.id} 복원</label>
+              onChange={event=>setParts(event.target.checked?[...parts,part.id]:parts.filter(id=>id!==part.id))}/>{" " + translate("구간") + " "}{part.id}{" " + translate("복원")}</label>
           </details>)}
-          <button disabled={readonly || busy || !parts.length} onClick={()=>void restoreParts()}>선택 구간만 복원</button>
+          <button disabled={readonly || busy || !parts.length} onClick={()=>void restoreParts()}>{translate("선택 구간만 복원")}</button>
         </section> : preview && <pre className="history-preview">{preview}</pre>}
         <p className="small-text muted">
           {mode === "history"
-            ? "이력을 복원하면 현재 내용도 보관합니다."
-            : "복원하면 페이지를 다시 열 수 있습니다."}
+            ? translate("이력을 복원하면 현재 내용도 보관합니다.")
+            : translate("복원하면 페이지를 다시 열 수 있습니다.")}
         </p>
       </section>
     </div>
